@@ -19,6 +19,8 @@ backend/target/
 # Local secrets
 backend/src/main/resources/application-local.properties
 backend/src/main/resources/application-local.yml
+backend/src/main/resources/application-prod.properties
+backend/src/main/resources/application-prod.yml
 
 # Environment files
 .env
