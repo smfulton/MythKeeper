@@ -1,5 +1,6 @@
 package com.seanfulton.MythKeeper.auth;
 
-public class LoginRequest {
-    
-}
+public record LoginRequest(
+        String username,
+        String password
+) {}

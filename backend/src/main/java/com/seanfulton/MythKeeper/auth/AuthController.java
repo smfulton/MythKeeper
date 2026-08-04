@@ -26,4 +26,13 @@ public class AuthController {
                 "User registered successfully"
         );
     }
+
+    @PostMapping("/login")
+    public ResponseEntity<AuthResponse> login(
+            @RequestBody LoginRequest request
+    ) {
+        return ResponseEntity.ok(
+                authService.login(request)
+        );
+    }
 }

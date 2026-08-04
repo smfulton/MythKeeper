@@ -10,14 +10,16 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-
+    private final JwtService jwtService;
 
     public AuthService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
 
@@ -43,5 +45,25 @@ public class AuthService {
         user.setEnabled(true);
 
         userRepository.save(user);
+    }
+    public AuthResponse login(LoginRequest request) {
+
+        User user = userRepository.findByUsername(request.username())
+            .orElseThrow(() ->
+                    new RuntimeException("Invalid username or password")
+            );
+
+
+        if (!passwordEncoder.matches(
+                request.password(),
+                user.getPasswordHash()
+        )) {
+            throw new RuntimeException("Invalid username or password");
+        }
+
+
+        String token = jwtService.generateToken(user.getUsername());
+
+        return new AuthResponse(token);
     }
 }
