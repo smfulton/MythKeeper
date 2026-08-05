@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
+import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.repository.UserRepository;
 
 @Service
@@ -39,4 +40,9 @@ public class UserService {
                         new RuntimeException("User not found")
                 );
     }
+
+    public User getUserEntityByUsername(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        }
 }

@@ -11,46 +11,56 @@ import {
 } from "lucide-react";
 
 import { useState } from "react";
+import { NavLink } from "react-router-dom";
 
 
 const menuItems = [
     {
         name: "Dashboard",
-        icon: LayoutDashboard
+        icon: LayoutDashboard,
+        path: "/dashboard"
     },
     {
         name: "Characters",
-        icon: Users
+        icon: Users,
+        path: "/characters"
     },
     {
         name: "Campaigns",
-        icon: BookOpen
+        icon: BookOpen,
+        path: "/campaigns"
     },
     {
         name: "Locations",
-        icon: Map
+        icon: Map,
+        path: "/locations"
     },
     {
         name: "Sessions",
-        icon: ScrollText
+        icon: ScrollText,
+        path: "/sessions"
     },
     {
         name: "Items",
-        icon: Package
+        icon: Package,
+        path: "/items"
     },
     {
         name: "Settings",
-        icon: Settings
+        icon: Settings,
+        path: "/settings"
     }
 ];
 
 
 export default function Sidebar() {
 
-    const [collapsed, setCollapsed] = useState(false);
+    const [collapsed, setCollapsed] =
+        useState(false);
 
 
     return (
+
         <aside
             className={`
                 ${collapsed ? "w-20" : "w-72"}
@@ -85,6 +95,7 @@ export default function Sidebar() {
             >
 
                 {!collapsed && (
+
                     <h1
                         className="
                             text-lg
@@ -93,21 +104,26 @@ export default function Sidebar() {
                     >
                         MythKeeper
                     </h1>
+
                 )}
 
 
                 <button
-                    onClick={() => setCollapsed(!collapsed)}
+                    onClick={() =>
+                        setCollapsed(!collapsed)
+                    }
                     className="
                         rounded
                         p-2
                         hover:bg-zinc-800
                     "
                 >
+
                     {collapsed
                         ? <ChevronRight size={18}/>
                         : <ChevronLeft size={18}/>
                     }
+
                 </button>
 
             </div>
@@ -126,10 +142,14 @@ export default function Sidebar() {
 
                     const Icon = item.icon;
 
+
                     return (
-                        <button
+
+                        <NavLink
                             key={item.name}
-                            className={`
+                            to={item.path}
+                            className={({ isActive }) => `
+
                                 flex
                                 w-full
                                 items-center
@@ -137,10 +157,18 @@ export default function Sidebar() {
                                 px-3
                                 py-2
                                 text-sm
-                                text-zinc-400
-                                hover:bg-zinc-800
-                                hover:text-zinc-100
                                 transition
+
+                                ${
+                                    isActive
+                                        ? "bg-zinc-800 text-zinc-100"
+                                        : `
+                                            text-zinc-400
+                                            hover:bg-zinc-800
+                                            hover:text-zinc-100
+                                        `
+                                }
+
                             `}
                         >
 
@@ -148,6 +176,7 @@ export default function Sidebar() {
 
 
                             {!collapsed && (
+
                                 <span
                                     className="
                                         ml-3
@@ -155,9 +184,11 @@ export default function Sidebar() {
                                 >
                                     {item.name}
                                 </span>
+
                             )}
 
-                        </button>
+                        </NavLink>
+
                     );
 
                 })}
@@ -165,7 +196,7 @@ export default function Sidebar() {
             </nav>
 
 
-            {/* Footer placeholder */}
+            {/* Footer */}
             <div
                 className="
                     border-t
@@ -173,7 +204,9 @@ export default function Sidebar() {
                     p-3
                 "
             >
+
                 {!collapsed && (
+
                     <p
                         className="
                             text-xs
@@ -182,9 +215,13 @@ export default function Sidebar() {
                     >
                         MythKeeper v0.1
                     </p>
+
                 )}
+
             </div>
 
+
         </aside>
+
     );
 }

@@ -21,9 +21,6 @@ api.interceptors.request.use(
         const token =
             localStorage.getItem("token");
 
-        console.log("Request:", config.url);
-        console.log("Token:", token);
-
         if (token) {
 
             config.headers.Authorization =

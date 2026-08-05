@@ -10,6 +10,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import AppLayout from "./components/layout/AppLayout";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import AuthLayout from "./components/layout/AuthLayout";
+import CampaignDashboard from "./features/campaign/pages/CampaignDashboard";
+import CampaignWorkspace from "./features/campaign/pages/CampaignWorkspace";
 
 export default function App() {
     return (
@@ -44,6 +46,14 @@ export default function App() {
                                 <Route
                                     path="/dashboard"
                                     element={<Dashboard />}
+                                />
+                                <Route
+                                    path="/campaigns"
+                                    element={<CampaignDashboard />}
+                                />
+                                <Route
+                                    path="/campaigns/:id"
+                                    element={<CampaignWorkspace />}
                                 />
 
                             </Route>
