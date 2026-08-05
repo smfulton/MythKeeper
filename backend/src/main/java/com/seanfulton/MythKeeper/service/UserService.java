@@ -1,6 +1,7 @@
 package com.seanfulton.MythKeeper.service;
 
 import java.util.List;
+
 import org.springframework.stereotype.Service;
 
 import com.seanfulton.MythKeeper.dto.user.UserResponse;
@@ -24,5 +25,18 @@ public class UserService {
                         user.getDisplayName()
                 ))
                 .toList();
+    }
+
+    public UserResponse getUserByUsername(String username) {
+
+        return userRepository.findByUsername(username)
+                .map(user -> new UserResponse(
+                        user.getId(),
+                        user.getUsername(),
+                        user.getDisplayName()
+                ))
+                .orElseThrow(() ->
+                        new RuntimeException("User not found")
+                );
     }
 }
