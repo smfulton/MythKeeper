@@ -48,3 +48,15 @@ export async function createCampaign(
 
     return response.data;
 }
+
+export async function getCampaignMembers(
+    campaignId: number
+) {
+
+    const response =
+        await api.get(
+            `/v1/campaigns/${campaignId}/members`
+        );
+
+    return response.data;
+}

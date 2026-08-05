@@ -5,6 +5,8 @@ import {
     getCampaign
 } from "../services/campaignService";
 
+import CampaignMembers from "../components/CampaignMembers";
+
 import type {
     CampaignResponse
 } from "../types/campaign";
@@ -40,6 +42,7 @@ export default function CampaignWorkspace() {
                         Number(id)
                     );
 
+
                 setCampaign(data);
 
             } finally {
@@ -61,11 +64,9 @@ export default function CampaignWorkspace() {
     if (loading) {
 
         return (
-
             <div className="p-6 text-zinc-500">
                 Loading campaign...
             </div>
-
         );
 
     }
@@ -160,6 +161,22 @@ export default function CampaignWorkspace() {
                 </p>
 
             </section>
+
+
+
+
+            {/* Members */}
+
+            <section>
+
+                <CampaignMembers
+                    campaignId={
+                        campaign.id
+                    }
+                />
+
+            </section>
+
 
 
 

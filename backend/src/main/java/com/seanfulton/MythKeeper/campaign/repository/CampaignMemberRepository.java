@@ -9,10 +9,19 @@ import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMemberId;
 import com.seanfulton.MythKeeper.user.entity.User;
 
-public interface CampaignMemberRepository 
+
+public interface CampaignMemberRepository
         extends JpaRepository<CampaignMember, CampaignMemberId> {
 
-    List<CampaignMember> findByUser(User user);
 
-    List<CampaignMember> findByCampaign(Campaign campaign);
+    List<CampaignMember> findByCampaign(
+            Campaign campaign
+    );
+
+
+    boolean existsByCampaignAndUser(
+            Campaign campaign,
+            User user
+    );
+
 }
