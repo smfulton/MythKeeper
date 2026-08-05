@@ -15,6 +15,7 @@ export const api = axios.create({
 
 
 api.interceptors.request.use(
+
     config => {
 
         const token =
@@ -31,5 +32,60 @@ api.interceptors.request.use(
 
         return config;
 
+    },
+
+    error => {
+
+        return Promise.reject(error);
+
     }
+
+);
+
+
+
+api.interceptors.response.use(
+
+    response => {
+
+        return response;
+
+    },
+
+
+    error => {
+
+        const status =
+            error.response?.status;
+
+
+        const url =
+            error.config?.url;
+
+
+        const isAuthRequest =
+            url?.includes("/auth/login") ||
+            url?.includes("/auth/register");
+
+
+        if (
+            status === 401 &&
+            !isAuthRequest
+        ) {
+
+            localStorage.removeItem(
+                "token"
+            );
+
+
+            window.location.href =
+                "/login";
+
+        }
+
+
+        return Promise.reject(error);
+
+    }
+
 );

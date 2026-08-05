@@ -14,24 +14,31 @@ import AuthLayout from "./components/layout/AuthLayout";
 export default function App() {
     return (
         <BrowserRouter>
+
             <ThemeProvider> 
+
                 <AuthProvider>
+
                     <Routes>
 
                         {/* Public */}
                         <Route element={<AuthLayout />}>
+                        
                             <Route
                                 path="/login"
                                 element={<Login />}
                             />
+
                             <Route
                                 path="/register"
                                 element={<Register />}
                             />
+
                         </Route>
 
                         {/* Protected */}
                         <Route element={<ProtectedRoute />}>
+
                             <Route element={<AppLayout />}>
 
                                 <Route
@@ -40,11 +47,15 @@ export default function App() {
                                 />
 
                             </Route>
+
                         </Route>
 
                     </Routes>
+
                 </AuthProvider>
+
             </ThemeProvider>
+            
         </BrowserRouter>
     );
 }

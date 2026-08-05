@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { useNavigate } from "react-router-dom";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
+import axios from "axios";
 
 
 export default function Register() {
@@ -59,15 +60,20 @@ export default function Register() {
 
         } catch (error) {
 
-            console.error(
-                "Registration failed",
-                error
-            );
+            if (axios.isAxiosError(error)) {
 
+                setError(
+                    error.response?.data?.message ??
+                    "Registration failed"
+                );
 
-            setError(
-                "Unable to create account"
-            );
+            } else {
+
+                setError(
+                    "Something went wrong"
+                );
+
+            }
 
         } finally {
 

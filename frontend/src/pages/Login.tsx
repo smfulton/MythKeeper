@@ -3,6 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
 import Input from "../components/ui/Input";
+import axios from "axios";
 
 
 export default function Login() {
@@ -47,11 +48,23 @@ export default function Login() {
             navigate("/dashboard");
 
 
-        } catch {
+        } catch (error) {
 
-            setError(
-                "Invalid username or password"
-            );
+            if (axios.isAxiosError(error)) {
+
+                setError(
+                    error.response?.data?.message ??
+                    "Invalid username or password"
+                );
+
+            } else {
+
+                setError(
+                    "Something went wrong"
+                );
+
+            }
+
         }
     }
 
