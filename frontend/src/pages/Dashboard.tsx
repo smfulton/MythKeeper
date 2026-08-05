@@ -1,38 +1,63 @@
-import { useEffect, useState } from "react";
-import { api } from "../api/client";
-
-type User = {
-    id: number;
-    username: string;
-    displayName: string;
-};
+import Card from "../components/ui/Card";
 
 export default function Dashboard() {
-
-    const [users, setUsers] = useState<User[]>([]);
-
-    useEffect(() => {
-        api.get<User[]>("/users")
-            .then(response => {
-                console.log("response.data:", response.data);
-                console.log("array?", Array.isArray(response.data));
-
-                setUsers(response.data);
-            })
-            .catch(console.error);
-    }, []);
-
     return (
-        <div>
-            <h1>Users</h1>
+        <div
+            className="
+                mx-auto
+                w-full
+                max-w-7xl
+                space-y-6
+                p-6
+            "
+        >
 
-            <ul>
-                {users.map(user => (
-                    <li key={user.id}>
-                        {user.displayName}
-                    </li>
-                ))}
-            </ul>
+            <section>
+
+                <h1
+                    className="
+                        text-3xl
+                        font-bold
+
+                        text-zinc-900
+                        dark:text-zinc-100
+                    "
+                >
+                    Welcome back
+                </h1>
+
+
+                <p
+                    className="
+                        text-zinc-600
+                        dark:text-zinc-400
+                    "
+                >
+                    Manage your campaigns and adventures.
+                </p>
+
+            </section>
+
+
+
+            <div
+                className="
+                    grid
+                    gap-6
+
+                    md:grid-cols-2
+                    lg:grid-cols-3
+                "
+            >
+
+                <Card children="Campaigns" />
+
+                <Card children="Characters" />
+
+                <Card children="Sessions" />
+
+            </div>
+
         </div>
     );
 }
