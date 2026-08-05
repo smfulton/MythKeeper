@@ -40,10 +40,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
 
 
+        log.info(
+                "JWT FILTER HIT: {}",
+                request.getRequestURI()
+        );
+
+
         String authHeader = request.getHeader("Authorization");
 
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+
+            log.info("No Bearer token found");
 
             filterChain.doFilter(request, response);
             return;
@@ -56,6 +64,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
 
             String username = jwtService.extractUsername(token);
+
+
+            log.info(
+                    "JWT username extracted: {}",
+                    username
+            );
 
 
             UsernamePasswordAuthenticationToken authentication =
@@ -73,17 +87,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .setAuthentication(authentication);
 
 
-            log.debug(
-                    "JWT authenticated user: {}",
-                    username
+            log.info(
+                    "Security context set: {}",
+                    SecurityContextHolder
+                            .getContext()
+                            .getAuthentication()
             );
 
 
         } catch (Exception e) {
 
-            log.warn(
-                    "JWT validation failed: {}",
-                    e.getMessage()
+            log.error(
+                    "JWT validation failed",
+                    e
             );
 
         }

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../../../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
-import Input from "../components/ui/Input";
+import Input from "../../../components/ui/Input";
 import axios from "axios";
 
 

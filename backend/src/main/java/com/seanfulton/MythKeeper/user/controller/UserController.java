@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.user.controller;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
@@ -28,5 +30,20 @@ public class UserController {
         return userService.getAllUsers();
 
     }
+    
+@GetMapping("/me")
+public ResponseEntity<UserResponse> getCurrentUser(
+        Authentication authentication
+) {
+
+    System.out.println(authentication);
+    System.out.println(authentication.getClass());
+
+    String username = authentication.getName();
+
+    return ResponseEntity.ok(
+            userService.getUserByUsername(username)
+    );
+}
 
 }

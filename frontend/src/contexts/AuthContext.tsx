@@ -6,9 +6,12 @@ import {
 } from "react";
 
 import {
-    login as loginRequest,
+    login as loginRequest
+} from "../features/auth/services/authService";
+
+import {
     getCurrentUser
-} from "../api/authService";
+} from "../features/users/services/userService";
 
 interface User {
 

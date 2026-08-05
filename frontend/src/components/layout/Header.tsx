@@ -1,6 +1,6 @@
 import { Moon, Sun, UserCircle } from "lucide-react";
 import { useTheme } from "../../theme/ThemeProvider";
-import { useAuth } from "../../auth/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
 
 
 export default function Header() {

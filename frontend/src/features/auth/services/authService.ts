@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api } from "../../../api/client";
 
 
 export interface LoginRequest {
@@ -57,19 +57,5 @@ export async function register(
         "/v1/auth/register",
         request
     );
-
-}
-
-
-
-export async function getCurrentUser() {
-
-
-    const response = await api.get(
-        "/v1/auth/me"
-    );
-
-
-    return response.data;
 
 }

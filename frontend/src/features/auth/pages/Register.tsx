@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { api } from "../api/client";
+import { api } from "../../../api/client";
 import { useNavigate } from "react-router-dom";
-import Input from "../components/ui/Input";
-import Button from "../components/ui/Button";
+import Input from "../../../components/ui/Input";
+import Button from "../../../components/ui/Button";
 import axios from "axios";
 
 

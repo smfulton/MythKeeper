@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api } from "../../../api/client";
 
 export interface UserResponse {
     id: number;
@@ -11,7 +11,7 @@ export async function getCurrentUser()
 : Promise<UserResponse> {
 
     const response = await api.get<UserResponse>(
-        "/v1/auth/me"
+        "/v1/users/me"
     );
 
     return response.data;
