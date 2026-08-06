@@ -56,4 +56,46 @@ public class GlobalExceptionHandler {
 
     }
 
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleUnexpected(
+            Exception exception
+    ) {
+
+        return ResponseEntity
+                .internalServerError()
+                .body(
+                        new ApiError(
+                                "Internal server error"
+                        )
+                );
+    }
+
+    @ExceptionHandler(CampaignNotFoundException.class)
+    public ResponseEntity<ApiError> handleCampaignNotFound(
+            CampaignNotFoundException exception
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(
+                        new ApiError(
+                                exception.getMessage()
+                        )
+                );
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ApiError> handleForbidden(
+            ForbiddenException exception
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(
+                        new ApiError(
+                                exception.getMessage()
+                        )
+                );
+    }
+
 }

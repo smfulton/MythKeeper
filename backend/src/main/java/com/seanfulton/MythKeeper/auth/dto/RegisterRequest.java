@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 public record RegisterRequest(
 
         @NotBlank(message = "Username is required")
+        @Size(max = 100)
         String username,
 
 
@@ -25,6 +26,7 @@ public record RegisterRequest(
 
 
         @NotBlank(message = "Display name is required")
+        @Size(max = 100)
         String displayName
 
 ) {}

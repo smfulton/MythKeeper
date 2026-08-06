@@ -7,6 +7,7 @@ export default function ProtectedRoute() {
 
     const {
         user,
+        token,
         loading
     } = useAuth();
 
@@ -20,7 +21,7 @@ if (loading) {
 }
 
 
-    if (!user) {
+    if (!user || !token) {
 
         return (
             <Navigate

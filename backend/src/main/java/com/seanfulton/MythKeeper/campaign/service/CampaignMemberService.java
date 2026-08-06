@@ -8,6 +8,9 @@ import com.seanfulton.MythKeeper.campaign.dto.CampaignMemberResponse;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignRepository;
+import com.seanfulton.MythKeeper.common.exception.CampaignNotFoundException;
+import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
+import com.seanfulton.MythKeeper.common.exception.UnauthorizedException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import lombok.RequiredArgsConstructor;
@@ -30,14 +33,25 @@ public class CampaignMemberService {
     ) {
 
         Campaign campaign =
-                campaignRepository
-                        .findById(campaignId)
-                        .orElseThrow(
-                                () -> new RuntimeException(
-                                        "Campaign not found"
-                                )
-                        );
+            campaignRepository
+                .findById(campaignId)
+                .orElseThrow(
+                    () -> new CampaignNotFoundException(
+                        campaignId
+                    )
+                );
 
+        if (
+            !campaignMemberRepository
+                .existsByCampaignAndUser(
+                    campaign,
+                    user
+                )
+        ) {
+            throw new ForbiddenException(
+                "Not a campaign member"
+            );
+        }
 
         return campaignMemberRepository
                 .findByCampaign(campaign)

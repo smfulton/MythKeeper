@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.auth.service;
 import com.seanfulton.MythKeeper.auth.dto.AuthResponse;
 import com.seanfulton.MythKeeper.auth.dto.LoginRequest;
 import com.seanfulton.MythKeeper.auth.dto.RegisterRequest;
+import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.UnauthorizedException;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -49,7 +50,7 @@ public class AuthService {
             )
         ) {
 
-            throw new UnauthorizedException(
+            throw new ConflictException(
                 "username already exists"
             );
 
@@ -63,7 +64,7 @@ public class AuthService {
             )
         ) {
 
-            throw new UnauthorizedException(
+            throw new ConflictException(
                 "Email already exists"
             );
 
@@ -122,16 +123,22 @@ public class AuthService {
 
 
         User user =
-                userRepository.findByUsername(
-                        request.username()
-                )
-                .orElseThrow(() ->
-                        new UnauthorizedException(
-                            "Invalid username or password"
-                        )
-                );
+            userRepository.findByUsername(
+                    request.username()
+            )
+            .orElseThrow(() ->
+                    new UnauthorizedException(
+                        "Invalid username or password"
+                    )
+            );
 
 
+        if (!user.isEnabled()) {
+
+            throw new UnauthorizedException(
+                "Account is disabled"
+            );
+        }
 
         if (
             !passwordEncoder.matches(
@@ -152,7 +159,11 @@ public class AuthService {
                 );
 
 
-        return new AuthResponse(token);
+        return new AuthResponse(token, new UserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getDisplayName()
+        ));
 
     }
 

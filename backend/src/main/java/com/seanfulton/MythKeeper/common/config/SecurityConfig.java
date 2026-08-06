@@ -16,6 +16,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import com.seanfulton.MythKeeper.auth.security.JwtAuthenticationFilter;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 
 @Configuration
 public class SecurityConfig {
@@ -49,6 +51,14 @@ public class SecurityConfig {
                         )
                 )
 
+                .exceptionHandling(ex -> ex
+                    .authenticationEntryPoint(
+                        (request, response, authException) ->
+                            response.sendError(
+                                HttpServletResponse.SC_UNAUTHORIZED
+                            )
+                    )
+                )
                 .authorizeHttpRequests(auth -> auth
 
                         .requestMatchers(

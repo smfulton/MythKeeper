@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.seanfulton.MythKeeper.auth.service.JwtService;
+import com.seanfulton.MythKeeper.user.entity.User;
+import com.seanfulton.MythKeeper.user.service.UserService;
 
 import java.io.IOException;
 import java.util.List;
@@ -25,10 +27,12 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserService userService;
 
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserService userService) {
         this.jwtService = jwtService;
+        this.userService = userService;
     }
 
 
@@ -64,6 +68,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
 
             String username = jwtService.extractUsername(token);
+            User user =
+                userService.getUserEntityByUsername(
+                        username
+                );
+
+            if (!user.isEnabled()) {
+
+                    filterChain.doFilter(
+                            request,
+                            response
+                    );
+
+                    return;
+            }
 
 
             log.info(
@@ -73,18 +91,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 
             UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(
-                            username,
-                            null,
-                            List.of(
-                                    new SimpleGrantedAuthority("ROLE_USER")
-                            )
-                    );
+                new UsernamePasswordAuthenticationToken(
+                        username,
+                        null,
+                        List.of(
+                                new SimpleGrantedAuthority("ROLE_USER")
+                        )
+                );
 
 
-            SecurityContextHolder
-                    .getContext()
-                    .setAuthentication(authentication);
+            if (
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication() == null
+            ) {
+
+                SecurityContextHolder
+                        .getContext()
+                        .setAuthentication(
+                                authentication
+                        );
+            }
 
 
             log.info(
