@@ -2,19 +2,9 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { getCampaignMembers } from "../services/campaignService";
+import type { CampaignMemberResponse } from "../types/campaign";
 
 
-interface CampaignMember {
-
-    username: string;
-
-    displayName: string;
-
-    role: string;
-
-    joinedAt: string;
-
-}
 
 
 
@@ -32,7 +22,7 @@ export default function CampaignMembers({
 
 
     const [members, setMembers] =
-        useState<CampaignMember[]>([]);
+        useState<CampaignMemberResponse[]>([]);
 
 
     const [loading, setLoading] =
@@ -44,32 +34,29 @@ export default function CampaignMembers({
 
 
 
-    async function loadMembers() {
-
-        try {
-
-            const data =
-                await getCampaignMembers(
-                    campaignId
-                );
-
-
-            setMembers(data);
-
-        }
-        finally {
-
-            setLoading(false);
-
-        }
-
-    }
 
 
 
     useEffect(() => {
 
-        loadMembers();
+        let cancelled = false;
+
+        getCampaignMembers(campaignId)
+            .then(data => {
+                if (!cancelled) {
+                    setMembers(data);
+                }
+            })
+            .catch(err => console.error("Failed to load members", err))
+            .finally(() => {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
 
     }, [campaignId]);
 

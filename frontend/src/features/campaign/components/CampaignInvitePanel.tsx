@@ -1,9 +1,8 @@
 import { useState } from "react";
 
-import {
-    type CampaignInviteResponse,
-    createCampaignInvite
-} from "../services/campaignService";
+import { getErrorMessage } from "../../../api/client";
+import { createCampaignInvite } from "../services/campaignService";
+import type { CampaignInviteResponse } from "../types/campaign";
 
 interface Props {
     campaignId: number;
@@ -19,9 +18,17 @@ export default function CampaignInvitePanel({
     const [loading, setLoading] =
         useState(false);
 
+    const [error, setError] =
+        useState("");
+
+    const [copied, setCopied] =
+        useState(false);
+
     async function handleCreateInvite() {
 
         setLoading(true);
+        setError("");
+        setCopied(false);
 
         try {
 
@@ -31,6 +38,10 @@ export default function CampaignInvitePanel({
                 );
 
             setInvite(response);
+
+        } catch (err) {
+
+            setError(getErrorMessage(err, "Could not create an invite."));
 
         } finally {
 
@@ -47,6 +58,8 @@ export default function CampaignInvitePanel({
         await navigator.clipboard.writeText(
             invite.inviteCode
         );
+
+        setCopied(true);
     }
 
     return (
@@ -85,6 +98,10 @@ export default function CampaignInvitePanel({
                     ? "Creating..."
                     : "Generate Invite"}
             </button>
+
+            {error && (
+                <p className="mt-2 text-sm text-red-500">{error}</p>
+            )}
 
             {invite && (
                 <div
@@ -125,9 +142,15 @@ export default function CampaignInvitePanel({
                                 py-2
                             "
                         >
-                            Copy
+                            {copied ? "Copied" : "Copy"}
                         </button>
                     </div>
+
+                    {invite.expiresAt && (
+                        <p className="mt-2 text-xs text-zinc-500">
+                            Expires {new Date(invite.expiresAt).toLocaleString()}
+                        </p>
+                    )}
                 </div>
             )}
 

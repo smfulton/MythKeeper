@@ -1,33 +1,5 @@
-export interface PlayerCharacterResponse {
-
-    id: number;
-
-    name: string;
-
-    race: string;
-
-    className: string;
-
-    level: number;
-
-    description: string;
-
-    ownerUsername: string;
-
-    createdAt: string;
-
-}
-
-export interface CreatePlayerCharacterRequest {
-
-    name: string;
-
-    race: string;
-
-    className: string;
-
-    level: number;
-
-    description: string;
-
-}
+// Character types now live with the characters feature; re-exported here for older imports.
+export type {
+    PlayerCharacterResponse,
+    PlayerCharacterRequest as CreatePlayerCharacterRequest
+} from "../characters/types/character";

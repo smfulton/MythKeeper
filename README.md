@@ -6,6 +6,11 @@ MythKeeper helps Game Masters organize campaigns, manage NPCs, track quests, rec
 
 Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise software architecture using Java, Spring Boot, React, and PostgreSQL.
 
+> **Status:** early development. Accounts, campaigns, invites and player characters work today.
+> See [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for details and
+> [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) for the roadmap. Features below marked _(planned)_
+> are not built yet.
+
 ---
 
 ## Features
@@ -13,11 +18,13 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 ### Campaign Management
 
 - Create and manage multiple campaigns
-- Invite players
+- Invite players with shareable codes
+- Roles: Owner, DM, Player
+- Player characters per campaign
 - Campaign dashboard
-- Session timeline
+- Session timeline _(planned)_
 
-### NPC Management
+### NPC Management _(planned)_
 
 - Character profiles
 - Portrait uploads
@@ -25,28 +32,28 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Current location
 - Status tracking
 
-### Session Notes
+### Session Notes _(planned)_
 
 - Rich Markdown editor
 - Session history
 - Search
 - Attach notes to campaigns
 
-### Quest Tracking
+### Quest Tracking _(planned)_
 
 - Active, Completed, Failed, Hidden
 - Rewards
 - Linked NPCs
 - Linked Locations
 
-### World Building
+### World Building _(planned)_
 
 - Locations
 - Regions
 - Maps
 - Connected lore
 
-### Encounters
+### Encounters _(planned)_
 
 - Monsters
 - Initiative tracker (planned)
@@ -59,7 +66,7 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 ### Backend
 
 - Java 21
-- Spring Boot 3
+- Spring Boot 4
 - Spring Security
 - Spring Data JPA
 - PostgreSQL
@@ -69,18 +76,17 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 
 ### Frontend
 
-- React
+- React 19
 - TypeScript
 - Vite
 - React Router
-- TanStack Query
-- Material UI
+- Axios
+- Tailwind CSS
 
 ### DevOps
 
-- Docker
-- Docker Compose
-- GitHub Actions
+- Docker Compose (PostgreSQL)
+- GitHub Actions _(planned)_
 
 ---
 
@@ -129,12 +135,23 @@ This project exists to demonstrate modern enterprise software development practi
 - Maven
 - Docker (optional)
 
+### Database
+
+```bash
+docker compose up -d   # PostgreSQL 16: db/user "mythkeeper", password "password"
+```
+
 ### Backend
+
+The app runs with the `local` profile. Copy `backend/src/main/resources/application-example.properties`
+to `application-local.properties` (gitignored), then set the datasource username/password to match
+your database and a `jwt.secret` of at least 32 characters.
 
 ```bash
 cd backend
 
-./mvnw spring-boot:run
+./mvnw spring-boot:run      # http://localhost:8080/api/health
+./mvnw test                 # needs the database running
 ```
 
 ### Frontend
@@ -144,8 +161,10 @@ cd frontend
 
 npm install
 
-npm run dev
+npm run dev                 # http://localhost:5173
 ```
+
+The UI calls `http://localhost:8080/api` by default; set `VITE_API_URL` in `frontend/.env.local` to change it.
 
 ---
 
@@ -154,11 +173,10 @@ npm run dev
 ```
 mythkeeper/
 
-backend/
-frontend/
-docs/
-docker/
-.github/
+backend/            Spring Boot API (feature packages: auth, user, campaign, common)
+frontend/           React + Vite app (src/features/*)
+docs/               CURRENT_STATE.md, FEATURE_MAP.md
+docker-compose.yml  Local PostgreSQL
 
 README.md
 ```
@@ -167,11 +185,8 @@ README.md
 
 ## API Documentation
 
-Swagger UI
-
-```
-http://localhost:8080/swagger-ui.html
-```
+Swagger UI is planned (see the feature map). Until then, the endpoint reference is in
+[docs/CURRENT_STATE.md](docs/CURRENT_STATE.md#3-rest-api-base-apiv1).
 
 ---
 

@@ -1,447 +1,302 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { getErrorMessage } from "../../../api/client";
 import {
+    deleteCampaign,
     getCampaign,
     updateCampaign
 } from "../services/campaignService";
 
 import CampaignMembers from "../components/CampaignMembers";
 import CampaignInvitePanel from "../components/CampaignInvitePanel";
+import CampaignCharacters from "../characters/components/CampaignCharacters";
 
-import type {
-    CampaignResponse
+import {
+    canManageCampaign,
+    type CampaignResponse
 } from "../types/campaign";
+
+const inputClass = `
+    w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-900
+    dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100
+`;
 
 export default function CampaignWorkspace() {
 
     const { id } = useParams();
+    const navigate = useNavigate();
 
-    const [campaign, setCampaign] =
-        useState<CampaignResponse | null>(null);
+    const [campaign, setCampaign] = useState<CampaignResponse | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState("");
 
-    const [loading, setLoading] =
-        useState(true);
+    const [editing, setEditing] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
 
-    const [editing, setEditing] =
-        useState(false);
+    const [name, setName] = useState("");
+    const [system, setSystem] = useState("");
+    const [description, setDescription] = useState("");
 
-    const [name, setName] =
-        useState("");
-
-    const [system, setSystem] =
-        useState("");
-
-    const [description, setDescription] =
-        useState("");
+    const campaignId = Number(id);
+    const validId = Number.isInteger(campaignId) && campaignId > 0;
 
     useEffect(() => {
-
-        async function loadCampaign() {
-
-            if (!id) {
-                return;
-            }
-
-            try {
-
-                const data =
-                    await getCampaign(
-                        Number(id)
-                    );
-
-                setCampaign(data);
-
-                setName(
-                    data.name
-                );
-
-                setSystem(
-                    data.system ?? ""
-                );
-
-                setDescription(
-                    data.description ?? ""
-                );
-
-            } finally {
-
-                setLoading(false);
-
-            }
+        if (!validId) {
+            return;
         }
 
-        loadCampaign();
+        let cancelled = false;
 
-    }, [id]);
+        getCampaign(campaignId)
+            .then(data => {
+                if (cancelled) {
+                    return;
+                }
+                setCampaign(data);
+                resetForm(data);
+            })
+            .catch(err => {
+                if (!cancelled) {
+                    // 403 (not a member) and 404 both land here with the server's message.
+                    setLoadError(getErrorMessage(err, "Campaign not found"));
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [campaignId, validId]);
+
+    function resetForm(data: CampaignResponse) {
+        setName(data.name);
+        setSystem(data.system ?? "");
+        setDescription(data.description ?? "");
+    }
 
     async function handleSave() {
-
         if (!campaign) {
             return;
         }
 
-        const updated =
-            await updateCampaign(
-                campaign.id,
-                {
-                    name,
-                    system,
-                    description
-                }
-            );
+        setSaving(true);
+        setSaveError("");
 
-        setCampaign(updated);
-
-        setEditing(false);
+        try {
+            const updated = await updateCampaign(campaign.id, {
+                name: name.trim(),
+                system,
+                description
+            });
+            setCampaign(updated);
+            resetForm(updated);
+            setEditing(false);
+        } catch (err) {
+            setSaveError(getErrorMessage(err, "Could not save changes."));
+        } finally {
+            setSaving(false);
+        }
     }
 
     function handleCancel() {
+        if (campaign) {
+            resetForm(campaign);
+        }
+        setSaveError("");
+        setEditing(false);
+    }
 
+    async function handleDelete() {
         if (!campaign) {
             return;
         }
 
-        setName(
-            campaign.name
+        const confirmed = window.confirm(
+            `Delete "${campaign.name}"? This removes its members, invites and characters and cannot be undone.`
         );
 
-        setSystem(
-            campaign.system ?? ""
-        );
+        if (!confirmed) {
+            return;
+        }
 
-        setDescription(
-            campaign.description ?? ""
-        );
-
-        setEditing(false);
+        try {
+            await deleteCampaign(campaign.id);
+            navigate("/campaigns", { replace: true });
+        } catch (err) {
+            setSaveError(getErrorMessage(err, "Could not delete the campaign."));
+        }
     }
 
-    if (loading) {
-
-        return (
-            <div className="p-6 text-zinc-500">
-                Loading campaign...
-            </div>
-        );
+    if (loading && validId) {
+        return <div className="p-6 text-zinc-500">Loading campaign...</div>;
     }
 
     if (!campaign) {
-
         return (
-
             <div className="p-6">
-
-                <h1
-                    className="
-                        text-xl
-                        font-semibold
-                    "
-                >
-                    Campaign not found
+                <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
+                    {loadError || "Campaign not found"}
                 </h1>
-
                 <Link
                     to="/campaigns"
-                    className="
-                        mt-4
-                        inline-block
-                        text-sm
-                        text-zinc-500
-                        hover:text-zinc-900
-                    "
+                    className="mt-4 inline-block text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
                 >
                     Return to campaigns
                 </Link>
-
             </div>
-
         );
     }
 
-    return (
+    const canManage = canManageCampaign(campaign.role);
+    const isOwner = campaign.role === "OWNER";
 
-        <div
-            className="
-                mx-auto
-                w-full
-                max-w-7xl
-                space-y-8
-                p-6
-            "
-        >
+    return (
+        <div className="mx-auto w-full max-w-7xl space-y-8 p-6">
+
+            <Link
+                to="/campaigns"
+                className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+            >
+                ← All campaigns
+            </Link>
 
             <section>
-
-                {editing &&
-                campaign.role === "OWNER" ? (
-
+                {editing && canManage ? (
                     <div className="space-y-4">
-
                         <input
                             value={name}
-                            onChange={e =>
-                                setName(
-                                    e.target.value
-                                )
-                            }
-                            className="
-                                w-full
-                                rounded-md
-                                border
-                                border-zinc-300
-                                px-3
-                                py-2
-                            "
+                            maxLength={255}
+                            onChange={e => setName(e.target.value)}
+                            className={inputClass}
                             placeholder="Campaign Name"
                         />
 
                         <input
                             value={system}
-                            onChange={e =>
-                                setSystem(
-                                    e.target.value
-                                )
-                            }
-                            className="
-                                w-full
-                                rounded-md
-                                border
-                                border-zinc-300
-                                px-3
-                                py-2
-                            "
+                            maxLength={100}
+                            onChange={e => setSystem(e.target.value)}
+                            className={inputClass}
                             placeholder="Game System"
                         />
 
                         <textarea
                             rows={6}
                             value={description}
-                            onChange={e =>
-                                setDescription(
-                                    e.target.value
-                                )
-                            }
-                            className="
-                                w-full
-                                rounded-md
-                                border
-                                border-zinc-300
-                                px-3
-                                py-2
-                            "
+                            onChange={e => setDescription(e.target.value)}
+                            className={inputClass}
                             placeholder="Campaign Description"
                         />
 
-                        <div
-                            className="
-                                flex
-                                gap-2
-                            "
-                        >
+                        {saveError && <p className="text-sm text-red-500">{saveError}</p>}
 
+                        <div className="flex flex-wrap gap-2">
                             <button
                                 onClick={handleSave}
-                                className="
-                                    rounded-md
-                                    bg-indigo-600
-                                    px-4
-                                    py-2
-                                    text-white
-                                "
+                                disabled={saving || name.trim().length === 0}
+                                className="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                Save Changes
+                                {saving ? "Saving..." : "Save Changes"}
                             </button>
 
                             <button
                                 onClick={handleCancel}
-                                className="
-                                    rounded-md
-                                    border
-                                    border-zinc-300
-                                    px-4
-                                    py-2
-                                "
+                                className="rounded-md border border-zinc-300 px-4 py-2 dark:border-zinc-700"
                             >
                                 Cancel
                             </button>
 
+                            {isOwner && (
+                                <button
+                                    onClick={handleDelete}
+                                    className="ml-auto rounded-md bg-red-600 px-4 py-2 text-white hover:bg-red-500"
+                                >
+                                    Delete Campaign
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">
+                                {campaign.name}
+                            </h1>
+                            <span className="rounded-full bg-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                {campaign.role}
+                            </span>
                         </div>
 
-                    </div>
+                        {campaign.system && (
+                            <p className="mt-2 text-zinc-500">{campaign.system}</p>
+                        )}
 
-                ) : (
+                        {campaign.description && (
+                            <p className="mt-4 max-w-3xl whitespace-pre-line text-zinc-600 dark:text-zinc-400">
+                                {campaign.description}
+                            </p>
+                        )}
 
-                    <>
+                        {saveError && <p className="mt-2 text-sm text-red-500">{saveError}</p>}
 
-                        <h1
-                            className="
-                                text-3xl
-                                font-bold
-                                text-zinc-900
-                                dark:text-zinc-100
-                            "
-                        >
-                            {campaign.name}
-                        </h1>
-
-                        <p
-                            className="
-                                mt-2
-                                text-zinc-500
-                            "
-                        >
-                            {campaign.system}
-                        </p>
-
-                        <p
-                            className="
-                                mt-4
-                                max-w-3xl
-                                text-zinc-600
-                                dark:text-zinc-400
-                            "
-                        >
-                            {campaign.description}
-                        </p>
-
-                        {campaign.role === "OWNER" && (
-
+                        {canManage && (
                             <button
-                                onClick={() =>
-                                    setEditing(true)
-                                }
-                                className="
-                                    mt-4
-                                    rounded-md
-                                    bg-indigo-600
-                                    px-4
-                                    py-2
-                                    text-white
-                                "
+                                onClick={() => setEditing(true)}
+                                className="mt-4 rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500"
                             >
                                 Edit Campaign
                             </button>
-
                         )}
-
                     </>
-
                 )}
-
             </section>
 
-            <section className="space-y-4">
+            <div className="grid gap-6 lg:grid-cols-3">
 
-                <CampaignMembers
-                    campaignId={
-                        campaign.id
-                    }
-                />
+                <div className="space-y-6 lg:col-span-2">
+                    <CampaignCharacters campaignId={campaign.id} />
+                </div>
 
-                {campaign.role === "OWNER" && (
+                <div className="space-y-6">
+                    <CampaignMembers campaignId={campaign.id} />
 
-                    <CampaignInvitePanel
-                        campaignId={
-                            campaign.id
-                        }
-                    />
+                    {canManage && <CampaignInvitePanel campaignId={campaign.id} />}
+                </div>
+            </div>
 
-                )}
-
-            </section>
-
-            <div
-                className="
-                    grid
-                    gap-6
-                    md:grid-cols-2
-                    lg:grid-cols-3
-                "
-            >
-
-                <WorkspaceCard
-                    title="Characters"
-                    description="Manage player characters and NPCs."
-                />
-
+            <div className="grid gap-6 md:grid-cols-2">
                 <WorkspaceCard
                     title="Sessions"
                     description="Track adventures, notes, and session history."
                 />
-
                 <WorkspaceCard
                     title="Locations"
                     description="Store places, maps, and important locations."
                 />
-
             </div>
 
         </div>
-
     );
 }
 
 interface WorkspaceCardProps {
-
     title: string;
-
     description: string;
-
 }
 
-function WorkspaceCard({
-    title,
-    description
-}: WorkspaceCardProps) {
-
+function WorkspaceCard({ title, description }: WorkspaceCardProps) {
     return (
-
-        <div
-            className="
-                rounded-xl
-                border
-                border-zinc-200
-                bg-white
-                p-6
-                shadow-sm
-                dark:border-zinc-800
-                dark:bg-zinc-950
-            "
-        >
-
-            <h2
-                className="
-                    text-lg
-                    font-semibold
-                    text-zinc-900
-                    dark:text-zinc-100
-                "
-            >
+        <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-950">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                 {title}
             </h2>
-
-            <p
-                className="
-                    mt-2
-                    text-sm
-                    text-zinc-500
-                "
-            >
-                {description}
-            </p>
-
-            <p
-                className="
-                    mt-4
-                    text-xs
-                    text-zinc-400
-                "
-            >
-                Coming soon
-            </p>
-
+            <p className="mt-2 text-sm text-zinc-500">{description}</p>
+            <p className="mt-4 text-xs text-zinc-400">Coming soon</p>
         </div>
-
     );
 }

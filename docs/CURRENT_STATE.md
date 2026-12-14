@@ -1,0 +1,206 @@
+# MythKeeper: Current State
+
+_Last reviewed: 2026-12-14 · branch `feature/campaign-management`_
+
+This document describes what MythKeeper **actually does today**, how it is built, and which
+known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
+
+---
+
+## 1. Summary
+
+| Area | Status |
+|---|---|
+| Accounts (register / login / JWT session) | ✅ Working |
+| Campaigns (create, list, view, edit, delete) | ✅ Working |
+| Membership & roles (OWNER / DM / PLAYER) | ✅ Working (DM role exists but nothing grants it yet) |
+| Invites (7-day codes, join by code) | ✅ Working |
+| Player characters (create, list, edit, delete) | ✅ Working (added in this review) |
+| NPCs, Sessions, Quests, Locations, Encounters | ⛔ Not started (shown as "Coming soon") |
+| API docs (Swagger) | ⛔ Not installed (README previously claimed it) |
+| Docker / CI | 🟡 `docker-compose.yml` runs Postgres only; no CI workflow yet |
+| Tests | 🟡 19 backend tests (unit + one context-load test); no frontend tests |
+
+---
+
+## 2. Architecture
+
+```
+┌──────────────────────────┐   HTTP + JSON   ┌───────────────────────────────┐   JDBC   ┌──────────────┐
+│ React 19 + Vite (5173)   │ ──────────────► │ Spring Boot 4.1 (8080)        │ ───────► │ PostgreSQL 16│
+│ Tailwind 4, Axios        │  Bearer JWT     │ Security · JPA · Flyway       │          │ (Flyway V1-6)│
+└──────────────────────────┘                 └───────────────────────────────┘          └──────────────┘
+```
+
+### Backend (`backend/`)
+
+Java 21, Spring Boot **4.1.0** (WebMVC, Security, Data JPA, Validation, Flyway, Actuator),
+jjwt 0.12.6, Lombok. The packages are organized by feature, and each feature has
+controller → service → repository → entity layers:
+
+```
+com.seanfulton.MythKeeper
+├── auth/        AuthController, AuthService, JwtService, JwtAuthenticationFilter
+├── user/        UserController (/me), UserService, User entity
+├── campaign/    Campaign, CampaignMember, CampaignInvite + controllers/services
+│   └── character/   PlayerCharacter CRUD (nested under a campaign)
+└── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
+```
+
+**Authorization model.** Every campaign-scoped request goes through
+`CampaignService.getAccess(campaignId, user)`. It returns the campaign **and** the caller's role, or
+throws 404 (no such campaign) or 403 (not a member). Services enforce the action rules:
+
+| Action | OWNER | DM | PLAYER |
+|---|:-:|:-:|:-:|
+| View campaign, members, characters | ✅ | ✅ | ✅ |
+| Edit campaign details, create invites | ✅ | ✅ | ❌ |
+| Delete campaign | ✅ | ❌ | ❌ |
+| Create a character | ✅ | ✅ | ✅ |
+| Edit / delete a character | ✅ any | ✅ any | ✅ own only |
+
+**Transactions.** `spring.jpa.open-in-view=false`, and the services are `@Transactional(readOnly = true)`
+at class level, with `@Transactional` on writes. Lists use fetch joins / `@EntityGraph` so they don't
+run N+1 queries.
+
+**Errors.** All errors return `{"message": "..."}` (`ApiError`), with these status codes:
+400 for validation, malformed JSON, or a bad path value; 401 for bad credentials or a
+missing/invalid token; 403 when not allowed; 404 when not found; 405 when the method is not
+supported; 409 for duplicates; 500 for anything else, which is also logged.
+
+### Frontend (`frontend/`)
+
+React 19, TypeScript 6, Vite 8, Tailwind CSS 4 (class-based dark mode), React Router 6, Axios,
+lucide-react. The folders mirror the backend features:
+
+```
+src/
+├── api/client.ts            Axios instance (VITE_API_URL), JWT header, 401 → /login, getErrorMessage()
+├── contexts/AuthContext.tsx user/token/loading, login(), logout(); restores session from localStorage
+├── theme/ThemeProvider.tsx  light/dark, persisted
+├── components/              layout (AppLayout, Header, Sidebar, AuthLayout), route guards, ui/*
+└── features/
+    ├── auth/                Login, Register pages + authService
+    ├── users/               Dashboard page + userService (/me)
+    └── campaign/
+        ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (/campaigns/:id)
+        ├── components/      CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
+        ├── characters/      CampaignCharacters panel, CharacterCard, CharacterForm, characterApi, types
+        ├── services/        campaignService
+        └── types/           campaign.ts (+ PlayerCharacter.ts re-export)
+```
+
+Routes: `/login` and `/register` (public; signed-in users are redirected), then `/` → `/dashboard`,
+`/campaigns`, `/campaigns/:id`, and `*` → Not Found (all protected).
+
+---
+
+## 3. REST API (base `/api/v1`)
+
+All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` and `/actuator/health`.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/auth/register` | `{username, email, password(≥8), displayName}` → **201** `UserResponse` |
+| POST | `/auth/login` | `{username, password}` → `{token, user}` (token lifetime 1 h) |
+| GET | `/users/me` | Current user |
+| GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
+| POST | `/campaigns` | Create; the creator becomes OWNER |
+| GET | `/campaigns/{id}` | Member only |
+| PUT | `/campaigns/{id}` | OWNER/DM |
+| DELETE | `/campaigns/{id}` | OWNER; cascades members, invites, characters |
+| GET | `/campaigns/{id}/members` | Member only |
+| POST | `/campaigns/{id}/invites` | OWNER/DM → `{inviteCode, role, expiresAt}` (10 chars, 7 days) |
+| POST | `/campaigns/join` | `{inviteCode}` (case-insensitive) |
+| GET | `/campaigns/{id}/characters` | Includes `editable` for the caller |
+| POST | `/campaigns/{id}/characters` | Any member → **201** |
+| GET | `/campaigns/{id}/characters/{cid}` | |
+| PUT | `/campaigns/{id}/characters/{cid}` | Owner of the character, or OWNER/DM |
+| DELETE | `/campaigns/{id}/characters/{cid}` | Same rule → **204** |
+
+## 4. Data model (Flyway `db/migration`)
+
+| Migration | Table | Key columns |
+|---|---|---|
+| V1, V2 | `app_user` | username ⚷, email ⚷, password_hash (BCrypt), display_name, enabled |
+| V3 | `campaign` | name, description, system, owner_id → app_user (RESTRICT) |
+| V4 | `campaign_member` | PK (campaign_id, user_id), role, joined_at; cascades on delete |
+| V5 | `player_character` | campaign_id, owner_id, name, race, class_name, level, description |
+| V6 | `campaign_invite` | invite_code ⚷, role, expires_at; cascades with the campaign |
+
+> ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
+> V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it
+> by recreating the database (`docker compose down -v`, or drop and recreate the schema). Your current
+> local database already matches the new numbering. **Don't renumber migrations once they have reached
+> a shared or production database.**
+
+---
+
+## 5. Running locally
+
+1. Postgres: `docker compose up -d` (db `mythkeeper`, user `mythkeeper`, password `password`),
+   or use a local install.
+2. Backend config: `application.properties` activates the `local` profile. Copy
+   `application-example.properties` to `application-local.properties` (gitignored) and set the
+   datasource credentials and a `jwt.secret` of at least 32 bytes. **The credentials must match
+   your Postgres.** The compose file uses password `password`.
+3. `cd backend && ./mvnw spring-boot:run` → http://localhost:8080/api/health
+4. `cd frontend && npm install && npm run dev` → http://localhost:5173
+   (set `VITE_API_URL` in `frontend/.env.local` to point the UI at another API).
+5. Tests: `./mvnw test`. **The context-load test needs the local Postgres running.**
+
+---
+
+## 6. Review findings (this pass)
+
+### Fixed
+
+**Frontend**
+- **The build was broken** (about 30 TypeScript errors). `CampaignDashboard` held dead copy-pasted
+  edit code. `CampaignResponse` was missing `role`, `ownerUsername` and `updatedAt`. `CharacterList`
+  imported a missing function and used the wrong filename case. `JoinCampaignForm` used a non-type
+  import of `FormEvent`.
+- `AuthProvider` was mounted twice (in `main.tsx` and in `App.tsx`), and `/users/me` was fetched twice
+  on login. Login now uses the `user` from the login response.
+- No route for `/` (blank page) and no catch-all. Sidebar links led to blank pages. Unbuilt sections
+  now show as disabled "Soon" items, and unknown paths show a Not Found page.
+- `PublicRoute` existed but was not used, so signed-in users could still open `/login`.
+- Edit and invite controls were shown only to OWNER, although the API also allows DM.
+- No delete-campaign UI, and errors were swallowed: the join form always said "Invalid invite code".
+  Server messages are now shown.
+- The API base URL was hard-coded. It is now `VITE_API_URL`, with the old value as the default.
+- Full-page reload on the dashboard's "View All" link (`<a>` → `<Link>`).
+- Lint: React-hooks v7 errors (setState in effects), an empty interface, and fast-refresh exports.
+
+**Backend**
+- **Deleting a campaign returned 500.** The membership loaded for the permission check still
+  referenced the campaign in the persistence context. The fix is a bulk delete, with the database's
+  `ON DELETE CASCADE` removing the child rows.
+- The catch-all exception handler turned malformed JSON, bad path IDs, unknown routes and
+  "user not found" into **500**, and logged nothing. They now return 400/404/405/409 with messages,
+  and unexpected errors are logged.
+- Validation errors now name the failing fields instead of a bare "Invalid request".
+- `GET /api/v1/users` listed every account to any logged-in user. It is removed (the UI never
+  used it).
+- Removed `System.out.println` from `/users/me`. The JWT filter no longer logs every request at INFO,
+  or full stack traces for expired tokens.
+- `/error`, `/api/health` and `/actuator/health` are now reachable without a token. Before, errors
+  on public routes were masked as 401.
+- N+1 queries in the campaign list, the member list and the character list.
+- `open-in-view` is disabled, and transactions are explicit.
+- CORS origins are configurable (`app.cors.allowed-origins`).
+- `POST /auth/register` now returns 201.
+
+### Open issues and risks (not fixed)
+
+| # | Issue | Suggested action |
+|---|---|---|
+| 1 | `application-prod.properties` is **tracked in git** even though `.gitignore` lists it, and it contains a JWT secret. | `git rm --cached backend/src/main/resources/application-prod.properties`, rotate the secret, and supply prod values through environment variables. |
+| 4 | The JWT lives in `localStorage` and expires after 1 h with no refresh, so the user is bounced to login. | Add refresh tokens, or httpOnly cookies, later. |
+| 5 | Nothing can grant the DM role. Invites are always PLAYER, and there is no remove-member or leave-campaign action. | See Feature Map, phase 1. |
+| 6 | Expired invites return 403. There is no way to list or revoke invites. | Return 410, and add list/revoke. |
+| 7 | The header always says "Dashboard". The dashboard's Characters and Sessions counts are hard-coded to 0. | Use per-route titles and a stats endpoint. |
+| 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
+| 9 | README previously advertised Swagger, TanStack Query, Material UI and Spring Boot 3, none of which are in the project. | README corrected. Swagger is scheduled in the Feature Map. |
+| 10 | Frontend tests: the `src/tests/` folder is empty, and there is no test runner. | Add Vitest + Testing Library. |
+| 11 | Local data: the review smoke test created `smoke_*` and `ui_tester_1214` users, three leftover "Smoke Campaign" rows, and a "Lost Mines Test" campaign in the local DB. | Ignore, or reset the DB. |

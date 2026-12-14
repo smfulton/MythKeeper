@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CampaignService {
 
     private static final String INVITE_CHARS =
@@ -110,18 +111,15 @@ public class CampaignService {
             User user
     ) {
 
-        return campaignRepository
-                .findCampaignsForUser(
+        return campaignMemberRepository
+                .findMembershipsForUser(
                         user
                 )
                 .stream()
-                .map(campaign ->
+                .map(member ->
                         mapToResponse(
-                                campaign,
-                                getUserRole(
-                                        campaign,
-                                        user
-                                )
+                                member.getCampaign(),
+                                member.getRole()
                         )
                 )
                 .toList();
@@ -132,21 +130,15 @@ public class CampaignService {
             User user
     ) {
 
-        Campaign campaign =
-                getCampaignEntityForUser(
+        CampaignAccess access =
+                getAccess(
                         id,
                         user
                 );
 
-        CampaignRole role =
-                getUserRole(
-                        campaign,
-                        user
-                );
-
         return mapToResponse(
-                campaign,
-                role
+                access.campaign(),
+                access.role()
         );
     }
 
@@ -211,8 +203,8 @@ public class CampaignService {
                 user
         );
 
-        campaignRepository.delete(
-                campaign
+        campaignRepository.deleteCampaignById(
+                campaign.getId()
         );
     }
 
@@ -355,7 +347,14 @@ public class CampaignService {
         );
     }
 
-    public Campaign getCampaignEntityForUser(
+    /** A campaign together with the requesting user's role in it. */
+    public record CampaignAccess(Campaign campaign, CampaignRole role) {}
+
+    /**
+     * Loads the campaign and the user's membership in one place.
+     * Throws 404 if the campaign doesn't exist and 403 if the user isn't a member.
+     */
+    public CampaignAccess getAccess(
             Long id,
             User user
     ) {
@@ -371,20 +370,28 @@ public class CampaignService {
                                 )
                         );
 
-        if (
-                !campaignMemberRepository
-                        .existsByCampaignAndUser(
+        CampaignRole role =
+                campaignMemberRepository
+                        .findByCampaignAndUser(
                                 campaign,
                                 user
                         )
-        ) {
+                        .orElseThrow(() ->
+                                new ForbiddenException(
+                                        "Not a campaign member"
+                                )
+                        )
+                        .getRole();
 
-            throw new ForbiddenException(
-                    "Not a campaign member"
-            );
-        }
+        return new CampaignAccess(campaign, role);
+    }
 
-        return campaign;
+    public Campaign getCampaignEntityForUser(
+            Long id,
+            User user
+    ) {
+
+        return getAccess(id, user).campaign();
     }
 
     private CampaignRole getUserRole(

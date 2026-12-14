@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import Card from "../../../components/ui/Card";
 
@@ -194,8 +195,8 @@ export default function Dashboard() {
                     </h2>
 
 
-                    <a
-                        href="/campaigns"
+                    <Link
+                        to="/campaigns"
                         className="
                             text-sm
                             text-zinc-500
@@ -204,7 +205,7 @@ export default function Dashboard() {
                         "
                     >
                         View All
-                    </a>
+                    </Link>
 
                 </div>
 

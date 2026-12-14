@@ -14,41 +14,56 @@ import { useState } from "react";
 import { NavLink } from "react-router-dom";
 
 
-const menuItems = [
+interface MenuItem {
+    name: string;
+    icon: typeof LayoutDashboard;
+    path: string;
+    /** False until the page exists; rendered as a disabled "Soon" entry. */
+    ready: boolean;
+}
+
+const menuItems: MenuItem[] = [
     {
         name: "Dashboard",
         icon: LayoutDashboard,
-        path: "/dashboard"
+        path: "/dashboard",
+        ready: true
     },
     {
         name: "Characters",
         icon: Users,
-        path: "/characters"
+        path: "/characters",
+        ready: false
     },
     {
         name: "Campaigns",
         icon: BookOpen,
-        path: "/campaigns"
+        path: "/campaigns",
+        ready: true
     },
     {
         name: "Locations",
         icon: Map,
-        path: "/locations"
+        path: "/locations",
+        ready: false
     },
     {
         name: "Sessions",
         icon: ScrollText,
-        path: "/sessions"
+        path: "/sessions",
+        ready: false
     },
     {
         name: "Items",
         icon: Package,
-        path: "/items"
+        path: "/items",
+        ready: false
     },
     {
         name: "Settings",
         icon: Settings,
-        path: "/settings"
+        path: "/settings",
+        ready: false
     }
 ];
 
@@ -141,6 +156,25 @@ export default function Sidebar() {
                 {menuItems.map((item) => {
 
                     const Icon = item.icon;
+
+                    if (!item.ready) {
+                        return (
+                            <div
+                                key={item.name}
+                                title={`${item.name}: coming soon`}
+                                aria-disabled="true"
+                                className="flex w-full cursor-not-allowed items-center rounded-lg px-3 py-2 text-sm text-zinc-400 opacity-60 dark:text-zinc-600"
+                            >
+                                <Icon size={20}/>
+                                {!collapsed && (
+                                    <span className="ml-3 flex-1">{item.name}</span>
+                                )}
+                                {!collapsed && (
+                                    <span className="text-[10px] uppercase tracking-wide">Soon</span>
+                                )}
+                            </div>
+                        );
+                    }
 
 
                     return (

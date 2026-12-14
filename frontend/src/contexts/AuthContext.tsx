@@ -1,213 +1,108 @@
 import {
     createContext,
+    useCallback,
     useContext,
     useEffect,
+    useMemo,
     useState
 } from "react";
 
+import { TOKEN_STORAGE_KEY } from "../api/client";
+import { login as loginRequest } from "../features/auth/services/authService";
 import {
-    login as loginRequest
-} from "../features/auth/services/authService";
-
-import {
-    getCurrentUser
+    getCurrentUser,
+    type UserResponse
 } from "../features/users/services/userService";
 
-interface User {
-
-    id: number;
-
-    username: string;
-
-    displayName: string;
-
-}
-
 interface AuthContextType {
-
-    user: User | null;
-
+    user: UserResponse | null;
     token: string | null;
-
-    login: (
-        username: string,
-        password: string
-    ) => Promise<void>;
-
+    login: (username: string, password: string) => Promise<void>;
     logout: () => void;
-
     loading: boolean;
-
 }
 
-const AuthContext =
-    createContext<AuthContextType | undefined>(
-        undefined
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+
+    const [user, setUser] = useState<UserResponse | null>(null);
+
+    const [token, setToken] = useState<string | null>(
+        () => localStorage.getItem(TOKEN_STORAGE_KEY)
     );
 
+    // Only "loading" when there is a stored token to restore on first render.
+    const [loading, setLoading] = useState<boolean>(() => token !== null);
 
-export function AuthProvider(
-    { children }: { children: React.ReactNode }
-) {
+    const logout = useCallback(() => {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        setToken(null);
+        setUser(null);
+        setLoading(false);
+    }, []);
 
-
-    const [user, setUser] =
-        useState<User | null>(null);
-
-
-
-    const [token, setToken] =
-        useState<string | null>(
-            localStorage.getItem("token")
-        );
-
-
-
-    const [loading, setLoading] =
-        useState(true);
-
+    // Restore the session from a stored token on page load.
     useEffect(() => {
-
-        async function loadUser() {
-
-
-            if (!token) {
-
-                setLoading(false);
-
-                return;
-
-            }
-
-            try {
-
-
-                const currentUser =
-                    await getCurrentUser();
-
-
-                setUser(currentUser);
-
-
-            } catch (error) {
-
-
-                console.error(
-                    "Failed to restore session",
-                    error
-                );
-
-
-                logout();
-
-
-            } finally {
-
-
-                setLoading(false);
-
-            }
-
+        if (!token || user) {
+            return;
         }
 
-        loadUser();
+        let cancelled = false;
 
-    }, [token]);
-
-    async function login(
-        username: string,
-        password: string
-    ) {
-
-
-        const response =
-            await loginRequest({
-                username,
-                password
+        getCurrentUser()
+            .then(currentUser => {
+                if (!cancelled) {
+                    setUser(currentUser);
+                }
+            })
+            .catch(error => {
+                console.error("Failed to restore session", error);
+                if (!cancelled) {
+                    logout();
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoading(false);
+                }
             });
 
+        return () => {
+            cancelled = true;
+        };
+    }, [token, user, logout]);
 
+    const login = useCallback(async (username: string, password: string) => {
+        const response = await loginRequest({ username, password });
 
-        localStorage.setItem(
-            "token",
-            response.token
-        );
+        localStorage.setItem(TOKEN_STORAGE_KEY, response.token);
 
+        // The login response already carries the user, so no extra /me call.
+        setUser(response.user);
+        setToken(response.token);
+        setLoading(false);
+    }, []);
 
-
-        setToken(
-            response.token
-        );
-
-
-
-        const currentUser =
-            await getCurrentUser();
-
-
-
-        setUser(
-            currentUser
-        );
-
-    }
-
-    function logout() {
-
-
-        localStorage.removeItem(
-            "token"
-        );
-
-
-        setToken(null);
-
-        setUser(null);
-
-    }
-
-    return (
-
-        <AuthContext.Provider
-
-            value={{
-
-                user,
-
-                token,
-
-                login,
-
-                logout,
-
-                loading
-
-            }}
-
-        >
-
-            {children}
-
-        </AuthContext.Provider>
-
+    const value = useMemo(
+        () => ({ user, token, login, logout, loading }),
+        [user, token, login, logout, loading]
     );
 
+    return (
+        <AuthContext.Provider value={value}>
+            {children}
+        </AuthContext.Provider>
+    );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
-
-
-    const context =
-        useContext(AuthContext);
+    const context = useContext(AuthContext);
 
     if (!context) {
-
-        throw new Error(
-            "useAuth must be used inside AuthProvider"
-        );
-
+        throw new Error("useAuth must be used inside AuthProvider");
     }
 
     return context;
-
 }

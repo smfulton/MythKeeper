@@ -1,116 +1,99 @@
 package com.seanfulton.MythKeeper.common.exception;
 
+import java.util.stream.Collectors;
+
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Maps exceptions to a consistent {@link ApiError} JSON body.
+ * Specific handlers win over the catch-all {@link Exception} handler.
+ */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-
     @ExceptionHandler(ConflictException.class)
-    public ResponseEntity<ApiError> handleConflict(
-            ConflictException exception
-    ) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                    new ApiError(
-                        exception.getMessage()
-                    )
-                );
-
+    public ResponseEntity<ApiError> handleConflict(ConflictException exception) {
+        return error(HttpStatus.CONFLICT, exception.getMessage());
     }
 
     @ExceptionHandler(UnauthorizedException.class)
-    public ResponseEntity<ApiError> handleUnauthorized(
-            UnauthorizedException exception
-    ) {
-
-        return ResponseEntity
-                .status(HttpStatus.UNAUTHORIZED)
-                .body(
-                    new ApiError(
-                        exception.getMessage()
-                    )
-                );
-
-    }
-
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiError> handleValidation(
-            MethodArgumentNotValidException exception
-    ) {
-
-        return ResponseEntity
-                .badRequest()
-                .body(
-                    new ApiError(
-                        "Invalid request"
-                    )
-                );
-
-    }
-
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiError> handleUnexpected(
-            Exception exception
-    ) {
-
-        return ResponseEntity
-                .internalServerError()
-                .body(
-                        new ApiError(
-                                "Internal server error"
-                        )
-                );
-    }
-
-    @ExceptionHandler(CampaignNotFoundException.class)
-    public ResponseEntity<ApiError> handleCampaignNotFound(
-            CampaignNotFoundException exception
-    ) {
-
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(
-                        new ApiError(
-                                exception.getMessage()
-                        )
-                );
+    public ResponseEntity<ApiError> handleUnauthorized(UnauthorizedException exception) {
+        return error(HttpStatus.UNAUTHORIZED, exception.getMessage());
     }
 
     @ExceptionHandler(ForbiddenException.class)
-    public ResponseEntity<ApiError> handleForbidden(
-            ForbiddenException exception
-    ) {
-
-        return ResponseEntity
-                .status(HttpStatus.FORBIDDEN)
-                .body(
-                        new ApiError(
-                                exception.getMessage()
-                        )
-                );
-    }
-    
-
-    @ExceptionHandler(InviteNotFoundException.class)
-    public ResponseEntity<ApiError> handleInviteNotFound(
-            InviteNotFoundException exception
-    ) {
-
-        return ResponseEntity
-            .status(HttpStatus.NOT_FOUND)
-            .body(
-                    new ApiError(
-                            exception.getMessage()
-                    )
-            );
+    public ResponseEntity<ApiError> handleForbidden(ForbiddenException exception) {
+        return error(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
+    @ExceptionHandler({
+            NotFoundException.class,
+            CampaignNotFoundException.class,
+            InviteNotFoundException.class
+    })
+    public ResponseEntity<ApiError> handleNotFound(RuntimeException exception) {
+        return error(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    /** Bean-validation failures: return the field messages instead of a generic string. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {
+        String message = exception.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(fieldError -> fieldError.getDefaultMessage())
+                .distinct()
+                .collect(Collectors.joining("; "));
+
+        return error(HttpStatus.BAD_REQUEST, message.isBlank() ? "Invalid request" : message);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException exception) {
+        return error(HttpStatus.BAD_REQUEST, "Malformed request body");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
+        return error(HttpStatus.BAD_REQUEST, "Invalid value for parameter '" + exception.getName() + "'");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMethodNotSupported(HttpRequestMethodNotSupportedException exception) {
+        return error(HttpStatus.METHOD_NOT_ALLOWED, exception.getMessage());
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleNoResource(NoResourceFoundException exception) {
+        return error(HttpStatus.NOT_FOUND, "Resource not found");
+    }
+
+    /** Unique-constraint races (e.g. two registrations with the same username at once). */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException exception) {
+        log.warn("Data integrity violation: {}", exception.getMostSpecificCause().getMessage());
+        return error(HttpStatus.CONFLICT, "Request conflicts with existing data");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleUnexpected(Exception exception) {
+        log.error("Unhandled exception", exception);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
+    }
+
+    private static ResponseEntity<ApiError> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(new ApiError(message));
+    }
 }

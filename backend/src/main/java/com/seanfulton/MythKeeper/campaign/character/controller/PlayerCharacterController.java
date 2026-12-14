@@ -2,19 +2,28 @@ package com.seanfulton.MythKeeper.campaign.character.controller;
 
 import java.util.List;
 
-import jakarta.validation.Valid;
-
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.character.dto.CreatePlayerCharacterRequest;
 import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
+import com.seanfulton.MythKeeper.campaign.character.dto.UpdatePlayerCharacterRequest;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
-import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
+import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -29,28 +38,16 @@ public class PlayerCharacterController {
     private final UserService userService;
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public PlayerCharacterResponse createCharacter(
             @PathVariable Long campaignId,
             @Valid @RequestBody CreatePlayerCharacterRequest request,
             Authentication authentication
     ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
 
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-        Campaign campaign =
-                campaignService.getCampaignEntityForUser(
-                        campaignId,
-                        user
-                );
-
-        return playerCharacterService.createCharacter(
-                request,
-                campaign,
-                user
-        );
+        return playerCharacterService.createCharacter(request, access.campaign(), user, access.role());
     }
 
     @GetMapping
@@ -58,20 +55,52 @@ public class PlayerCharacterController {
             @PathVariable Long campaignId,
             Authentication authentication
     ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
 
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
+        return playerCharacterService.getCharacters(access.campaign(), user, access.role());
+    }
 
-        Campaign campaign =
-                campaignService.getCampaignEntityForUser(
-                        campaignId,
-                        user
-                );
+    @GetMapping("/{characterId}")
+    public PlayerCharacterResponse getCharacter(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
 
-        return playerCharacterService.getCharacters(
-                campaign
-        );
+        return playerCharacterService.getCharacter(characterId, access.campaign(), user, access.role());
+    }
+
+    @PutMapping("/{characterId}")
+    public PlayerCharacterResponse updateCharacter(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            @Valid @RequestBody UpdatePlayerCharacterRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+
+        return playerCharacterService.updateCharacter(
+                characterId, request, access.campaign(), user, access.role());
+    }
+
+    @DeleteMapping("/{characterId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCharacter(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+
+        playerCharacterService.deleteCharacter(characterId, access.campaign(), user, access.role());
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userService.getUserEntityByUsername(authentication.getName());
     }
 }
