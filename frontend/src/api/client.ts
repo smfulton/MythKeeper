@@ -65,7 +65,7 @@ api.interceptors.response.use(
 
 
         if (
-            (status === 401 || status === 403) &&
+            (status === 401) &&
             !isAuthRequest
         ) {
 

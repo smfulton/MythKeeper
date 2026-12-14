@@ -60,3 +60,57 @@ export async function getCampaignMembers(
 
     return response.data;
 }
+
+export interface CampaignInviteResponse {
+    inviteCode: string;
+    role: string;
+    expiresAt: string | null;
+    createdAt: string;
+}
+
+export async function createCampaignInvite(
+    campaignId: number
+): Promise<CampaignInviteResponse> {
+
+    const response =
+        await api.post<CampaignInviteResponse>(
+            `/v1/campaigns/${campaignId}/invites`
+        );
+
+    return response.data;
+}
+
+export async function joinCampaign(
+    inviteCode: string
+): Promise<CampaignResponse> {
+
+    const response =
+        await api.post<CampaignResponse>(
+            "/v1/campaigns/join",
+            {
+                inviteCode
+            }
+        );
+
+    return response.data;
+}
+
+export interface UpdateCampaignRequest {
+    name: string;
+    description: string;
+    system: string;
+}
+
+export async function updateCampaign(
+    id: number,
+    request: UpdateCampaignRequest
+): Promise<CampaignResponse> {
+
+    const response =
+        await api.put<CampaignResponse>(
+            `/v1/campaigns/${id}`,
+            request
+        );
+
+    return response.data;
+}

@@ -12,6 +12,7 @@ import type {
     CampaignResponse,
     CreateCampaignRequest
 } from "../types/campaign";
+import JoinCampaignForm from "../components/JoinCampaignForm";
 
 
 export default function CampaignDashboard() {
@@ -25,7 +26,17 @@ export default function CampaignDashboard() {
     const [showCreate, setShowCreate] =
         useState(false);
 
+    const [editing, setEditing] =
+        useState(false);
 
+    const [name, setName] =
+        useState("");
+
+    const [system, setSystem] =
+        useState("");
+
+    const [description, setDescription] =
+        useState("");
 
     async function loadCampaigns() {
 
@@ -37,6 +48,9 @@ export default function CampaignDashboard() {
                 await getCampaigns();
 
             setCampaigns(data);
+            setName(data.name);
+            setSystem(data.system ?? "");
+            setDescription(data.description ?? "");
 
         } finally {
 
@@ -68,7 +82,26 @@ export default function CampaignDashboard() {
 
     }
 
+    async function handleSave() {
 
+        if (!campaign) {
+            return;
+        }
+
+        const updated =
+            await updateCampaign(
+                campaign.id,
+                {
+                    name,
+                    system,
+                    description
+                }
+            );
+
+        setCampaign(updated);
+
+        setEditing(false);
+    }
 
     return (
 
@@ -218,9 +251,13 @@ export default function CampaignDashboard() {
                 }
 
 
+                <JoinCampaignForm
+                    onJoined={loadCampaigns}
+                />
 
                 <div
                     className="
+                        mt-4
                         grid
                         gap-4
                         md:grid-cols-2

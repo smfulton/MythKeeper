@@ -2,29 +2,38 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 
 import {
-    getCampaign
+    getCampaign,
+    updateCampaign
 } from "../services/campaignService";
 
 import CampaignMembers from "../components/CampaignMembers";
+import CampaignInvitePanel from "../components/CampaignInvitePanel";
 
 import type {
     CampaignResponse
 } from "../types/campaign";
 
-
 export default function CampaignWorkspace() {
 
     const { id } = useParams();
 
-
     const [campaign, setCampaign] =
         useState<CampaignResponse | null>(null);
-
 
     const [loading, setLoading] =
         useState(true);
 
+    const [editing, setEditing] =
+        useState(false);
 
+    const [name, setName] =
+        useState("");
+
+    const [system, setSystem] =
+        useState("");
+
+    const [description, setDescription] =
+        useState("");
 
     useEffect(() => {
 
@@ -34,7 +43,6 @@ export default function CampaignWorkspace() {
                 return;
             }
 
-
             try {
 
                 const data =
@@ -42,24 +50,72 @@ export default function CampaignWorkspace() {
                         Number(id)
                     );
 
-
                 setCampaign(data);
+
+                setName(
+                    data.name
+                );
+
+                setSystem(
+                    data.system ?? ""
+                );
+
+                setDescription(
+                    data.description ?? ""
+                );
 
             } finally {
 
                 setLoading(false);
 
             }
-
         }
-
 
         loadCampaign();
 
     }, [id]);
 
+    async function handleSave() {
 
+        if (!campaign) {
+            return;
+        }
 
+        const updated =
+            await updateCampaign(
+                campaign.id,
+                {
+                    name,
+                    system,
+                    description
+                }
+            );
+
+        setCampaign(updated);
+
+        setEditing(false);
+    }
+
+    function handleCancel() {
+
+        if (!campaign) {
+            return;
+        }
+
+        setName(
+            campaign.name
+        );
+
+        setSystem(
+            campaign.system ?? ""
+        );
+
+        setDescription(
+            campaign.description ?? ""
+        );
+
+        setEditing(false);
+    }
 
     if (loading) {
 
@@ -68,10 +124,7 @@ export default function CampaignWorkspace() {
                 Loading campaign...
             </div>
         );
-
     }
-
-
 
     if (!campaign) {
 
@@ -87,7 +140,6 @@ export default function CampaignWorkspace() {
                 >
                     Campaign not found
                 </h1>
-
 
                 <Link
                     to="/campaigns"
@@ -105,11 +157,7 @@ export default function CampaignWorkspace() {
             </div>
 
         );
-
     }
-
-
-
 
     return (
 
@@ -123,51 +171,167 @@ export default function CampaignWorkspace() {
             "
         >
 
-            {/* Header */}
-
             <section>
 
-                <h1
-                    className="
-                        text-3xl
-                        font-bold
-                        text-zinc-900
-                        dark:text-zinc-100
-                    "
-                >
-                    {campaign.name}
-                </h1>
+                {editing &&
+                campaign.role === "OWNER" ? (
 
+                    <div className="space-y-4">
 
-                <p
-                    className="
-                        mt-2
-                        text-zinc-500
-                    "
-                >
-                    {campaign.system}
-                </p>
+                        <input
+                            value={name}
+                            onChange={e =>
+                                setName(
+                                    e.target.value
+                                )
+                            }
+                            className="
+                                w-full
+                                rounded-md
+                                border
+                                border-zinc-300
+                                px-3
+                                py-2
+                            "
+                            placeholder="Campaign Name"
+                        />
 
+                        <input
+                            value={system}
+                            onChange={e =>
+                                setSystem(
+                                    e.target.value
+                                )
+                            }
+                            className="
+                                w-full
+                                rounded-md
+                                border
+                                border-zinc-300
+                                px-3
+                                py-2
+                            "
+                            placeholder="Game System"
+                        />
 
-                <p
-                    className="
-                        mt-4
-                        max-w-3xl
-                        text-zinc-600
-                        dark:text-zinc-400
-                    "
-                >
-                    {campaign.description}
-                </p>
+                        <textarea
+                            rows={6}
+                            value={description}
+                            onChange={e =>
+                                setDescription(
+                                    e.target.value
+                                )
+                            }
+                            className="
+                                w-full
+                                rounded-md
+                                border
+                                border-zinc-300
+                                px-3
+                                py-2
+                            "
+                            placeholder="Campaign Description"
+                        />
+
+                        <div
+                            className="
+                                flex
+                                gap-2
+                            "
+                        >
+
+                            <button
+                                onClick={handleSave}
+                                className="
+                                    rounded-md
+                                    bg-indigo-600
+                                    px-4
+                                    py-2
+                                    text-white
+                                "
+                            >
+                                Save Changes
+                            </button>
+
+                            <button
+                                onClick={handleCancel}
+                                className="
+                                    rounded-md
+                                    border
+                                    border-zinc-300
+                                    px-4
+                                    py-2
+                                "
+                            >
+                                Cancel
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                ) : (
+
+                    <>
+
+                        <h1
+                            className="
+                                text-3xl
+                                font-bold
+                                text-zinc-900
+                                dark:text-zinc-100
+                            "
+                        >
+                            {campaign.name}
+                        </h1>
+
+                        <p
+                            className="
+                                mt-2
+                                text-zinc-500
+                            "
+                        >
+                            {campaign.system}
+                        </p>
+
+                        <p
+                            className="
+                                mt-4
+                                max-w-3xl
+                                text-zinc-600
+                                dark:text-zinc-400
+                            "
+                        >
+                            {campaign.description}
+                        </p>
+
+                        {campaign.role === "OWNER" && (
+
+                            <button
+                                onClick={() =>
+                                    setEditing(true)
+                                }
+                                className="
+                                    mt-4
+                                    rounded-md
+                                    bg-indigo-600
+                                    px-4
+                                    py-2
+                                    text-white
+                                "
+                            >
+                                Edit Campaign
+                            </button>
+
+                        )}
+
+                    </>
+
+                )}
 
             </section>
 
-
-
-
-            {/* Members */}
-
-            <section>
+            <section className="space-y-4">
 
                 <CampaignMembers
                     campaignId={
@@ -175,13 +339,17 @@ export default function CampaignWorkspace() {
                     }
                 />
 
+                {campaign.role === "OWNER" && (
+
+                    <CampaignInvitePanel
+                        campaignId={
+                            campaign.id
+                        }
+                    />
+
+                )}
+
             </section>
-
-
-
-
-
-            {/* Campaign Sections */}
 
             <div
                 className="
@@ -197,12 +365,10 @@ export default function CampaignWorkspace() {
                     description="Manage player characters and NPCs."
                 />
 
-
                 <WorkspaceCard
                     title="Sessions"
                     description="Track adventures, notes, and session history."
                 />
-
 
                 <WorkspaceCard
                     title="Locations"
@@ -211,14 +377,10 @@ export default function CampaignWorkspace() {
 
             </div>
 
-
         </div>
 
     );
-
 }
-
-
 
 interface WorkspaceCardProps {
 
@@ -228,13 +390,10 @@ interface WorkspaceCardProps {
 
 }
 
-
-
 function WorkspaceCard({
     title,
     description
 }: WorkspaceCardProps) {
-
 
     return (
 
@@ -246,7 +405,6 @@ function WorkspaceCard({
                 bg-white
                 p-6
                 shadow-sm
-
                 dark:border-zinc-800
                 dark:bg-zinc-950
             "
@@ -263,7 +421,6 @@ function WorkspaceCard({
                 {title}
             </h2>
 
-
             <p
                 className="
                     mt-2
@@ -273,7 +430,6 @@ function WorkspaceCard({
             >
                 {description}
             </p>
-
 
             <p
                 className="
@@ -288,5 +444,4 @@ function WorkspaceCard({
         </div>
 
     );
-
 }

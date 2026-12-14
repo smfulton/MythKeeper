@@ -97,5 +97,20 @@ public class GlobalExceptionHandler {
                         )
                 );
     }
+    
+
+    @ExceptionHandler(InviteNotFoundException.class)
+    public ResponseEntity<ApiError> handleInviteNotFound(
+            InviteNotFoundException exception
+    ) {
+
+        return ResponseEntity
+            .status(HttpStatus.NOT_FOUND)
+            .body(
+                    new ApiError(
+                            exception.getMessage()
+                    )
+            );
+    }
 
 }

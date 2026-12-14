@@ -56,7 +56,6 @@ export default function CampaignCard({
 
                 <p
                     className="
-                        mt-2
                         text-sm
                         text-zinc-500
                     "
