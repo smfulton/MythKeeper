@@ -9,7 +9,7 @@ MythKeeper helps Game Masters organize campaigns, manage NPCs, track quests, rec
 Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise software architecture using Java, Spring Boot, React, and PostgreSQL.
 
 > **Status:** early development. Accounts, campaigns, members and invites, player characters,
-> a session log, NPCs and locations work today.
+> a session log, NPCs, locations and quests work today.
 > See [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for details and
 > [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) for the roadmap. Features below marked _(planned)_
 > are not built yet.
