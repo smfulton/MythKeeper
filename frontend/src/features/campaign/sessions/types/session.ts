@@ -1,4 +1,6 @@
-export type Visibility = "PUBLIC" | "GM_ONLY";
+import type { Visibility } from "../../types/visibility";
+
+export type { Visibility };
 
 export interface GameSessionResponse {
     id: number;

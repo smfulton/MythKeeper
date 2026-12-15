@@ -17,10 +17,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
 | Player characters (create, list, edit, delete) | ✅ Working (added in this review) |
 | Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
-| NPCs, Quests, Locations, Encounters | ⛔ Not started (shown as "Coming soon") |
+| NPCs (title, status ALIVE / DEAD / UNKNOWN, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
+| Quests, Locations, Encounters | ⛔ Not started (shown as "Coming soon") |
 | API docs (Swagger) | ⛔ Not installed (README previously claimed it) |
 | Docker / CI | 🟡 `docker-compose.yml` runs Postgres only; no CI workflow yet |
-| Tests | 🟡 56 backend tests (unit + one context-load test); no frontend tests |
+| Tests | 🟡 66 backend tests (unit + one context-load test); no frontend tests |
 
 ---
 
@@ -66,6 +67,9 @@ throws 404 (no such campaign) or 403 (not a member). Services enforce the action
 | See PUBLIC sessions | ✅ | ✅ | ✅ |
 | See GM_ONLY sessions and GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
 | Log, edit, delete sessions | ✅ | ✅ | ❌ |
+| See PUBLIC NPCs | ✅ | ✅ | ✅ |
+| See GM_ONLY NPCs and NPC GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
+| Add, edit, delete NPCs | ✅ | ✅ | ❌ |
 | Edit / delete a character | ✅ any | ✅ any | ✅ own only |
 
 **Transactions.** `spring.jpa.open-in-view=false`, and the services are `@Transactional(readOnly = true)`
@@ -135,6 +139,11 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/sessions/{sid}` | A GM_ONLY session → 404 for players |
 | PUT | `/campaigns/{id}/sessions/{sid}` | OWNER/DM; a null number or visibility keeps the current value |
 | DELETE | `/campaigns/{id}/sessions/{sid}` | OWNER/DM → **204** |
+| GET | `/campaigns/{id}/npcs` | Alphabetical. Players get PUBLIC only, with `gmNotes` null |
+| POST | `/campaigns/{id}/npcs` | OWNER/DM → **201**; `{name, title?, status?, description?, gmNotes?, visibility?}` (defaults ALIVE / PUBLIC) |
+| GET | `/campaigns/{id}/npcs/{nid}` | A GM_ONLY NPC → 404 for players |
+| PUT | `/campaigns/{id}/npcs/{nid}` | OWNER/DM; a null status or visibility keeps the current value |
+| DELETE | `/campaigns/{id}/npcs/{nid}` | OWNER/DM → **204** |
 
 ## 4. Data model (Flyway `db/migration`)
 
@@ -146,6 +155,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | V5 | `player_character` | campaign_id, owner_id, name, race, class_name, level, description |
 | V6 | `campaign_invite` | invite_code ⚷, role, expires_at; cascades with the campaign |
 | V7 | `game_session` | session_number (unique per campaign), title, played_on, summary, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
+| V8 | `npc` | name, title, status, description, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it

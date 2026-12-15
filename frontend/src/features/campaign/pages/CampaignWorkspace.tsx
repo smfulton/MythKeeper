@@ -13,6 +13,7 @@ import CampaignMembers from "../components/CampaignMembers";
 import CampaignInvitePanel from "../components/CampaignInvitePanel";
 import CampaignCharacters from "../characters/components/CampaignCharacters";
 import CampaignSessions from "../sessions/components/CampaignSessions";
+import CampaignNpcs from "../npcs/components/CampaignNpcs";
 
 import {
     canManageCampaign,
@@ -121,7 +122,7 @@ export default function CampaignWorkspace() {
         }
 
         const confirmed = window.confirm(
-            `Delete "${campaign.name}"? This removes its members, invites, characters and sessions and cannot be undone.`
+            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions and NPCs and cannot be undone.`
         );
 
         if (!confirmed) {
@@ -264,6 +265,7 @@ export default function CampaignWorkspace() {
                 <div className="space-y-6 xl:col-span-2">
                     <CampaignCharacters campaignId={campaign.id} />
                     <CampaignSessions campaignId={campaign.id} canManage={canManage} />
+                    <CampaignNpcs campaignId={campaign.id} canManage={canManage} />
                 </div>
 
                 <div className="space-y-6">
