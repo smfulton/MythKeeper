@@ -65,7 +65,8 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 
 | # | Feature | Notes |
 |---|---|---|
-| 4.1 | Dice roller | Client-side parser (`2d6+3`), optional shared roll log per session |
+| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`) used by `/roll` and `/gmroll` |
+| 4.6 | ✅ **Live session** | The GM starts it from a session log entry (or the next new one). Real-time chat over STOMP/WebSocket, dice, and notes: `/note` private (not even the DM), `/pubnote` to the table and the summary, `/dmnote` GM only and into the GM notes. Follow-ups: view a past session's chat, chat/roll on a 💡 virtual tabletop built on 3.3 maps, initiative (4.3) inside the live view |
 | 4.2 | Encounters & monsters | Monster stat blocks, encounter = monsters + notes |
 | 4.3 | Initiative tracker | Per-encounter turn order, HP, conditions. 💡 Live updates over WebSocket |
 | 4.4 | 💡 AI NPC generator | Calls an LLM API to draft an NPC into the NPC form |
@@ -98,6 +99,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 6. ~~**1.3, 1.4, 1.5**: dashboard stats, page titles, My Characters~~ ✅ done.
 7. ~~**1.7**: Settings~~ ✅ done. **Phase 1 is complete.**
 8. ~~**2.5**: campaign search~~ ✅ done. **Phase 2 is complete.**
+9. ~~**4.1 + 4.6**: dice roller and live session~~ ✅ done. The virtual tabletop waits on maps (3.2 image uploads, 3.3 maps).
 
 ## Conventions for new features
 
