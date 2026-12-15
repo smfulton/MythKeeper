@@ -26,6 +26,10 @@ const ROUTES: { pattern: RegExp; meta: PageMeta }[] = [
     {
         pattern: /^\/characters\/?$/,
         meta: { title: "My Characters", subtitle: "Your characters across every campaign" }
+    },
+    {
+        pattern: /^\/settings\/?$/,
+        meta: { title: "Settings", subtitle: "Your profile, password and appearance" }
     }
 ];
 

@@ -21,6 +21,17 @@ export async function getCurrentUser(): Promise<UserResponse> {
     return response.data;
 }
 
+/** Changes the display name; returns the updated user. */
+export async function updateProfile(displayName: string): Promise<UserResponse> {
+    const response = await api.put<UserResponse>("/v1/users/me", { displayName });
+    return response.data;
+}
+
+/** Fails with a 400 if the current password is wrong. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await api.put("/v1/users/me/password", { currentPassword, newPassword });
+}
+
 export async function getSummary(): Promise<UserSummary> {
     const response = await api.get<UserSummary>("/v1/users/me/summary");
     return response.data;

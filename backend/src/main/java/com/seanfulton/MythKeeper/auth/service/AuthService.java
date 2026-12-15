@@ -72,6 +72,8 @@ public class AuthService {
 
 
 
+        PasswordPolicy.requireWithinMaxLength(request.password());
+
         User user = new User();
 
 

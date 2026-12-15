@@ -23,10 +23,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Dashboard (live counts: campaigns, my characters, visible sessions, visible active quests) | ✅ Working |
 | My Characters page (`/characters`, across all my campaigns, edit/delete in place) | ✅ Working |
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
+| Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 100 backend tests (unit + one context-load test); no frontend tests |
+| Tests | 🟡 105 backend tests (unit + one context-load test); no frontend tests |
 
 ---
 
@@ -106,7 +107,7 @@ src/
 ├── components/              layout (AppLayout, Header + pageTitles route table, Sidebar, AuthLayout), route guards, ui/*
 └── features/
     ├── auth/                Login, Register pages + authService
-    ├── users/               Dashboard page (live stats) + userService (/me, /me/summary, /me/characters)
+    ├── users/               Dashboard (live stats) and Settings pages + userService (/me, /me/summary, /me/characters, profile, password)
     ├── characters/          MyCharacters page (/characters)
     └── campaign/
         ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (/campaigns/:id)
@@ -117,7 +118,7 @@ src/
 ```
 
 Routes: `/login` and `/register` (public; signed-in users are redirected), then `/` → `/dashboard`,
-`/campaigns`, `/campaigns/:id`, `/characters`, and `*` → Not Found (all protected).
+`/campaigns`, `/campaigns/:id`, `/characters`, `/settings`, and `*` → Not Found (all protected).
 
 ---
 
@@ -130,6 +131,8 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | POST | `/auth/register` | `{username, email, password(≥8), displayName}` → **201** `UserResponse` |
 | POST | `/auth/login` | `{username, password}` → `{token, user}` (token lifetime 1 h) |
 | GET | `/users/me` | Current user |
+| PUT | `/users/me` | `{displayName}` → the updated user. The username can't be changed |
+| PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Existing tokens stay valid until they expire |
 | GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests}`. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
