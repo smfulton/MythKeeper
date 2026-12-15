@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { getErrorMessage } from "../../../api/client";
 import { useAuth } from "../../../contexts/AuthContext";
+import { usePageTitle } from "../../../contexts/PageTitleContext";
 import {
     deleteCampaign,
     getCampaign,
@@ -48,6 +49,9 @@ export default function CampaignWorkspace() {
     // NPCs, locations and quests show each other's names: a change in one refreshes the others.
     const [npcVersion, setNpcVersion] = useState(0);
     const [locationVersion, setLocationVersion] = useState(0);
+
+    // The header shows the campaign's name instead of the generic "Campaign".
+    usePageTitle(campaign?.name);
 
     const campaignId = Number(id);
     const validId = Number.isInteger(campaignId) && campaignId > 0;

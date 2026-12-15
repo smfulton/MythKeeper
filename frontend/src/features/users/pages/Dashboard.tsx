@@ -1,256 +1,120 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { BookOpen, Compass, ScrollText, Users } from "lucide-react";
 
-import Card from "../../../components/ui/Card";
-
+import { getErrorMessage } from "../../../api/client";
 import CampaignPreviewList from "../../campaign/components/CampaignPreviewList";
+import { getCampaigns } from "../../campaign/services/campaignService";
+import type { CampaignResponse } from "../../campaign/types/campaign";
+import { getSummary, type UserSummary } from "../services/userService";
 
-import {
-    getCampaigns
-} from "../../campaign/services/campaignService";
+interface StatProps {
+    label: string;
+    value: number | null;
+    icon: typeof BookOpen;
+    /** Makes the whole tile a link when the stat has a page of its own. */
+    to?: string;
+}
 
-import type {
-    CampaignResponse
-} from "../../campaign/types/campaign";
+function Stat({ label, value, icon: Icon, to }: StatProps) {
+    const body = (
+        <>
+            <div className="flex items-center justify-between text-sm text-zinc-500">
+                <span>{label}</span>
+                <Icon size={18} aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-3xl font-bold text-zinc-900 dark:text-zinc-100">
+                {value ?? "–"}
+            </p>
+        </>
+    );
 
+    const tile = "block rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900";
+
+    return to ? (
+        <Link to={to} className={`${tile} transition-colors hover:border-indigo-400 dark:hover:border-indigo-500`}>
+            {body}
+        </Link>
+    ) : (
+        <div className={tile}>{body}</div>
+    );
+}
 
 export default function Dashboard() {
 
-
-    const [campaigns, setCampaigns] =
-        useState<CampaignResponse[]>([]);
-
-
+    const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
+    const [summary, setSummary] = useState<UserSummary | null>(null);
+    const [error, setError] = useState("");
 
     useEffect(() => {
+        let cancelled = false;
 
-        async function loadCampaigns() {
+        Promise.all([getCampaigns(), getSummary()])
+            .then(([campaignData, summaryData]) => {
+                if (!cancelled) {
+                    setCampaigns(campaignData);
+                    setSummary(summaryData);
+                }
+            })
+            .catch(err => {
+                if (!cancelled) {
+                    setError(getErrorMessage(err, "Could not load your dashboard."));
+                }
+            });
 
-            const data =
-                await getCampaigns();
-
-            setCampaigns(data);
-
-        }
-
-
-        loadCampaigns();
-
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
-
-
     return (
-
-        <div
-            className="
-                mx-auto
-                w-full
-                max-w-7xl
-                space-y-8
-                p-6
-            "
-        >
-
-
-            {/* Header */}
+        <div className="mx-auto w-full max-w-7xl space-y-8 p-6">
 
             <section>
-
-                <h1
-                    className="
-                        text-3xl
-                        font-bold
-                        text-zinc-900
-                        dark:text-zinc-100
-                    "
-                >
+                <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">
                     Welcome back
                 </h1>
-
-
-                <p
-                    className="
-                        text-zinc-600
-                        dark:text-zinc-400
-                    "
-                >
+                <p className="text-zinc-600 dark:text-zinc-400">
                     Manage your campaigns and adventures.
                 </p>
-
             </section>
 
+            {error && <p className="text-sm text-red-500">{error}</p>}
 
-
-            {/* Summary Cards */}
-
-            <div
-                className="
-                    grid
-                    gap-6
-
-                    md:grid-cols-2
-                    lg:grid-cols-3
-                "
-            >
-
-                <Card>
-                    <h2
-                        className="
-                            text-sm
-                            text-zinc-500
-                        "
-                    >
-                        Campaigns
-                    </h2>
-
-                    <p
-                        className="
-                            mt-2
-                            text-3xl
-                            font-bold
-                        "
-                    >
-                        {campaigns.length}
-                    </p>
-
-                </Card>
-
-
-
-                <Card>
-                    <h2
-                        className="
-                            text-sm
-                            text-zinc-500
-                        "
-                    >
-                        Characters
-                    </h2>
-
-                    <p
-                        className="
-                            mt-2
-                            text-3xl
-                            font-bold
-                        "
-                    >
-                        0
-                    </p>
-
-                </Card>
-
-
-
-                <Card>
-                    <h2
-                        className="
-                            text-sm
-                            text-zinc-500
-                        "
-                    >
-                        Sessions
-                    </h2>
-
-                    <p
-                        className="
-                            mt-2
-                            text-3xl
-                            font-bold
-                        "
-                    >
-                        0
-                    </p>
-
-                </Card>
-
-
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                <Stat label="Campaigns" value={summary?.campaigns ?? null} icon={BookOpen} to="/campaigns" />
+                <Stat label="Characters" value={summary?.characters ?? null} icon={Users} to="/characters" />
+                <Stat label="Sessions" value={summary?.sessions ?? null} icon={ScrollText} />
+                <Stat label="Active Quests" value={summary?.activeQuests ?? null} icon={Compass} />
             </div>
 
-
-
-
-            {/* Recent Campaigns */}
-
             <section>
-
-                <div
-                    className="
-                        mb-4
-                        flex
-                        items-center
-                        justify-between
-                    "
-                >
-
-                    <h2
-                        className="
-                            text-xl
-                            font-semibold
-                            text-zinc-900
-                            dark:text-zinc-100
-                        "
-                    >
+                <div className="mb-4 flex items-center justify-between">
+                    <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
                         Recent Campaigns
                     </h2>
-
-
                     <Link
                         to="/campaigns"
-                        className="
-                            text-sm
-                            text-zinc-500
-                            hover:text-zinc-900
-                            dark:hover:text-zinc-100
-                        "
+                        className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
                     >
                         View All
                     </Link>
-
                 </div>
 
-
-
-                {
-                    campaigns.length > 0 ? (
-
-                        <CampaignPreviewList
-                            campaigns={campaigns}
-                        />
-
-                    ) : (
-
-                        <div
-                            className="
-                                rounded-xl
-                                border
-                                border-dashed
-                                border-zinc-300
-                                p-6
-                                text-center
-
-                                dark:border-zinc-700
-                            "
-                        >
-
-                            <p
-                                className="
-                                    text-zinc-500
-                                "
-                            >
-                                No campaigns created yet.
-                            </p>
-
-                        </div>
-
-                    )
-                }
-
-
+                {campaigns.length > 0 ? (
+                    <CampaignPreviewList campaigns={campaigns} />
+                ) : (
+                    <div className="rounded-xl border border-dashed border-zinc-300 p-6 text-center dark:border-zinc-700">
+                        <p className="text-zinc-500">
+                            You&apos;re not in any campaigns yet.{" "}
+                            <Link to="/campaigns" className="text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                                Create or join one
+                            </Link>
+                            .
+                        </p>
+                    </div>
+                )}
             </section>
-
-
         </div>
-
     );
 }

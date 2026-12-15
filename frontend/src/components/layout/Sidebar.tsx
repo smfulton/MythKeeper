@@ -33,7 +33,7 @@ const menuItems: MenuItem[] = [
         name: "Characters",
         icon: Users,
         path: "/characters",
-        ready: false
+        ready: true
     },
     {
         name: "Campaigns",

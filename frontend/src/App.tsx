@@ -14,6 +14,7 @@ import Register from "./features/auth/pages/Register";
 import Dashboard from "./features/users/pages/Dashboard";
 import CampaignDashboard from "./features/campaign/pages/CampaignDashboard";
 import CampaignWorkspace from "./features/campaign/pages/CampaignWorkspace";
+import MyCharacters from "./features/characters/pages/MyCharacters";
 
 export default function App() {
     return (
@@ -37,6 +38,7 @@ export default function App() {
                                 <Route path="/dashboard" element={<Dashboard />} />
                                 <Route path="/campaigns" element={<CampaignDashboard />} />
                                 <Route path="/campaigns/:id" element={<CampaignWorkspace />} />
+                                <Route path="/characters" element={<MyCharacters />} />
                                 <Route path="*" element={<NotFound />} />
                             </Route>
                         </Route>
