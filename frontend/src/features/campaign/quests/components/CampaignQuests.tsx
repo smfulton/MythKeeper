@@ -9,6 +9,7 @@ import { getNpcs } from "../../npcs/services/npcApi";
 import { getLocations } from "../../locations/services/locationApi";
 import type { NpcResponse } from "../../npcs/types/npc";
 import type { LocationResponse } from "../../locations/types/location";
+import type { SearchFocus } from "../../search/types/focus";
 import { QUEST_STATUS_LABELS, type QuestRequest, type QuestResponse, type QuestStatus } from "../types/quest";
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
     canManage: boolean;
     /** Bumped by the workspace when NPCs or locations change, so linked names stay current. */
     refreshKey: number;
+    /** A quest picked in search: the panel reveals it once per jump. */
+    focus?: SearchFocus | null;
 }
 
 type Filter = QuestStatus | "ALL";
@@ -24,7 +27,7 @@ type Filter = QuestStatus | "ALL";
 const FILTERS: Filter[] = ["ACTIVE", "COMPLETED", "FAILED", "ALL"];
 
 /** The quest log inside a campaign workspace: active quests first, with status tabs. */
-export default function CampaignQuests({ campaignId, canManage, refreshKey }: Props) {
+export default function CampaignQuests({ campaignId, canManage, refreshKey, focus = null }: Props) {
 
     const [quests, setQuests] = useState<QuestResponse[]>([]);
     const [npcs, setNpcs] = useState<NpcResponse[]>([]);
@@ -96,6 +99,16 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey }: Pr
             load();
         } catch (err) {
             setError(getErrorMessage(err, "Could not delete the quest."));
+        }
+    }
+
+    // A quest picked in search: switch to "All" if the current tab hides it (once per jump).
+    const [revealedKey, setRevealedKey] = useState<number | null>(null);
+    if (focus && focus.key !== revealedKey && quests.length > 0) {
+        setRevealedKey(focus.key);
+        const target = quests.find(quest => quest.id === focus.id);
+        if (target && filter !== "ALL" && target.status !== filter) {
+            setFilter("ALL");
         }
     }
 

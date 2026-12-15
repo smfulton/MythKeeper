@@ -21,7 +21,7 @@ export default function QuestCard({ quest, onEdit, onDelete }: Props) {
     const finished = quest.status !== "ACTIVE";
 
     return (
-        <article className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
+        <article id={`quest-${quest.id}`} className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
             <div className="flex items-start justify-between gap-3">
                 <h3 className={`font-medium ${finished ? "text-zinc-500" : "text-zinc-900 dark:text-zinc-100"}`}>
                     {quest.title}

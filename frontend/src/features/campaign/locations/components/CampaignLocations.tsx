@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { getErrorMessage } from "../../../../api/client";
 import LocationForm from "./LocationForm";
 import LocationNode, { type TreeState } from "./LocationNode";
+import type { SearchFocus } from "../../search/types/focus";
 import {
     createLocation,
     deleteLocation,
@@ -24,6 +25,20 @@ interface Props {
     refreshKey: number;
     /** Tells the workspace locations changed (NPC location names may be stale). */
     onChanged: () => void;
+    /** A location picked in search: the panel reveals it once per jump. */
+    focus?: SearchFocus | null;
+}
+
+/** The location and every place above it. */
+function selfAndAncestorIds(locations: LocationResponse[], id: number): Set<number> {
+    const ids = new Set<number>();
+    const byId = new Map(locations.map(location => [location.id, location]));
+    let current = byId.get(id);
+    while (current && !ids.has(current.id)) {
+        ids.add(current.id);
+        current = current.parentId === null ? undefined : byId.get(current.parentId);
+    }
+    return ids;
 }
 
 type FormState =
@@ -42,7 +57,7 @@ function toggle(set: Set<number>, id: number): Set<number> {
 }
 
 /** The campaign's places as a tree: regions contain towns, towns contain buildings. */
-export default function CampaignLocations({ campaignId, canManage, refreshKey, onChanged }: Props) {
+export default function CampaignLocations({ campaignId, canManage, refreshKey, onChanged, focus = null }: Props) {
 
     const [locations, setLocations] = useState<LocationResponse[]>([]);
     const [loading, setLoading] = useState(true);
@@ -131,6 +146,17 @@ export default function CampaignLocations({ campaignId, canManage, refreshKey, o
             changed();
         } catch (err) {
             setError(getErrorMessage(err, "Could not delete the location."));
+        }
+    }
+
+    // A location picked in search: open its details and expand every place above it (once per jump).
+    const [revealedKey, setRevealedKey] = useState<number | null>(null);
+    if (focus && focus.key !== revealedKey && locations.length > 0) {
+        setRevealedKey(focus.key);
+        const path = selfAndAncestorIds(locations, focus.id);
+        if (path.size > 0) {
+            setOpenIds(ids => new Set([...ids, focus.id]));
+            setCollapsedIds(ids => new Set([...ids].filter(id => id === focus.id || !path.has(id))));
         }
     }
 

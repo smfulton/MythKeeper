@@ -34,6 +34,7 @@ export default function LocationNode({ location, depth, tree }: Props) {
     return (
         <li>
             <div
+                id={`location-${location.id}`}
                 className="flex items-center gap-1 rounded-md py-1.5 pr-2 hover:bg-zinc-100 dark:hover:bg-zinc-900"
                 style={{ paddingLeft: `${depth * 1.25}rem` }}
             >

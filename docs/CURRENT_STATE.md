@@ -24,10 +24,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | My Characters page (`/characters`, across all my campaigns, edit/delete in place) | ✅ Working |
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
+| Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 105 backend tests (unit + one context-load test); no frontend tests |
+| Tests | 🟡 117 backend tests (unit tests, the context-load test, and search tests that run real SQL on PostgreSQL); no frontend tests |
 
 ---
 
@@ -133,6 +134,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/users/me` | Current user |
 | PUT | `/users/me` | `{displayName}` → the updated user. The username can't be changed |
 | PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Existing tokens stay valid until they expire |
+| GET | `/campaigns/{id}/search?q=` | 2–100 characters, up to 30 results `{kind, id, title, detail, snippet, visibility}`. Full-text (English stemming) or plain-text match, every word must match; exact and prefix title matches rank first. Players never search GM-only items or GM notes |
 | GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests}`. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |

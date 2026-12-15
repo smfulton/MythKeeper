@@ -17,6 +17,8 @@ import CampaignSessions from "../sessions/components/CampaignSessions";
 import CampaignNpcs from "../npcs/components/CampaignNpcs";
 import CampaignLocations from "../locations/components/CampaignLocations";
 import CampaignQuests from "../quests/components/CampaignQuests";
+import CampaignSearch from "../search/components/CampaignSearch";
+import { searchTargetId, type SearchResultKind } from "../search/types/search";
 
 import {
     canManageCampaign,
@@ -49,6 +51,27 @@ export default function CampaignWorkspace() {
     // NPCs, locations and quests show each other's names: a change in one refreshes the others.
     const [npcVersion, setNpcVersion] = useState(0);
     const [locationVersion, setLocationVersion] = useState(0);
+
+    // The search result being jumped to; panels that can hide items reveal it.
+    const [focus, setFocus] = useState<{ kind: SearchResultKind; id: number; key: number } | null>(null);
+
+    function jumpTo(kind: SearchResultKind, id: number) {
+        setFocus({ kind, id, key: Date.now() });
+
+        // After the panel has re-rendered to reveal it: scroll there and flash it.
+        window.setTimeout(() => {
+            const element = document.getElementById(searchTargetId(kind, id));
+            if (!element) {
+                return;
+            }
+            element.scrollIntoView({ behavior: "smooth", block: "center" });
+            element.classList.remove("search-flash");
+            void element.offsetWidth; // restart the animation when the same item is picked again
+            element.classList.add("search-flash");
+        }, 80);
+    }
+
+    const focusFor = (kind: SearchResultKind) => (focus?.kind === kind ? focus : null);
 
     // The header shows the campaign's name instead of the generic "Campaign".
     usePageTitle(campaign?.name);
@@ -270,6 +293,8 @@ export default function CampaignWorkspace() {
                 )}
             </section>
 
+            <CampaignSearch campaignId={campaign.id} onSelect={jumpTo} />
+
             <div className="grid gap-6 xl:grid-cols-3">
 
                 <div className="space-y-6 xl:col-span-2">
@@ -279,18 +304,21 @@ export default function CampaignWorkspace() {
                         campaignId={campaign.id}
                         canManage={canManage}
                         refreshKey={npcVersion + locationVersion}
+                        focus={focusFor("QUEST")}
                     />
                     <CampaignNpcs
                         campaignId={campaign.id}
                         canManage={canManage}
                         refreshKey={locationVersion}
                         onChanged={() => setNpcVersion(version => version + 1)}
+                        focus={focusFor("NPC")}
                     />
                     <CampaignLocations
                         campaignId={campaign.id}
                         canManage={canManage}
                         refreshKey={npcVersion}
                         onChanged={() => setLocationVersion(version => version + 1)}
+                        focus={focusFor("LOCATION")}
                     />
                 </div>
 

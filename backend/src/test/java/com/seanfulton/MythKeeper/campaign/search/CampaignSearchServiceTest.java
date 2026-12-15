@@ -94,7 +94,7 @@ class CampaignSearchServiceTest {
         assertEquals(SearchResultKind.NPC, result.kind());
         assertEquals("Glasstaff", result.title());
         assertEquals("Wizard", result.detail());
-        assertEquals("Leader of the Redbrands.", result.snippet());
+        assertEquals("Leader of · the Redbrands.", result.snippet());
         assertEquals(Visibility.GM_ONLY, result.visibility());
     }
 

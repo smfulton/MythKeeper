@@ -114,6 +114,15 @@ class CampaignSearchRepositoryTest {
         // A title match ranks above a description match.
         assertEquals("Toblen Stonehill", search("stonehill", true).get(0).title());
         assertEquals(List.of("Glasstaff"), titles(search("glass", true)));
+
+        // An exact title beats a title that only starts with or contains the words.
+        npc(campaign, "Manor Guard", "Watches the gate.", Visibility.PUBLIC);
+        npc(campaign, "Old Manor", "A ghost.", Visibility.PUBLIC);
+        em.flush();
+        List<String> manor = titles(search("manor", true));
+        assertEquals("Manor Guard", manor.get(0), "a title starting with the query comes first");
+        assertEquals(List.of("Old Manor", "Tresendar Manor"), manor.subList(1, 3).stream().sorted().toList());
+        assertEquals("Old Manor", search("old manor", true).get(0).title());
     }
 
     @Test

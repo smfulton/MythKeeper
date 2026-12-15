@@ -74,7 +74,8 @@ public class CampaignSearchService {
     }
 
     /**
-     * About SNIPPET_LENGTH characters of the body around the first word found, on one line,
+     * About SNIPPET_LENGTH characters of the body around the first word found, on one line
+     * (separate fields and paragraphs joined with " · "),
      * with "…" where text was cut. Starts at the beginning when no word appears literally
      * (a stemmed full-text match). Null for an empty body.
      */
@@ -82,7 +83,9 @@ public class CampaignSearchService {
         if (body == null || body.isBlank()) {
             return null;
         }
-        String text = body.strip().replaceAll("\\s+", " ");
+        String text = body.strip()
+                .replaceAll("\\s*\\n\\s*", " · ")
+                .replaceAll("\\s+", " ");
         if (text.length() <= SNIPPET_LENGTH) {
             return text;
         }

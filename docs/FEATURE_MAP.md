@@ -40,7 +40,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 | 1.6 | ✅ **API docs** | springdoc-openapi (Swagger UI at `/swagger-ui.html`), permitted in security | S |
 | 1.7 | ✅ **Settings / profile** | Change display name and password, theme (enables the Settings item). Still to add: change email, sign out other sessions (needs X.7) | M |
 
-## Phase 2: Play content
+## Phase 2: Play content ✅
 
 | # | Feature | Data model sketch | Notes |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 | 2.2 | ✅ **NPCs** | `npc(id, campaign_id, name, title, status[ALIVE/DEAD/UNKNOWN], description, gm_notes, visibility)` | GM-authored; players see a public view. Linked to a location ✅. Still to add: portraits (after 3.2) |
 | 2.3 | ✅ **Quests** | `quest(id, campaign_id, title, status[ACTIVE/COMPLETED/FAILED], reward, description, gm_notes, visibility, giver_npc_id, location_id)` | Hidden quests use `visibility = GM_ONLY` instead of a HIDDEN status. Still to add: objectives checklist, several NPCs/locations per quest |
 | 2.4 | ✅ **Visibility rule** | Shared `Visibility {PUBLIC, GM_ONLY}` + service helper | Reused by 2.1–3.x |
-| 2.5 | **Search** | Postgres full-text across sessions, NPCs and quests in a campaign | After 2.1–2.3 |
+| 2.5 | ✅ **Search** | Postgres full-text plus plain-text match across sessions, quests, NPCs, locations and characters; results jump to the item | Still to add: a GIN index if campaigns get large, search across all my campaigns |
 
 ## Phase 3: World building
 
@@ -97,6 +97,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 5. ~~**2.2, 2.3**: NPCs and quests~~ ✅ done. Phase 2 is complete apart from search (2.5).
 6. ~~**1.3, 1.4, 1.5**: dashboard stats, page titles, My Characters~~ ✅ done.
 7. ~~**1.7**: Settings~~ ✅ done. **Phase 1 is complete.**
+8. ~~**2.5**: campaign search~~ ✅ done. **Phase 2 is complete.**
 
 ## Conventions for new features
 

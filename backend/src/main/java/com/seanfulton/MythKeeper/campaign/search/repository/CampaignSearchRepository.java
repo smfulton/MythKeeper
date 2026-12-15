@@ -17,7 +17,8 @@ import lombok.RequiredArgsConstructor;
  * A row matches when either
  *   - Postgres full-text search finds every word (English stemming, so "goblins" finds "goblin"), or
  *   - every word appears somewhere as plain text (so "glass" finds "Glasstaff").
- * Title matches rank first. When gm is false, GM_ONLY rows and GM notes are left out entirely:
+ * Ranking: exact title, then titles starting with the query, then titles containing every
+ * word, then full-text relevance. When gm is false, GM_ONLY rows and GM notes are left out entirely:
  * they are neither searched nor returned.
  */
 @Repository
@@ -77,7 +78,9 @@ public class CampaignSearchRepository {
             matched AS (
                 SELECT d.*,
                        to_tsvector('english', d.title || ' ' || coalesce(d.body, '')) AS doc,
-                       d.title ILIKE ALL (:patterns) AS title_match
+                       d.title ILIKE ALL (:patterns) AS title_match,
+                       lower(d.title) = lower(:query) AS title_exact,
+                       d.title ILIKE :prefix AS title_prefix
                 FROM docs d
             )
             SELECT kind, id, title, detail, body, visibility, title_match,
@@ -85,7 +88,7 @@ public class CampaignSearchRepository {
             FROM matched
             WHERE doc @@ websearch_to_tsquery('english', :query)
                OR (title || ' ' || coalesce(body, '')) ILIKE ALL (:patterns)
-            ORDER BY title_match DESC, rank DESC, title
+            ORDER BY title_exact DESC, title_prefix DESC, title_match DESC, rank DESC, title
             LIMIT :limit
             """;
 
@@ -102,6 +105,7 @@ public class CampaignSearchRepository {
                 .addValue("campaignId", campaignId)
                 .addValue("query", query)
                 .addValue("patterns", patterns)
+                .addValue("prefix", escapeLike(query) + "%")
                 .addValue("gm", gm)
                 .addValue("limit", limit);
 
