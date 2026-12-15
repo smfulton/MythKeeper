@@ -1,0 +1,224 @@
+# Live Tabletop: Build Plan
+
+_Branch `feature/live-tabletop`. Feature map item 4.7. Written 2026-12-14._
+
+Turns the live session (4.6) into a virtual tabletop: a shared map with tokens in the middle, the
+party, NPCs and enemies in a panel on the left, and chat with dice in the bottom-right corner.
+Everything a player sees updates live for the whole table.
+
+Legend: ⬜ planned · 🔨 in progress · ✅ done
+
+---
+
+## 1. The screen
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ ← Campaign   Session 4: Cragmaw Hideout  ● Live   [Map: Cave ▾] [⤢] [End] │
+├─────────────┬────────────────────────────────────────────────────────┤
+│ ▾ Players   │                                                        │
+│  P1 Pip  ♥  │        map: drag to pan, wheel or pinch to zoom         │
+│  P2 Wren    │      (P1)  (P2)                                         │
+│ ▾ NPCs      │                     (E1)☠  (E2)                         │
+│  N1 Sildar  │   (N1)                                ┌──────────────┐ │
+│ ▾ Enemies   │                                       │ Chat    ▾  3 │ │
+│  E1 Goblin 1│                                       │ [d20] 19 ✦   │ │
+│     7/7 HP  │                                       │ Speak as: Pip│ │
+│  E2 Goblin 2│                                       │ d2 d4 d6 d8  │ │
+│  [+ Enemy]  │                                       │ d10 d12 d20  │ │
+│ «           │                                       │ d100 Adv Dis │ │
+│             │                                       │ > /roll …    │ │
+└─────────────┴───────────────────────────────────────┴──────────────┘─┘
+```
+
+**Left panel**
+- Collapses to a thin strip (`«`). The Players, NPCs and Enemies groups each collapse too. Both are
+  remembered per user in `localStorage`.
+- Each row shows the token code (P1, N1, E1), the name, condition icons, and HP for enemies (GM only).
+- Clicking a row centres the map on the token and pulses it. Rows can be dragged onto the map to place them.
+- GM-only rows actions: place, hide or reveal, lock, remove from map, edit HP and conditions.
+
+**Map**
+- Pan by dragging empty space; zoom with the wheel, a pinch, or `+` / `-`; `F` zooms to fit.
+- Tokens are circles with their code (P1, E2) in a colour per group (players blue, NPCs amber,
+  enemies red). The code means colour is never the only way to tell groups apart.
+- Hovering a token shows its name, and conditions show as small markers around it.
+
+**Chat dock**
+- Bottom-right; collapses to a bar with an unread count. It can be widened, and that is remembered.
+- Contains the dice tray, the "speak as" picker and the roll-mode setting (everyone / GM / me).
+
+**Top bar**
+- Session title and connection status.
+- GM: the map picker (switch the players' map, or preview another map without moving the players),
+  zoom to fit, "look here" (moves everyone's view to the GM's), and End session.
+
+**Phones and tablets**
+- The left panel and the chat become slide-out drawers; the map gets the full screen.
+
+**Accessibility**
+- Everything has a keyboard route: arrow keys move the selected token by a small step; `Tab` cycles tokens.
+- Roll results are announced to screen readers (they already sit in an `aria-live` list).
+- Animations respect `prefers-reduced-motion`.
+
+---
+
+## 2. Who can do what
+
+| Action | GM (OWNER / DM) | Player |
+|---|:-:|:-:|
+| Upload, rename, delete maps | ✅ | ❌ |
+| Switch the players' map; preview another map | ✅ | ❌ |
+| See the active map during a live session | ✅ | ✅ |
+| See maps that are not active | ✅ | ❌ |
+| Place, remove, hide, reveal, lock tokens | ✅ | ❌ |
+| Move tokens | any unlocked token | only their own character's token, when unlocked |
+| See hidden tokens | ✅ | ❌ never sent to them |
+| See enemy HP numbers | ✅ | ❌ (players see a "bloodied" or "down" marker only) |
+| Set conditions | any token | their own token |
+| Ping | ✅ | ✅ |
+| "Look here" (move everyone's view) | ✅ | ❌ |
+| Whisper | to anyone | to anyone (the GM can't read other people's whispers) |
+| Speak as | any NPC, or as GM | their own characters |
+
+---
+
+## 3. Milestones
+
+Each milestone is committed and tested on its own before the next starts.
+
+### M1: Dice and chat 2.0 ⬜
+
+**Dice**
+- Several rolls in one command: `/roll 1d20+5 1d20+5` shows each result. A label after the last
+  roll applies to all of them (`/roll 1d20+5 1d20+5 Attack`).
+- Repeat shortcut: `/roll 3x1d20+5` (at most 10 rolls per command).
+- Inline rolls inside chat text: `I swing! [[1d20+5]] for [[1d8+3]]`.
+- Roll modes: `/roll` (everyone), `/gmroll` (GM and you), `/selfroll` (only you). A roll-mode setting
+  in the dock changes what the dice tray and inline rolls use.
+- Dice tray: buttons for d2, d4, d6, d8, d10, d12, d20 and d100, a modifier box, and Adv / Dis
+  toggles (which turn `1d20` into `2d20kh1` / `2d20kl1`). Shift-click a die to roll it to the GM.
+- d12 is added alongside the dice you listed, since it's a standard die.
+
+**How a roll looks in chat**
+- Each die is drawn in its own shape (d4 triangle, d6 square, d8 diamond, d10 kite, d12 pentagon,
+  d20 hexagon; d2 a coin, d100 a percentile pair) with its value inside.
+- A natural 20 on a d20 is highlighted as a crit; a natural 1 as a fumble.
+- Dropped dice (advantage, 4d6kh3) are faded; each roll shows its total, and several rolls sit side by side.
+- A short roll-in animation, skipped when reduced motion is on.
+
+**Chat**
+- Whisper: `/w Pip meet me outside` (or `/w "Wren the Bold" …`); only the sender and the recipient see it.
+- Emote: `/me draws a sword` shows as *Pip draws a sword*.
+- Speak as: a picker next to the box. Players pick their own characters; the GM picks any NPC or "GM".
+  Rolls and chat show the chosen name, with the real user still recorded.
+
+**Backend**
+- `DiceRoller` returns each die (sides, value, kept) as well as the total.
+- `live_message.roll_detail` (JSON) stores the rolls, so the chat drawing never re-parses text.
+  Older messages without it still display from their breakdown text.
+- New audience: `WHISPER` (author plus one recipient), with `recipient_id`.
+- `live_message.speaker_name` and `speaker_kind` (USER / CHARACTER / NPC).
+- Migration V12.
+
+**Tests**
+- Parser: several expressions, `3x`, inline rolls, d2 and d12, limits.
+- Service: whisper and selfroll delivery, speak-as rules (a player can't speak as another player's
+  character or as an NPC).
+
+### M2: Maps and uploads ⬜
+
+- `StorageService` interface with a local-disk version (`app.storage.dir`), so S3-compatible storage
+  can be added later.
+- `campaign_map`: name, storage key, width, height, content type, size, optional `location_id`
+  (SET NULL), created by. Migration V13.
+- Endpoints: upload (multipart, GM), list, get image (members; players only the active map while
+  live), rename, link to a location, delete.
+- Upload checks: real PNG, JPEG or WebP by the file's first bytes (not its name), at most 15 MB, at most
+  8192 × 8192 pixels. Stored under a random name.
+- Frontend: a Maps panel in the campaign workspace (GM upload, list, rename, delete). Images are
+  fetched with the login token and shown from a blob URL, since `<img>` can't send the token.
+- Tests: non-image, too large, outsider, a player asking for a map that isn't active.
+
+### M3: The tabletop layout ⬜
+
+- The live page becomes the screen in section 1: top bar, left panel, map, chat dock.
+- Map viewer built in-house (pointer events and a CSS transform; no library): pan, zoom, pinch, zoom to fit.
+- `live_session.active_map_id`: what the players see. The GM's preview map is kept only in the GM's
+  page, so previewing never moves the players. Migration V14.
+- New events: `MAP_CHANGED`.
+- Keyboard shortcuts: `F` fit, `+` / `-` zoom, `C` toggle chat, `[` toggle the left panel, `Esc` deselect.
+- Phone and tablet drawers.
+
+### M4: Tokens ⬜
+
+- `map_token`: map, kind (PC / NPC / ENEMY), `player_character_id` or `npc_id` (both CASCADE) or an
+  enemy name, number, x and y (stored as fractions of the image's width and height, so a grid and
+  scaling won't move anything), hidden, locked, size (default 1), rotation (default 0), HP and max HP,
+  conditions (a list), colour. Migration V15.
+- Numbering: per map and per kind (P1, P2…). Adding "Goblin × 3" makes E1 Goblin 1, E2 Goblin 2,
+  E3 Goblin 3. Numbers aren't reused within a map until it's cleared.
+- Tokens stay on their map between sessions, so the GM can set up an encounter beforehand (the
+  tabletop opens for the GM even when no session is live).
+- Placing: drag a row onto the map, or use Place (puts it in the centre).
+- Moving: the token moves on your screen straight away and is saved when you drop it. If two people
+  drop the same token at the same moment, the later drop wins. Each move carries the token's version
+  so a stale move is visible in the logs.
+- Multi-select (drag a box, or Shift-click) and move together.
+- Lock: locked tokens can't be dragged (handy for scenery and parked tokens).
+- Hide and reveal. Hidden tokens go only to the GM's private channel; revealing one sends it to everyone.
+- Enemy HP and conditions (prone, poisoned, stunned, concentrating, and the other standard ones).
+  Players see "bloodied" (at or under half HP) and "down" (0 HP), never the numbers.
+- Undo the GM's last move or removal (`Ctrl+Z`), a few steps back, in the page.
+- New events: `TOKEN_ADDED`, `TOKEN_MOVED`, `TOKEN_UPDATED`, `TOKEN_REMOVED`.
+- Tests: hidden tokens never appear in a player's page load or events; HP numbers never reach
+  players; players can move only their own unlocked token.
+
+### M5: Pings and "look here" ⬜
+
+- Ping: hold a click (or long-press) on the map for a ripple everyone sees, with the pinger's name.
+  Not stored. At most a few per second per user.
+- "Look here" (GM): moves everyone's view to the GM's current view.
+- New events: `PING`, `VIEW`.
+
+### M6: Hardening and docs ⬜
+
+- End-to-end WebSocket check with a GM, a player and an outsider (like `smoke10` for the live session):
+  maps, tokens, hidden tokens, HP, whispers, pings.
+- Performance check: a large map image and 100 tokens stay smooth.
+- CURRENT_STATE and FEATURE_MAP updated; PR text.
+
+---
+
+## 4. Data summary
+
+| Migration | Change |
+|---|---|
+| V12 | `live_message`: `roll_detail` (JSON), `recipient_id`, `speaker_name`, `speaker_kind`; audience gains `WHISPER` |
+| V13 | `campaign_map` |
+| V14 | `live_session.active_map_id` (SET NULL) |
+| V15 | `map_token` |
+
+Events on the existing channels: `MAP_CHANGED`, `TOKEN_ADDED`, `TOKEN_MOVED`, `TOKEN_UPDATED`,
+`TOKEN_REMOVED`, `PING`, `VIEW`. Anything about a hidden token, and enemy HP, goes only to the GM's
+private channel; players get a version without the numbers.
+
+---
+
+## 5. Not on this branch
+
+These are planned in the [feature map](FEATURE_MAP.md):
+
+| Item | Feature map |
+|---|---|
+| Initiative tracker in the left panel | 4.3 |
+| Grid, snapping, scale, ruler, area shapes | 4.8 |
+| Fog of war | 4.9 |
+| Drawing and text on the map | 4.10 |
+| Custom token images | 4.11 |
+| Handouts | 4.12 |
+| Safety tools (lines and veils, X-card) | 4.13 |
+| Past session chat log and recap | 4.14 |
+| HP bars linked to character sheets | 5.x |
+| Dropping a whole encounter onto the map | 6.x |
+| 💡 Dynamic lighting and vision, ambient audio, 3D dice | 4.15–4.17 |

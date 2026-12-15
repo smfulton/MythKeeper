@@ -9,7 +9,7 @@ MythKeeper helps Game Masters organize campaigns, manage NPCs, track quests, rec
 Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise software architecture using Java, Spring Boot, React, and PostgreSQL.
 
 > **Status:** early development. Accounts, campaigns, members and invites, player characters,
-> a session log, NPCs, locations and quests work today.
+> a session log, NPCs, locations, quests, campaign search and live sessions with chat and dice work today.
 > See [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for details and
 > [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) for the roadmap. Features below marked _(planned)_
 > are not built yet.
@@ -28,34 +28,30 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - My Characters page across all your campaigns
 - Session timeline _(planned)_
 
-### NPC Management _(planned)_
+### NPCs
 
-- Character profiles
-- Portrait uploads
-- Relationships
+- Name, title, description and status (alive, dead, unknown)
 - Current location
-- Status tracking
+- GM notes and GM-only NPCs hidden from players
+- Portraits and relationships _(planned)_
 
-### Session Notes _(planned)_
+### Session Log
 
-- Rich Markdown editor
-- Session history
-- Search
-- Attach notes to campaigns
+- Numbered sessions with date, summary and GM notes
+- GM-only sessions
+- Search across the campaign
+- Rich Markdown editor _(planned)_
 
-### Quest Tracking _(planned)_
+### Quests
 
-- Active, Completed, Failed, Hidden
-- Rewards
-- Linked NPCs
-- Linked Locations
+- Active, completed and failed, with status tabs
+- Rewards, quest giver (NPC) and location
+- GM-only quests
 
-### World Building _(planned)_
+### World Building
 
-- Locations
-- Regions
-- Maps
-- Connected lore
+- Nested locations and regions with NPCs in each
+- Maps, factions, lore pages and a timeline _(planned)_
 
 ### Live Session
 
@@ -65,11 +61,19 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - `/gmroll` for rolls only the GM sees
 - Notes: `/note` (private, not even the DM), `/pubnote` (table, saved to the session summary), `/dmnote` (GM only, saved to the session's GM notes)
 
-### Encounters _(planned)_
+### Virtual Tabletop _(in progress)_
 
-- Monsters
-- Initiative tracker (planned)
-- Combat notes
+- Shared maps with numbered tokens for players, NPCs and enemies
+- Collapsible party, NPC and enemy panel; chat and a dice tray in the corner
+- Hidden tokens, enemy HP and conditions, pings
+- Initiative, grid, fog of war and handouts _(planned)_
+- See [docs/LIVE_TABLETOP_PLAN.md](docs/LIVE_TABLETOP_PLAN.md)
+
+### Coming later _(planned)_
+
+- Character sheets with click-to-roll
+- SRD monsters, spells and items, and an encounter builder
+- Scheduling, notifications, party loot and player journals
 
 ---
 
