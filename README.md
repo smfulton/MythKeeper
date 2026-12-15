@@ -164,6 +164,21 @@ npm install
 npm run dev                 # http://localhost:5173
 ```
 
+### Production configuration
+
+There is no prod properties file. Production settings come from environment variables, which Spring
+Boot maps onto the property names. The app won't start without `JWT_SECRET`.
+
+| Variable | Example | Notes |
+|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` | Overrides the default `local` profile |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://db-host:5432/mythkeeper` | |
+| `SPRING_DATASOURCE_USERNAME` | `mythkeeper` | |
+| `SPRING_DATASOURCE_PASSWORD` | | Secret |
+| `JWT_SECRET` | | Secret, at least 32 characters, e.g. `openssl rand -base64 48` |
+| `APP_CORS_ALLOWED_ORIGINS` | `https://mythkeeper.example.com` | Comma-separated frontend origins |
+| `JWT_EXPIRATION` | `3600000` | Optional; milliseconds, default 1 hour |
+
 The UI calls `http://localhost:8080/api` by default; set `VITE_API_URL` in `frontend/.env.local` to change it.
 
 ---

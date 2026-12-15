@@ -27,7 +27,7 @@ backend/src/main/resources/application-prod.yml
 .env.*
 
 # Keep example configs
-!*.example.properties
+!application-example.properties
 
 
 ###################################

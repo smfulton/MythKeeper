@@ -204,7 +204,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 
 | # | Issue | Suggested action |
 |---|---|---|
-| 1 | `application-prod.properties` is **tracked in git** even though `.gitignore` lists it, and it contains a JWT secret. | `git rm --cached backend/src/main/resources/application-prod.properties`, rotate the secret, and supply prod values through environment variables. |
+| 1 | ~~`application-prod.properties` tracked in git~~ ✅ Resolved: the file (always empty, so no secret was exposed) is removed and gitignored. Prod reads its config from environment variables (see README). | — |
 | 4 | The JWT lives in `localStorage` and expires after 1 h with no refresh, so the user is bounced to login. | Add refresh tokens, or httpOnly cookies, later. |
 | 5 | No ownership transfer: the owner can't leave, only delete the campaign. | Add a transfer-ownership action. |
 | 6 | Removed members' characters stay in the campaign but have no active owner. | Let OWNER/DM reassign or archive them. |
