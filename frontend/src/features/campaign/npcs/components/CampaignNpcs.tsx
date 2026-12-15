@@ -3,6 +3,7 @@ import { Plus, Search } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import NpcCard from "./NpcCard";
+import type { SearchFocus } from "../../search/types/focus";
 import NpcForm from "./NpcForm";
 import { createNpc, deleteNpc, getNpcs, updateNpc } from "../services/npcApi";
 import { getLocations } from "../../locations/services/locationApi";
@@ -17,13 +18,15 @@ interface Props {
     refreshKey: number;
     /** Tells the workspace NPCs changed ("NPCs here" on locations may be stale). */
     onChanged: () => void;
+    /** An NPC picked in search: the panel reveals it once per jump. */
+    focus?: SearchFocus | null;
 }
 
 /** Show the search box once the list is long enough to need it. */
 const SEARCH_THRESHOLD = 5;
 
 /** The NPC list inside a campaign workspace, alphabetical. */
-export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChanged }: Props) {
+export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChanged, focus = null }: Props) {
 
     const [npcs, setNpcs] = useState<NpcResponse[]>([]);
     const [locations, setLocations] = useState<LocationResponse[]>([]);
@@ -91,6 +94,13 @@ export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChan
         } catch (err) {
             setError(getErrorMessage(err, "Could not delete the NPC."));
         }
+    }
+
+    // An NPC picked in search: clear the name filter if it hides them (once per jump).
+    const [revealedKey, setRevealedKey] = useState<number | null>(null);
+    if (focus && focus.key !== revealedKey && npcs.length > 0) {
+        setRevealedKey(focus.key);
+        setQuery("");
     }
 
     const needle = query.trim().toLowerCase();

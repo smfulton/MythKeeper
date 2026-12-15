@@ -18,7 +18,7 @@ const statusClass: Record<NpcStatus, string> = {
 
 export default function NpcCard({ npc, onEdit, onDelete }: Props) {
     return (
-        <article className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
+        <article id={`npc-${npc.id}`} className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <h3 className="truncate font-medium text-zinc-900 dark:text-zinc-100">

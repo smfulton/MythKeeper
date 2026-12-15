@@ -14,7 +14,7 @@ interface Props {
 export default function SessionCard({ session, onEdit, onDelete }: Props) {
 
     return (
-        <article className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
+        <article id={`session-${session.id}`} className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <p className="text-xs font-medium uppercase tracking-wide text-indigo-600 dark:text-indigo-400">

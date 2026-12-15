@@ -22,3 +22,14 @@ body {
         border-color 300ms ease,
         color 300ms ease;
 }
+
+
+/* A search result the workspace jumped to: a ring that fades out. */
+@keyframes search-flash {
+    0%, 50% { box-shadow: 0 0 0 3px rgb(99 102 241 / 0.9); }
+    100% { box-shadow: 0 0 0 3px rgb(99 102 241 / 0); }
+}
+
+.search-flash {
+    animation: search-flash 2.2s ease-out;
+}
