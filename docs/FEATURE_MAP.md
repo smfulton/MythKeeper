@@ -14,7 +14,7 @@ Phase 0 Foundation ✅ ─► Phase 1 Campaign core ✅ ─► Phase 2 Play cont
             ▼
 Phase 4 Live play (live session ✅, tabletop 🔨, combat, map tools)
             │
-            ├─► Phase 5 Characters (sheets, click-to-roll)  ─► Phase 6 Compendium & encounters
+            ├─► Phase 5 Characters (sheet engine, presets: 5e first)  ─► Phase 6 Compendium ⏸ on hold
             │
             └─► Phase 7 Running the campaign (scheduling, notifications, loot, journals)
 
@@ -75,10 +75,10 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 
 | # | Feature | Notes |
 |---|---|---|
-| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`). Version 2 in the tabletop branch: several rolls per command, `3x`, inline `[[ ]]`, d2 and d12, visual dice, tray, advantage toggles |
+| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`). Version 2 in the tabletop branch: several rolls per command, `3x`, inline `[[ ]]`, d2 and d12, visual dice, tray, advantage toggles. Version 3 with the presets that need it: success counting, roll-under, exploding dice, Fate dice, result bands (see Phase 5) |
 | 4.6 | ✅ **Live session** | Started from a session log entry. Real-time chat over STOMP/WebSocket, `/roll`, `/gmroll`, `/note` (private), `/pubnote` (summary), `/dmnote` (GM notes) |
 | 4.7 | 🔨 **Live tabletop** | Shared map with numbered tokens (P1 / N1 / E1), collapsible Players / NPCs / Enemies panel, chat dock, hidden tokens, enemy HP and conditions, pings, "look here", whispers, emotes, speak-as. See [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
-| 4.3 | **Initiative tracker** | In the tabletop's left panel: roll initiative for tokens, sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players |
+| 4.3 | **Initiative tracker** | In the tabletop's left panel: roll initiative for tokens (using the sheet's `initiative` role once Phase 5 exists, a typed roll before that), sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players. Some systems have no initiative order, so the tracker can be switched off per campaign |
 | 4.8 | **Grid & measuring** | Square grid (hex later), cell size and offset fitted to the map, snapping, scale (5 ft per square), ruler, area shapes (cone, circle, line, cube), token sizes (the size column exists from 4.7) |
 | 4.9 | **Fog of war** | The GM reveals and hides areas by hand; players see only revealed areas |
 | 4.10 | **Drawing & text on the map** | Freehand, shapes and text; GM-only or shared; clear all |
@@ -94,28 +94,77 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.17 | 💡 3D dice | Optional physics dice on top of the 2D dice |
 | 4.18 | **Voice channel link** | A Discord or other voice link on the campaign, one click from the live view. Built-in voice and video is not planned |
 
-## Phase 5: Characters
+## Phase 5: Characters (system-agnostic sheets)
+
+The sheet is not hard-wired to one game. A **sheet template** describes the fields, sections, formulas
+and rolls of a game system; a character stores its template and its values. MythKeeper ships
+**presets** (ready-made templates), starting with a 5th Edition fantasy preset, and users can build
+**custom** templates.
+
+**How templates work**
+- **Field types:** number, text, long text, checkbox, ability score (with its modifier), skill (with a
+  proficiency level), resource (current / max, e.g. HP, spell slots, stress), track (a row of boxes,
+  e.g. death saves, harm), list or table (attacks, inventory, spells), and a calculated value.
+- **Formulas:** calculated fields and rolls can use other fields, e.g. `1d20 + @dex_mod + @prof` or
+  `@level * 2`. Clicking a rollable field rolls into the live chat.
+- **Roles:** a template marks which of its fields play common parts, so the rest of the app works
+  with any system: `hp` (token HP bars), `defense` (AC or its equivalent), `initiative` (the roll the
+  initiative tracker uses), `speed`, and a short `summary` line for the GM's party view.
+- **Versions:** a template has a version; a character keeps working when its template changes, and new
+  fields start empty.
 
 | # | Feature | Notes |
 |---|---|---|
-| 5.1 | **Character sheet** | Abilities, saves, skills, AC, HP (current, max, temporary), speed, proficiencies, attacks, features and traits, inventory, currency, notes, portrait (3.2). Built for the chosen game system (see Open decisions) |
-| 5.2 | **Click to roll** | Skills, saves, attacks and damage roll straight into the live chat, using the roll mode and advantage toggles; crits double damage dice |
-| 5.3 | **Spells** | Spell list, prepared spells, slots per level with use and recover |
-| 5.4 | **Play tracking** | Death saves, conditions, exhaustion, short and long rests (recover HP dice, slots, features), inspiration |
-| 5.5 | **Levelling up** | Level, XP, hit points per level, new features; history of changes |
-| 5.6 | **Token link** | The player's token uses the sheet's HP and conditions; damage on the map updates the sheet |
-| 5.7 | **Party view for the GM** | AC, HP, passive Perception / Insight / Investigation, spell save DC and conditions of every character on one screen |
-| 5.8 | 💡 Sheet sharing & print | Share a read-only sheet; print or PDF (with 7.8) |
+| 5.1 | **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost |
+| 5.2 | **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below) |
+| 5.3 | **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so |
+| 5.4 | **Play tracking** | Resources and tracks used and recovered during play; rests defined by the template (5e: short and long rest) |
+| 5.5 | **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system |
+| 5.6 | **Review of other systems** | Before more presets: study the sheets of popular systems and note what the engine needs (see the list below). Output: a short doc per system and any new field or dice types |
+| 5.7 | **More presets** | Built from 5.6, most likely: Pathfinder 2e, Call of Cthulhu style percentile, Blades in the Dark style action ratings, Powered by the Apocalypse style moves, Fate, Savage Worlds, Daggerheart |
+| 5.8 | **Custom sheet builder** | Copy a preset or start blank; add sections and fields; preview while editing; share a template within a campaign. Built-in help explains each field type by comparing it with the 5e preset ("a *track* is like 5e death saves", "a *resource* is like HP or spell slots") |
+| 5.9 | **Level-up & history** | A change log of the sheet; level-up steps defined by the template where the system has levels |
+| 5.10 | 💡 Sheet sharing, print & export | Read-only share link, print or PDF (with 7.8), export and import templates as JSON |
 
-## Phase 6: Compendium & encounters
+**Systems to review in 5.6** and what each tests in the engine:
+
+| System style | What the engine must handle |
+|---|---|
+| Pathfinder 2e | Proficiency ranks (trained → legendary) that add level; three actions; many conditions with values (frightened 2) |
+| Call of Cthulhu style | Percentile skills, roll-under with hard (½) and extreme (⅕) successes, sanity and luck resources, bonus / penalty dice |
+| Blades in the Dark style | Action ratings as dice pools, take the highest d6, stress and trauma tracks, harm boxes, crew sheet |
+| Powered by the Apocalypse style | 2d6 + stat with 6- / 7–9 / 10+ result bands, moves as text with rolls, a few stats |
+| Fate | Fate dice (4dF), aspects as text, skill ladder, stress boxes and consequences |
+| Savage Worlds | Die-type traits (d4–d12), exploding dice, the wild die, wounds and fatigue |
+| Daggerheart | Duality dice (hope and fear d12s), domain cards, thresholds |
+| Vampire / World of Darkness style | d10 pools counting successes at 6+, hunger dice, health and willpower tracks |
+
+**What the dice roller needs for these** (added to 4.1 when the first preset that needs it is built):
+success counting (`5d10>=6`), roll-under against a target (`1d100<=@library`), exploding dice
+(`1d6!`), Fate dice (`4dF`), keep-highest pools (`3d6kh1`, already supported), and result bands
+(PbtA's 6- / 7–9 / 10+).
+
+**A note on rights (not legal advice).** Game mechanics and terms such as "Strength" or "armor class"
+are generally not protected, but rules text, setting names and trademarks are. So presets hold field
+names and formulas only, with no rules text copied from books. The 5th Edition preset is named
+generically ("5th Edition fantasy"), not with the trademarked game name. Where a system publishes an
+open licence (for example the 5e SRD under CC-BY-4.0, Pathfinder 2e under the ORC licence, Blades
+in the Dark and Fate under Creative Commons), that licence and its attribution line are recorded with the
+preset. Get proper legal advice before MythKeeper is offered as a public service.
+
+## Phase 6: Compendium & encounters ⏸ on hold
+
+On hold by decision (2026-12-14): published rules content raises rights questions, and the sheet
+engine comes first. When it resumes, it should be system-agnostic like the sheets: entries
+(monsters, items, spells) use a template from Phase 5.
 
 | # | Feature | Notes |
 |---|---|---|
-| 6.1 | **SRD content** | Monsters, spells, items, conditions and rules from the System Reference Document, which is released under CC-BY-4.0: it may be included with the attribution line it requires. Content outside the SRD is not included |
-| 6.2 | **Monster stat blocks** | Clickable attacks, saves and abilities that roll into chat; HP rolled or average when added |
-| 6.3 | **Encounter builder** | Pick monsters, see the difficulty for this party's size and level, save it, then drop the whole encounter onto a map as numbered enemy tokens (4.7) and into initiative (4.3) |
-| 6.4 | **Homebrew** | Create and edit monsters, items and spells per campaign; copy and change an SRD entry |
-| 6.5 | **Rules lookup** | Search the compendium from the live view; link entries in chat and in notes |
+| 6.1 | ⏸ **Open-licence content** | Only content under an open licence (for example the 5e SRD, CC-BY-4.0), with its attribution |
+| 6.2 | ⏸ **Stat blocks** | Monster and NPC stat blocks built on sheet templates, rolling into chat |
+| 6.3 | ⏸ **Encounter builder** | Pick creatures, save the encounter, drop it onto a map (4.7) and into initiative (4.3). A difficulty estimate only where the system defines one |
+| 6.4 | **Homebrew** (can come earlier) | User-made creatures and items per campaign. Doesn't depend on any licence, so it may be built before 6.1–6.3 to feed enemy tokens |
+| 6.5 | ⏸ **Rules lookup** | Search entries from the live view; link them in chat and notes |
 
 ## Phase 7: Running the campaign
 
@@ -178,7 +227,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 
 | Decision | Options | Recommendation | Blocks |
 |---|---|---|---|
-| Game system for sheets and the compendium | D&D 5e first, or system-agnostic | 5e first, with sheets built so other systems can be added later; the campaign already stores its system | Phase 5, Phase 6 |
+| ~~Game system for sheets~~ | Decided 2026-12-14: **system-agnostic** sheet engine with presets, starting with a 5th Edition fantasy preset; review other systems, then a custom builder with notes comparing it to the 5e preset. The compendium is on hold | — |
 | Hosting model | Self-hosted for your group, or a public service | Decide before X.14: a public service needs 8.x, X.12–X.15 and X.18 first | X.14, Phase 8 |
 | Paid features | Free, or free with paid storage or features | Leave out until there are users; keep quotas (X.11) configurable | X.11 |
 
@@ -199,11 +248,12 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 10. 🔨 **4.7 live tabletop** (with 3.2 uploads and 3.3 maps), on `feature/live-tabletop`. Add X.5 frontend tests as part of it.
 11. **X.7 refresh tokens**: players must not be logged out in the middle of a session.
 12. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
-13. **Decide the game system**, then **5.1–5.4 character sheets with click-to-roll**, then 5.6 token link and 5.7 party view.
-14. **6.1–6.3 compendium, stat blocks and encounter builder**.
-15. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
-16. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
-17. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting**.
+13. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+14. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
+15. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
+16. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
+17. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
+18. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting**.
 
 ## Conventions for new features
 

@@ -71,8 +71,7 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 
 ### Coming later _(planned)_
 
-- Character sheets with click-to-roll
-- SRD monsters, spells and items, and an encounter builder
+- Character sheets for any game system: presets (5th Edition fantasy first, more after a review of popular systems) and a custom sheet builder, with click-to-roll
 - Scheduling, notifications, party loot and player journals
 
 ---

@@ -111,12 +111,18 @@ Each milestone is committed and tested on its own before the next starts.
 - Whisper: `/w Pip meet me outside` (or `/w "Wren the Bold" …`); only the sender and the recipient see it.
 - Emote: `/me draws a sword` shows as *Pip draws a sword*.
 - Speak as: a picker next to the box. Players pick their own characters; the GM picks any NPC or "GM".
+  The dice tray is not tied to 5e: Adv / Dis are toggles that can be hidden per campaign, ready for
+  systems without them.
   Rolls and chat show the chosen name, with the real user still recorded.
 
 **Backend**
 - `DiceRoller` returns each die (sides, value, kept) as well as the total.
 - `live_message.roll_detail` (JSON) stores the rolls, so the chat drawing never re-parses text.
   Older messages without it still display from their breakdown text.
+- The JSON shape leaves room for other game systems (Phase 5): each die records its sides and value
+  plus optional flags (kept, exploded, success), and each roll can carry an optional outcome
+  (successes counted, a target met or missed, a result band). Only the 5e-style fields are filled in
+  on this branch, so later dice types add data without changing the format.
 - New audience: `WHISPER` (author plus one recipient), with `recipient_id`.
 - `live_message.speaker_name` and `speaker_kind` (USER / CHARACTER / NPC).
 - Migration V12.
@@ -167,8 +173,10 @@ Each milestone is committed and tested on its own before the next starts.
 - Multi-select (drag a box, or Shift-click) and move together.
 - Lock: locked tokens can't be dragged (handy for scenery and parked tokens).
 - Hide and reveal. Hidden tokens go only to the GM's private channel; revealing one sends it to everyone.
-- Enemy HP and conditions (prone, poisoned, stunned, concentrating, and the other standard ones).
-  Players see "bloodied" (at or under half HP) and "down" (0 HP), never the numbers.
+- Enemy HP and conditions. HP is a plain current / max pair, and conditions are a list of names
+  with a starting set (prone, poisoned, stunned, concentrating…) that the GM can add to, so nothing is
+  tied to one game system. Players see "bloodied" (at or under half HP) and "down" (0 HP), never the
+  numbers. Once sheets exist (Phase 5), a character's token reads HP from the sheet's `hp` role.
 - Undo the GM's last move or removal (`Ctrl+Z`), a few steps back, in the page.
 - New events: `TOKEN_ADDED`, `TOKEN_MOVED`, `TOKEN_UPDATED`, `TOKEN_REMOVED`.
 - Tests: hidden tokens never appear in a player's page load or events; HP numbers never reach
@@ -219,6 +227,7 @@ These are planned in the [feature map](FEATURE_MAP.md):
 | Handouts | 4.12 |
 | Safety tools (lines and veils, X-card) | 4.13 |
 | Past session chat log and recap | 4.14 |
-| HP bars linked to character sheets | 5.x |
-| Dropping a whole encounter onto the map | 6.x |
+| HP linked to character sheets (any system, through the sheet's `hp` role) | 5.5 |
+| Dice for other systems: success counting, roll-under, exploding, Fate dice | 4.1 v3 with Phase 5 presets |
+| Dropping a whole encounter onto the map | 6.3 (on hold) |
 | 💡 Dynamic lighting and vision, ambient audio, 3D dice | 4.15–4.17 |
