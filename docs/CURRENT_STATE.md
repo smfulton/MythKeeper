@@ -19,10 +19,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
 | NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
 | Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (in the campaign workspace) |
-| Quests, Encounters | ⛔ Not started |
+| Quests (status ACTIVE / COMPLETED / FAILED, reward, quest giver, location, GM notes, visibility, status tabs) | ✅ Working (in the campaign workspace) |
+| Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 83 backend tests (unit + one context-load test); no frontend tests |
+| Tests | 🟡 96 backend tests (unit + one context-load test); no frontend tests |
 
 ---
 
@@ -74,6 +75,9 @@ throws 404 (no such campaign) or 403 (not a member). Services enforce the action
 | See PUBLIC locations | ✅ | ✅ | ✅ (a PUBLIC place under a GM_ONLY one hangs off the nearest visible ancestor) |
 | See GM_ONLY locations and location GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404; an NPC there shows no location) |
 | Add, edit, move, delete locations | ✅ | ✅ | ❌ |
+| See PUBLIC quests | ✅ | ✅ | ✅ (a GM-only quest giver or location is left out) |
+| See GM_ONLY quests and quest GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
+| Add, edit, delete quests | ✅ | ✅ | ❌ |
 | Edit / delete a character | ✅ any | ✅ any | ✅ own only |
 
 **Transactions.** `spring.jpa.open-in-view=false`, and the services are `@Transactional(readOnly = true)`
@@ -153,6 +157,11 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/locations/{lid}` | A GM_ONLY location → 404 for players |
 | PUT | `/campaigns/{id}/locations/{lid}` | OWNER/DM; `parentId` always applied (null = top level); moving inside itself or a descendant → 400 |
 | DELETE | `/campaigns/{id}/locations/{lid}` | OWNER/DM → **204**; children move up a level, NPCs there lose their location |
+| GET | `/campaigns/{id}/quests` | Active first, then completed, then failed. Players get PUBLIC only, with `gmNotes` null |
+| POST | `/campaigns/{id}/quests` | OWNER/DM → **201**; `{title, status?, reward?, giverNpcId?, locationId?, description?, gmNotes?, visibility?}` (defaults ACTIVE / PUBLIC). Giver/location must be in the same campaign → else 400 |
+| GET | `/campaigns/{id}/quests/{qid}` | A GM_ONLY quest → 404 for players |
+| PUT | `/campaigns/{id}/quests/{qid}` | OWNER/DM; null status/visibility keeps the value; `giverNpcId`/`locationId` always applied (null clears) |
+| DELETE | `/campaigns/{id}/quests/{qid}` | OWNER/DM → **204** |
 
 ## 4. Data model (Flyway `db/migration`)
 
@@ -166,6 +175,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | V7 | `game_session` | session_number (unique per campaign), title, played_on, summary, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
 | V8 | `npc` | name, title, status, description, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
 | V9 | `location` (+ `npc.location_id`) | parent_id (self-reference), name, type, description, gm_notes, visibility, created_by; `npc.location_id` is SET NULL when its location is deleted |
+| V10 | `quest` | title, status, reward, description, gm_notes, visibility, giver_npc_id and location_id (both SET NULL), created_by; cascades with the campaign |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it

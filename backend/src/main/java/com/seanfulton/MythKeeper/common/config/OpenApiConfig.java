@@ -20,7 +20,7 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
                 title = "MythKeeper API",
                 version = "v1",
                 description = "Tabletop campaign manager: campaigns, members, invites, characters, "
-                        + "sessions, NPCs and locations. Most endpoints need a JWT from /api/v1/auth/login."
+                        + "sessions, NPCs, locations and quests. Most endpoints need a JWT from /api/v1/auth/login."
         ),
         security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 )

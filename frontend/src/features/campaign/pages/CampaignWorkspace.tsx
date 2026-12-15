@@ -15,6 +15,7 @@ import CampaignCharacters from "../characters/components/CampaignCharacters";
 import CampaignSessions from "../sessions/components/CampaignSessions";
 import CampaignNpcs from "../npcs/components/CampaignNpcs";
 import CampaignLocations from "../locations/components/CampaignLocations";
+import CampaignQuests from "../quests/components/CampaignQuests";
 
 import {
     canManageCampaign,
@@ -44,7 +45,7 @@ export default function CampaignWorkspace() {
     const [system, setSystem] = useState("");
     const [description, setDescription] = useState("");
 
-    // NPCs and locations show each other's names: a change in one refreshes the other.
+    // NPCs, locations and quests show each other's names: a change in one refreshes the others.
     const [npcVersion, setNpcVersion] = useState(0);
     const [locationVersion, setLocationVersion] = useState(0);
 
@@ -127,7 +128,7 @@ export default function CampaignWorkspace() {
         }
 
         const confirmed = window.confirm(
-            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions, NPCs and locations and cannot be undone.`
+            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions, quests, NPCs and locations and cannot be undone.`
         );
 
         if (!confirmed) {
@@ -270,6 +271,11 @@ export default function CampaignWorkspace() {
                 <div className="space-y-6 xl:col-span-2">
                     <CampaignCharacters campaignId={campaign.id} />
                     <CampaignSessions campaignId={campaign.id} canManage={canManage} />
+                    <CampaignQuests
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        refreshKey={npcVersion + locationVersion}
+                    />
                     <CampaignNpcs
                         campaignId={campaign.id}
                         canManage={canManage}
