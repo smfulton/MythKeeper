@@ -1,0 +1,174 @@
+import { useEffect, useState } from "react";
+import { Plus, Search } from "lucide-react";
+
+import { getErrorMessage } from "../../../../api/client";
+import NpcCard from "./NpcCard";
+import NpcForm from "./NpcForm";
+import { createNpc, deleteNpc, getNpcs, updateNpc } from "../services/npcApi";
+import type { NpcRequest, NpcResponse } from "../types/npc";
+
+interface Props {
+    campaignId: number;
+    /** OWNER or DM: may add, edit and delete NPCs. */
+    canManage: boolean;
+}
+
+/** Show the search box once the list is long enough to need it. */
+const SEARCH_THRESHOLD = 5;
+
+/** The NPC list inside a campaign workspace, alphabetical. */
+export default function CampaignNpcs({ campaignId, canManage }: Props) {
+
+    const [npcs, setNpcs] = useState<NpcResponse[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [creating, setCreating] = useState(false);
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const [query, setQuery] = useState("");
+
+    // Bumping this re-runs the fetch effect after a create / update / delete.
+    const [reloadKey, setReloadKey] = useState(0);
+    const load = () => setReloadKey(key => key + 1);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        getNpcs(campaignId)
+            .then(data => {
+                if (!cancelled) {
+                    setNpcs(data);
+                    setError("");
+                }
+            })
+            .catch(err => {
+                if (!cancelled) {
+                    setError(getErrorMessage(err, "Could not load NPCs."));
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [campaignId, reloadKey]);
+
+    async function handleCreate(request: NpcRequest) {
+        await createNpc(campaignId, request);
+        setCreating(false);
+        load();
+    }
+
+    async function handleUpdate(npcId: number, request: NpcRequest) {
+        await updateNpc(campaignId, npcId, request);
+        setEditingId(null);
+        load();
+    }
+
+    async function handleDelete(npc: NpcResponse) {
+        if (!window.confirm(`Delete ${npc.name}? This cannot be undone.`)) {
+            return;
+        }
+
+        try {
+            await deleteNpc(campaignId, npc.id);
+            load();
+        } catch (err) {
+            setError(getErrorMessage(err, "Could not delete the NPC."));
+        }
+    }
+
+    const needle = query.trim().toLowerCase();
+    const shown = needle
+        ? npcs.filter(npc =>
+            npc.name.toLowerCase().includes(needle) || (npc.title ?? "").toLowerCase().includes(needle))
+        : npcs;
+
+    return (
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+
+            <div className="flex items-center justify-between">
+                <div>
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">NPCs</h2>
+                    <p className="text-sm text-zinc-500">
+                        {npcs.length} NPC{npcs.length !== 1 && "s"}
+                    </p>
+                </div>
+
+                {canManage && !creating && (
+                    <button
+                        onClick={() => {
+                            setCreating(true);
+                            setEditingId(null);
+                        }}
+                        className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
+                    >
+                        <Plus size={16} />
+                        Add NPC
+                    </button>
+                )}
+            </div>
+
+            <div className="mt-4 space-y-3">
+
+                {creating && <NpcForm onSubmit={handleCreate} onCancel={() => setCreating(false)} />}
+
+                {npcs.length >= SEARCH_THRESHOLD && (
+                    <label className="flex items-center gap-2 rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700">
+                        <Search size={16} className="text-zinc-400" />
+                        <input
+                            value={query}
+                            onChange={e => setQuery(e.target.value)}
+                            placeholder="Search by name or title"
+                            aria-label="Search NPCs"
+                            className="w-full bg-transparent text-sm text-zinc-900 outline-none dark:text-zinc-100"
+                        />
+                    </label>
+                )}
+
+                {loading && <p className="text-sm text-zinc-500">Loading NPCs...</p>}
+
+                {error && <p className="text-sm text-red-500">{error}</p>}
+
+                {!loading && !error && npcs.length === 0 && !creating && (
+                    <p className="text-sm text-zinc-500">
+                        {canManage
+                            ? "No NPCs yet. Add the allies, villains and shopkeepers your party meets."
+                            : "No NPCs have been shared yet."}
+                    </p>
+                )}
+
+                {needle && shown.length === 0 && (
+                    <p className="text-sm text-zinc-500">No NPCs match "{query.trim()}".</p>
+                )}
+
+                <div className="grid gap-3 xl:grid-cols-2">
+                    {shown.map(npc =>
+                        editingId === npc.id ? (
+                            <div key={npc.id} className="xl:col-span-2">
+                                <NpcForm
+                                    initial={npc}
+                                    onSubmit={request => handleUpdate(npc.id, request)}
+                                    onCancel={() => setEditingId(null)}
+                                />
+                            </div>
+                        ) : (
+                            <NpcCard
+                                key={npc.id}
+                                npc={npc}
+                                onEdit={() => {
+                                    setEditingId(npc.id);
+                                    setCreating(false);
+                                }}
+                                onDelete={() => handleDelete(npc)}
+                            />
+                        )
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}

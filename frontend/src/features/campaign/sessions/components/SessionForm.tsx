@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { getErrorMessage } from "../../../../api/client";
+import { VISIBILITY_OPTIONS } from "../../types/visibility";
 import type {
     GameSessionRequest,
     GameSessionResponse,
@@ -102,8 +103,9 @@ export default function SessionForm({ initial, onSubmit, onCancel }: Props) {
                         onChange={e => setVisibility(e.target.value as Visibility)}
                         className={inputClass}
                     >
-                        <option value="PUBLIC">Everyone in the campaign</option>
-                        <option value="GM_ONLY">GM only (owner and DMs)</option>
+                        {VISIBILITY_OPTIONS.map(option => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
                     </select>
                 </label>
             </div>
