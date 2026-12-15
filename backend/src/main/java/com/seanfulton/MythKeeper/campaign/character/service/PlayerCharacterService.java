@@ -1,6 +1,8 @@
 package com.seanfulton.MythKeeper.campaign.character.service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.Objects;
 
 import org.springframework.stereotype.Service;
@@ -12,7 +14,9 @@ import com.seanfulton.MythKeeper.campaign.character.dto.UpdatePlayerCharacterReq
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -33,6 +37,8 @@ import lombok.RequiredArgsConstructor;
 public class PlayerCharacterService {
 
     private final PlayerCharacterRepository repository;
+
+    private final CampaignMemberRepository memberRepository;
 
     @Transactional
     public PlayerCharacterResponse createCharacter(
@@ -61,6 +67,26 @@ public class PlayerCharacterService {
         return repository.findByCampaignOrderByNameAsc(campaign)
                 .stream()
                 .map(character -> map(character, user, role))
+                .toList();
+    }
+
+    /**
+     * The user's own characters across every campaign they still belong to, for the
+     * My Characters page. Characters left behind in a campaign the user was removed
+     * from are not included (they can no longer open that campaign).
+     */
+    public List<PlayerCharacterResponse> getCharactersForUser(User user) {
+        List<CampaignMember> memberships = memberRepository.findMembershipsForUser(user);
+        if (memberships.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, CampaignRole> roles = memberships.stream()
+                .collect(Collectors.toMap(m -> m.getCampaign().getId(), CampaignMember::getRole));
+        List<Campaign> campaigns = memberships.stream().map(CampaignMember::getCampaign).toList();
+
+        return repository.findByOwnerAndCampaignInOrderByNameAsc(user, campaigns).stream()
+                .map(character -> map(character, user, roles.get(character.getCampaign().getId())))
                 .toList();
     }
 
@@ -129,6 +155,7 @@ public class PlayerCharacterService {
         return PlayerCharacterResponse.builder()
                 .id(character.getId())
                 .campaignId(character.getCampaign().getId())
+                .campaignName(character.getCampaign().getName())
                 .name(character.getName())
                 .race(character.getRace())
                 .className(character.getClassName())

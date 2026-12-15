@@ -1,31 +1,58 @@
 package com.seanfulton.MythKeeper.user.controller;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
+import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
+import com.seanfulton.MythKeeper.user.dto.UserSummaryResponse;
+import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
+import com.seanfulton.MythKeeper.user.service.UserSummaryService;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
+import lombok.RequiredArgsConstructor;
 
 @Tag(name = "Users", description = "The signed-in user")
 @RestController
 @RequestMapping("/api/v1/users")
+@RequiredArgsConstructor
 public class UserController {
 
     private final UserService userService;
 
-    public UserController(UserService userService) {
-        this.userService = userService;
-    }
+    private final UserSummaryService summaryService;
+
+    private final PlayerCharacterService characterService;
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getCurrentUser(Authentication authentication) {
         return ResponseEntity.ok(
                 userService.getUserByUsername(authentication.getName())
         );
+    }
+
+    @Operation(summary = "Dashboard counts: campaigns, own characters, visible sessions and active quests")
+    @GetMapping("/me/summary")
+    public ResponseEntity<UserSummaryResponse> getSummary(Authentication authentication) {
+        return ResponseEntity.ok(summaryService.getSummary(currentUser(authentication)));
+    }
+
+    @Operation(summary = "My characters across every campaign I belong to")
+    @GetMapping("/me/characters")
+    public ResponseEntity<List<PlayerCharacterResponse>> getMyCharacters(Authentication authentication) {
+        return ResponseEntity.ok(characterService.getCharactersForUser(currentUser(authentication)));
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userService.getUserEntityByUsername(authentication.getName());
     }
 }

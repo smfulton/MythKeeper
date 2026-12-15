@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRe
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -36,6 +38,9 @@ class PlayerCharacterServiceTest {
 
     @Mock
     private PlayerCharacterRepository repository;
+
+    @Mock
+    private CampaignMemberRepository memberRepository;
 
     @InjectMocks
     private PlayerCharacterService service;
@@ -51,6 +56,37 @@ class PlayerCharacterServiceTest {
 
         alice = user(1L, "alice");
         bob = user(2L, "bob");
+    }
+
+    // --- My characters ---
+
+    @Test
+    void forUser_noMemberships_returnsEmpty_withoutQueryingCharacters() {
+        when(memberRepository.findMembershipsForUser(alice)).thenReturn(List.of());
+
+        assertTrue(service.getCharactersForUser(alice).isEmpty());
+        verify(repository, never()).findByOwnerAndCampaignInOrderByNameAsc(any(), any());
+    }
+
+    @Test
+    void forUser_onlyQueriesCampaignsStillJoined_andIncludesCampaignName() {
+        campaign.setName("Lost Mines");
+        Campaign other = new Campaign();
+        other.setId(11L);
+        other.setName("Curse of Strahd");
+        when(memberRepository.findMembershipsForUser(alice)).thenReturn(List.of(
+                TestData.member(campaign, alice, CampaignRole.PLAYER),
+                TestData.member(other, alice, CampaignRole.OWNER)));
+
+        PlayerCharacter thorin = character(5L, alice);
+        when(repository.findByOwnerAndCampaignInOrderByNameAsc(alice, List.of(campaign, other)))
+                .thenReturn(List.of(thorin));
+
+        List<PlayerCharacterResponse> result = service.getCharactersForUser(alice);
+
+        assertEquals(1, result.size());
+        assertEquals("Lost Mines", result.get(0).getCampaignName());
+        assertTrue(result.get(0).isEditable());
     }
 
     @Test

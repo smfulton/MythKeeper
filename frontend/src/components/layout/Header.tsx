@@ -1,6 +1,10 @@
-import { Moon, Sun, UserCircle } from "lucide-react";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { ChevronRight, Moon, Sun, UserCircle } from "lucide-react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../contexts/AuthContext";
+import { usePageTitleOverride } from "../../contexts/PageTitleContext";
+import { pageMetaFor } from "./pageTitles";
 
 
 export default function Header() {
@@ -8,6 +12,15 @@ export default function Header() {
     const { theme, toggleTheme } = useTheme();
 
     const { user, logout } = useAuth();
+
+    const { pathname } = useLocation();
+    const meta = pageMetaFor(pathname);
+    // A page may name itself (a campaign shows its own name); otherwise the route default.
+    const title = usePageTitleOverride() ?? meta.title;
+
+    useEffect(() => {
+        document.title = `${title} · MythKeeper`;
+    }, [title]);
 
 
     return (
@@ -34,10 +47,24 @@ export default function Header() {
 
             {/* Page title */}
 
-            <div>
+            <div className="min-w-0">
+
+                {meta.breadcrumbs && (
+                    <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-zinc-500">
+                        {meta.breadcrumbs.map(crumb => (
+                            <span key={crumb.to} className="flex items-center gap-1">
+                                <Link to={crumb.to} className="hover:text-zinc-900 dark:hover:text-zinc-100">
+                                    {crumb.label}
+                                </Link>
+                                <ChevronRight size={12} aria-hidden="true" />
+                            </span>
+                        ))}
+                    </nav>
+                )}
 
                 <h2
                     className="
+                        truncate
                         text-lg
                         font-semibold
 
@@ -46,19 +73,14 @@ export default function Header() {
                         dark:text-zinc-100
                     "
                 >
-                    Dashboard
+                    {title}
                 </h2>
 
-
-                <p
-                    className="
-                        text-xs
-
-                        text-zinc-500
-                    "
-                >
-                    Welcome back to MythKeeper
-                </p>
+                {meta.subtitle && (
+                    <p className="text-xs text-zinc-500">
+                        {meta.subtitle}
+                    </p>
+                )}
 
             </div>
 
@@ -79,6 +101,7 @@ export default function Header() {
 
                 <button
                     onClick={toggleTheme}
+                    aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                     className="
                         rounded-lg
                         p-2

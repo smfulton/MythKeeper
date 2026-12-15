@@ -20,10 +20,13 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
 | Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (in the campaign workspace) |
 | Quests (status ACTIVE / COMPLETED / FAILED, reward, quest giver, location, GM notes, visibility, status tabs) | ✅ Working (in the campaign workspace) |
+| Dashboard (live counts: campaigns, my characters, visible sessions, visible active quests) | ✅ Working |
+| My Characters page (`/characters`, across all my campaigns, edit/delete in place) | ✅ Working |
+| Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 96 backend tests (unit + one context-load test); no frontend tests |
+| Tests | 🟡 100 backend tests (unit + one context-load test); no frontend tests |
 
 ---
 
@@ -98,11 +101,13 @@ lucide-react. The folders mirror the backend features:
 src/
 ├── api/client.ts            Axios instance (VITE_API_URL), JWT header, 401 → /login, getErrorMessage()
 ├── contexts/AuthContext.tsx user/token/loading, login(), logout(); restores session from localStorage
+├── contexts/PageTitleContext.tsx  lets a page set the header title (usePageTitle)
 ├── theme/ThemeProvider.tsx  light/dark, persisted
-├── components/              layout (AppLayout, Header, Sidebar, AuthLayout), route guards, ui/*
+├── components/              layout (AppLayout, Header + pageTitles route table, Sidebar, AuthLayout), route guards, ui/*
 └── features/
     ├── auth/                Login, Register pages + authService
-    ├── users/               Dashboard page + userService (/me)
+    ├── users/               Dashboard page (live stats) + userService (/me, /me/summary, /me/characters)
+    ├── characters/          MyCharacters page (/characters)
     └── campaign/
         ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (/campaigns/:id)
         ├── components/      CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
@@ -112,7 +117,7 @@ src/
 ```
 
 Routes: `/login` and `/register` (public; signed-in users are redirected), then `/` → `/dashboard`,
-`/campaigns`, `/campaigns/:id`, and `*` → Not Found (all protected).
+`/campaigns`, `/campaigns/:id`, `/characters`, and `*` → Not Found (all protected).
 
 ---
 
@@ -125,6 +130,8 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | POST | `/auth/register` | `{username, email, password(≥8), displayName}` → **201** `UserResponse` |
 | POST | `/auth/login` | `{username, password}` → `{token, user}` (token lifetime 1 h) |
 | GET | `/users/me` | Current user |
+| GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests}`. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
+| GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
 | POST | `/campaigns` | Create; the creator becomes OWNER |
 | GET | `/campaigns/{id}` | Member only |
@@ -248,7 +255,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | 4 | The JWT lives in `localStorage` and expires after 1 h with no refresh, so the user is bounced to login. | Add refresh tokens, or httpOnly cookies, later. |
 | 5 | No ownership transfer: the owner can't leave, only delete the campaign. | Add a transfer-ownership action. |
 | 6 | Removed members' characters stay in the campaign but have no active owner. | Let OWNER/DM reassign or archive them. |
-| 7 | The header always says "Dashboard". The dashboard's Characters and Sessions counts are hard-coded to 0. | Use per-route titles and a stats endpoint. |
+| 7 | ~~The header always says "Dashboard"; dashboard counts hard-coded to 0~~ ✅ Resolved: per-route titles and `/users/me/summary`. | — |
 | 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
 | 9 | README previously advertised Swagger, TanStack Query, Material UI and Spring Boot 3, none of which are in the project. | README corrected. Swagger is now installed. |
 | 10 | Frontend tests: the `src/tests/` folder is empty, and there is no test runner. | Add Vitest + Testing Library. |

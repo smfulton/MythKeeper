@@ -1,6 +1,7 @@
 export interface PlayerCharacterResponse {
     id: number;
     campaignId: number;
+    campaignName: string;
     name: string;
     race: string | null;
     className: string | null;

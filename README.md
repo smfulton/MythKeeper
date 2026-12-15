@@ -24,7 +24,8 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Invite players with shareable codes
 - Roles: Owner, DM, Player
 - Player characters per campaign
-- Campaign dashboard
+- Dashboard with live campaign, character, session and quest counts
+- My Characters page across all your campaigns
 - Session timeline _(planned)_
 
 ### NPC Management _(planned)_

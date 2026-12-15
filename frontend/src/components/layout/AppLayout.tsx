@@ -1,10 +1,12 @@
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import { PageTitleProvider } from "../../contexts/PageTitleContext";
 
 export default function AppLayout() {
 
     return (
+        <PageTitleProvider>
             <div
                 className="
                     flex
@@ -21,7 +23,7 @@ export default function AppLayout() {
 
             <Sidebar />
 
-            <div className="flex flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col">
 
                 <Header />
 
@@ -34,5 +36,6 @@ export default function AppLayout() {
             </div>
 
         </div>
+        </PageTitleProvider>
     );
 }

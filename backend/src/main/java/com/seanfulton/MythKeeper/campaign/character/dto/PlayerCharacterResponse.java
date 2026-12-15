@@ -13,6 +13,8 @@ public class PlayerCharacterResponse {
 
     private Long campaignId;
 
+    private String campaignName;
+
     private String name;
 
     private String race;

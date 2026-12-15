@@ -6,9 +6,11 @@ interface Props {
     character: PlayerCharacterResponse;
     onEdit: () => void;
     onDelete: () => void;
+    /** Show the "Played by" line; off on My Characters, where it's always you. */
+    showPlayer?: boolean;
 }
 
-export default function CharacterCard({ character, onEdit, onDelete }: Props) {
+export default function CharacterCard({ character, onEdit, onDelete, showPlayer = true }: Props) {
 
     const subtitle = [character.race, character.className]
         .filter(Boolean)
@@ -53,9 +55,11 @@ export default function CharacterCard({ character, onEdit, onDelete }: Props) {
                 </p>
             )}
 
-            <p className="mt-2 text-xs text-zinc-400">
-                Played by {character.ownerDisplayName || character.ownerUsername}
-            </p>
+            {showPlayer && (
+                <p className="mt-2 text-xs text-zinc-400">
+                    Played by {character.ownerDisplayName || character.ownerUsername}
+                </p>
+            )}
         </div>
     );
 }
