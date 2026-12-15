@@ -12,7 +12,7 @@ import lombok.Setter;
 /**
  * Body for creating (POST) or updating (PUT) an NPC.
  * status and visibility are optional: on create they default to ALIVE and PUBLIC;
- * on update, null keeps the current value.
+ * on update, null keeps the current value. locationId is always applied: null clears it.
  */
 @Getter
 @Setter
@@ -26,6 +26,9 @@ public class NpcRequest {
     private String title;
 
     private NpcStatus status;
+
+    /** A location in the same campaign, or null for none. */
+    private Long locationId;
 
     @Size(max = 20000, message = "Description must be 20,000 characters or fewer")
     private String description;

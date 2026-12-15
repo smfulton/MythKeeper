@@ -22,6 +22,11 @@ public class NpcResponse {
 
     private NpcStatus status;
 
+    /** Null when unset, or when the location is GM-only and the caller is a player. */
+    private Long locationId;
+
+    private String locationName;
+
     private String description;
 
     /** Always null for players. */

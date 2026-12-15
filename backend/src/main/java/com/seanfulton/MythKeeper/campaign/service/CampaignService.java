@@ -107,7 +107,7 @@ public class CampaignService {
         CampaignAccess access = getAccess(id, user);
         access.requireOwner();
 
-        // Bulk delete: ON DELETE CASCADE removes members, invites, characters, sessions and NPCs.
+        // Bulk delete: ON DELETE CASCADE removes members, invites, characters, sessions, NPCs and locations.
         campaignRepository.deleteCampaignById(access.campaign().getId());
     }
 

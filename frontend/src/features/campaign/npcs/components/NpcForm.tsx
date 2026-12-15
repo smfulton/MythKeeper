@@ -2,6 +2,8 @@ import { type FormEvent, useState } from "react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { VISIBILITY_OPTIONS, type Visibility } from "../../types/visibility";
+import LocationSelect from "../../locations/components/LocationSelect";
+import type { LocationResponse } from "../../locations/types/location";
 import {
     NPC_STATUS_LABELS,
     type NpcRequest,
@@ -12,6 +14,8 @@ import {
 interface Props {
     /** Pass an NPC to edit it; omit to create a new one. */
     initial?: NpcResponse;
+    /** Locations to pick from. */
+    locations: LocationResponse[];
     onSubmit: (request: NpcRequest) => Promise<void>;
     onCancel: () => void;
 }
@@ -23,12 +27,13 @@ const inputClass = `
 
 const labelText = "text-zinc-600 dark:text-zinc-400";
 
-export default function NpcForm({ initial, onSubmit, onCancel }: Props) {
+export default function NpcForm({ initial, locations, onSubmit, onCancel }: Props) {
 
     const [name, setName] = useState(initial?.name ?? "");
     const [title, setTitle] = useState(initial?.title ?? "");
     const [status, setStatus] = useState<NpcStatus>(initial?.status ?? "ALIVE");
     const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? "PUBLIC");
+    const [locationId, setLocationId] = useState<number | null>(initial?.locationId ?? null);
     const [description, setDescription] = useState(initial?.description ?? "");
     const [gmNotes, setGmNotes] = useState(initial?.gmNotes ?? "");
     const [submitting, setSubmitting] = useState(false);
@@ -40,7 +45,7 @@ export default function NpcForm({ initial, onSubmit, onCancel }: Props) {
         setSubmitting(true);
 
         try {
-            await onSubmit({ name: name.trim(), title, status, description, gmNotes, visibility });
+            await onSubmit({ name: name.trim(), title, status, locationId, description, gmNotes, visibility });
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the NPC."));
             setSubmitting(false);
@@ -102,6 +107,17 @@ export default function NpcForm({ initial, onSubmit, onCancel }: Props) {
                     </select>
                 </label>
             </div>
+
+            <label className="block text-sm">
+                <span className={labelText}>Usually found at</span>
+                <LocationSelect
+                    locations={locations}
+                    value={locationId}
+                    onChange={setLocationId}
+                    emptyLabel={locations.length > 0 ? "Unknown / nowhere fixed" : "No locations yet"}
+                    className={inputClass}
+                />
+            </label>
 
             <label className="block text-sm">
                 <span className={labelText}>Description (what the players know)</span>

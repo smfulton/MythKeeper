@@ -7,12 +7,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.location.entity.Location;
+import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcRequest;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcResponse;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.campaign.npc.entity.NpcStatus;
 import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
@@ -32,6 +35,8 @@ import lombok.RequiredArgsConstructor;
 public class NpcService {
 
     private final NpcRepository repository;
+
+    private final LocationRepository locationRepository;
 
     public List<NpcResponse> getNpcs(CampaignAccess access) {
         Campaign campaign = access.campaign();
@@ -55,7 +60,7 @@ public class NpcService {
         npc.setCreatedBy(author);
         npc.setStatus(request.getStatus() == null ? NpcStatus.ALIVE : request.getStatus());
         npc.setVisibility(request.getVisibility() == null ? Visibility.PUBLIC : request.getVisibility());
-        applyContent(npc, request);
+        applyContent(npc, request, access.campaign());
 
         return map(repository.save(npc), access);
     }
@@ -71,7 +76,7 @@ public class NpcService {
         if (request.getVisibility() != null) {
             npc.setVisibility(request.getVisibility());
         }
-        applyContent(npc, request);
+        applyContent(npc, request, access.campaign());
 
         return map(repository.saveAndFlush(npc), access);
     }
@@ -82,11 +87,20 @@ public class NpcService {
         repository.delete(findVisible(npcId, access));
     }
 
-    private void applyContent(Npc npc, NpcRequest request) {
+    private void applyContent(Npc npc, NpcRequest request, Campaign campaign) {
         npc.setName(request.getName().trim());
+        npc.setLocation(findLocation(request.getLocationId(), campaign));
         npc.setTitle(blankToNull(request.getTitle()));
         npc.setDescription(blankToNull(request.getDescription()));
         npc.setGmNotes(blankToNull(request.getGmNotes()));
+    }
+
+    private Location findLocation(Long locationId, Campaign campaign) {
+        if (locationId == null) {
+            return null;
+        }
+        return locationRepository.findByIdAndCampaign(locationId, campaign)
+                .orElseThrow(() -> new BadRequestException("Location not found in this campaign: " + locationId));
     }
 
     /** Scoped to the campaign, and hidden from players unless PUBLIC: both read as 404. */
@@ -99,6 +113,9 @@ public class NpcService {
     private NpcResponse map(Npc npc, CampaignAccess access) {
         boolean gm = access.isOwnerOrDm();
         User author = npc.getCreatedBy();
+        // A player never learns the name of a GM-only location through an NPC.
+        Location location = npc.getLocation();
+        boolean showLocation = location != null && location.getVisibility().isVisibleTo(access.role());
 
         return NpcResponse.builder()
                 .id(npc.getId())
@@ -106,6 +123,8 @@ public class NpcService {
                 .name(npc.getName())
                 .title(npc.getTitle())
                 .status(npc.getStatus())
+                .locationId(showLocation ? location.getId() : null)
+                .locationName(showLocation ? location.getName() : null)
                 .description(npc.getDescription())
                 .gmNotes(gm ? npc.getGmNotes() : null)
                 .visibility(npc.getVisibility())

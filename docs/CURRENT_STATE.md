@@ -17,11 +17,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
 | Player characters (create, list, edit, delete) | ✅ Working (added in this review) |
 | Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
-| NPCs (title, status ALIVE / DEAD / UNKNOWN, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
-| Quests, Locations, Encounters | ⛔ Not started (shown as "Coming soon") |
+| NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
+| Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (in the campaign workspace) |
+| Quests, Encounters | ⛔ Not started |
 | API docs (Swagger) | ⛔ Not installed (README previously claimed it) |
 | Docker / CI | 🟡 `docker-compose.yml` runs Postgres only; no CI workflow yet |
-| Tests | 🟡 66 backend tests (unit + one context-load test); no frontend tests |
+| Tests | 🟡 83 backend tests (unit + one context-load test); no frontend tests |
 
 ---
 
@@ -70,6 +71,9 @@ throws 404 (no such campaign) or 403 (not a member). Services enforce the action
 | See PUBLIC NPCs | ✅ | ✅ | ✅ |
 | See GM_ONLY NPCs and NPC GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
 | Add, edit, delete NPCs | ✅ | ✅ | ❌ |
+| See PUBLIC locations | ✅ | ✅ | ✅ (a PUBLIC place under a GM_ONLY one hangs off the nearest visible ancestor) |
+| See GM_ONLY locations and location GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404; an NPC there shows no location) |
+| Add, edit, move, delete locations | ✅ | ✅ | ❌ |
 | Edit / delete a character | ✅ any | ✅ any | ✅ own only |
 
 **Transactions.** `spring.jpa.open-in-view=false`, and the services are `@Transactional(readOnly = true)`
@@ -144,6 +148,11 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/npcs/{nid}` | A GM_ONLY NPC → 404 for players |
 | PUT | `/campaigns/{id}/npcs/{nid}` | OWNER/DM; a null status or visibility keeps the current value |
 | DELETE | `/campaigns/{id}/npcs/{nid}` | OWNER/DM → **204** |
+| GET | `/campaigns/{id}/locations` | Alphabetical flat list with `parentId` (the client builds the tree) and visible `npcs` per location |
+| POST | `/campaigns/{id}/locations` | OWNER/DM → **201**; `{name, parentId?, type?, description?, gmNotes?, visibility?}` (defaults OTHER / PUBLIC). Parent must be in the same campaign → else 400 |
+| GET | `/campaigns/{id}/locations/{lid}` | A GM_ONLY location → 404 for players |
+| PUT | `/campaigns/{id}/locations/{lid}` | OWNER/DM; `parentId` always applied (null = top level); moving inside itself or a descendant → 400 |
+| DELETE | `/campaigns/{id}/locations/{lid}` | OWNER/DM → **204**; children move up a level, NPCs there lose their location |
 
 ## 4. Data model (Flyway `db/migration`)
 
@@ -156,6 +165,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | V6 | `campaign_invite` | invite_code ⚷, role, expires_at; cascades with the campaign |
 | V7 | `game_session` | session_number (unique per campaign), title, played_on, summary, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
 | V8 | `npc` | name, title, status, description, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
+| V9 | `location` (+ `npc.location_id`) | parent_id (self-reference), name, type, description, gm_notes, visibility, created_by; `npc.location_id` is SET NULL when its location is deleted |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it
