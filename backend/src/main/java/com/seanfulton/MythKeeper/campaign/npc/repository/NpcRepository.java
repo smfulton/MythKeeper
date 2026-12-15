@@ -12,13 +12,13 @@ import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 
 public interface NpcRepository extends JpaRepository<Npc, Long> {
 
-    /** Alphabetical; the author is fetched in the same query to avoid N+1 lookups. */
-    @EntityGraph(attributePaths = "createdBy")
+    /** Alphabetical; author and location are fetched in the same query to avoid N+1 lookups. */
+    @EntityGraph(attributePaths = {"createdBy", "location"})
     List<Npc> findByCampaignOrderByNameAsc(Campaign campaign);
 
-    @EntityGraph(attributePaths = "createdBy")
+    @EntityGraph(attributePaths = {"createdBy", "location"})
     List<Npc> findByCampaignAndVisibilityOrderByNameAsc(Campaign campaign, Visibility visibility);
 
-    @EntityGraph(attributePaths = "createdBy")
+    @EntityGraph(attributePaths = {"createdBy", "location"})
     Optional<Npc> findByIdAndCampaign(Long id, Campaign campaign);
 }

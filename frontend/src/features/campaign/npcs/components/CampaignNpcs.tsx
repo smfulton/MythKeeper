@@ -5,21 +5,28 @@ import { getErrorMessage } from "../../../../api/client";
 import NpcCard from "./NpcCard";
 import NpcForm from "./NpcForm";
 import { createNpc, deleteNpc, getNpcs, updateNpc } from "../services/npcApi";
+import { getLocations } from "../../locations/services/locationApi";
+import type { LocationResponse } from "../../locations/types/location";
 import type { NpcRequest, NpcResponse } from "../types/npc";
 
 interface Props {
     campaignId: number;
     /** OWNER or DM: may add, edit and delete NPCs. */
     canManage: boolean;
+    /** Bumped by the workspace when locations change, so location names stay current. */
+    refreshKey: number;
+    /** Tells the workspace NPCs changed ("NPCs here" on locations may be stale). */
+    onChanged: () => void;
 }
 
 /** Show the search box once the list is long enough to need it. */
 const SEARCH_THRESHOLD = 5;
 
 /** The NPC list inside a campaign workspace, alphabetical. */
-export default function CampaignNpcs({ campaignId, canManage }: Props) {
+export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChanged }: Props) {
 
     const [npcs, setNpcs] = useState<NpcResponse[]>([]);
+    const [locations, setLocations] = useState<LocationResponse[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [creating, setCreating] = useState(false);
@@ -28,15 +35,20 @@ export default function CampaignNpcs({ campaignId, canManage }: Props) {
 
     // Bumping this re-runs the fetch effect after a create / update / delete.
     const [reloadKey, setReloadKey] = useState(0);
-    const load = () => setReloadKey(key => key + 1);
+    const load = () => {
+        setReloadKey(key => key + 1);
+        onChanged();
+    };
 
     useEffect(() => {
         let cancelled = false;
 
-        getNpcs(campaignId)
-            .then(data => {
+        // Only the OWNER/DM edits NPCs, so only they need the location picker's options.
+        Promise.all([getNpcs(campaignId), canManage ? getLocations(campaignId) : Promise.resolve([])])
+            .then(([npcData, locationData]) => {
                 if (!cancelled) {
-                    setNpcs(data);
+                    setNpcs(npcData);
+                    setLocations(locationData);
                     setError("");
                 }
             })
@@ -54,7 +66,7 @@ export default function CampaignNpcs({ campaignId, canManage }: Props) {
         return () => {
             cancelled = true;
         };
-    }, [campaignId, reloadKey]);
+    }, [campaignId, canManage, reloadKey, refreshKey]);
 
     async function handleCreate(request: NpcRequest) {
         await createNpc(campaignId, request);
@@ -114,7 +126,9 @@ export default function CampaignNpcs({ campaignId, canManage }: Props) {
 
             <div className="mt-4 space-y-3">
 
-                {creating && <NpcForm onSubmit={handleCreate} onCancel={() => setCreating(false)} />}
+                {creating && (
+                    <NpcForm locations={locations} onSubmit={handleCreate} onCancel={() => setCreating(false)} />
+                )}
 
                 {npcs.length >= SEARCH_THRESHOLD && (
                     <label className="flex items-center gap-2 rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700">
@@ -151,6 +165,7 @@ export default function CampaignNpcs({ campaignId, canManage }: Props) {
                             <div key={npc.id} className="xl:col-span-2">
                                 <NpcForm
                                     initial={npc}
+                                    locations={locations}
                                     onSubmit={request => handleUpdate(npc.id, request)}
                                     onCancel={() => setEditingId(null)}
                                 />

@@ -25,6 +25,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.location.entity.Location;
+import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcRequest;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcResponse;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
@@ -32,6 +34,7 @@ import com.seanfulton.MythKeeper.campaign.npc.entity.NpcStatus;
 import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.npc.service.NpcService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -41,6 +44,9 @@ class NpcServiceTest {
 
     @Mock
     private NpcRepository repository;
+
+    @Mock
+    private LocationRepository locationRepository;
 
     @InjectMocks
     private NpcService service;
@@ -157,6 +163,68 @@ class NpcServiceTest {
     void delete_asPlayer_isForbidden() {
         assertThrows(ForbiddenException.class, () -> service.deleteNpc(5L, asPlayer));
         verify(repository, never()).delete(any());
+    }
+
+    // --- Location link ---
+
+    @Test
+    void create_withLocationInCampaign_linksIt() {
+        Location inn = location(3L, "Stonehill Inn", Visibility.PUBLIC);
+        when(locationRepository.findByIdAndCampaign(3L, campaign)).thenReturn(Optional.of(inn));
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        NpcRequest request = request("Toblen");
+        request.setLocationId(3L);
+
+        NpcResponse response = service.createNpc(request, asOwner, owner);
+
+        assertEquals(3L, response.getLocationId());
+        assertEquals("Stonehill Inn", response.getLocationName());
+    }
+
+    @Test
+    void create_withLocationFromAnotherCampaign_isBadRequest() {
+        when(locationRepository.findByIdAndCampaign(99L, campaign)).thenReturn(Optional.empty());
+
+        NpcRequest request = request("Lost");
+        request.setLocationId(99L);
+
+        assertThrows(BadRequestException.class, () -> service.createNpc(request, asOwner, owner));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void get_asPlayer_hidesGmOnlyLocationName() {
+        Npc npc = npc(5L, Visibility.PUBLIC);
+        npc.setLocation(location(2L, "Redbrand Hideout", Visibility.GM_ONLY));
+        when(repository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
+
+        NpcResponse response = service.getNpc(5L, asPlayer);
+
+        assertNull(response.getLocationId());
+        assertNull(response.getLocationName());
+    }
+
+    @Test
+    void update_withNullLocation_clearsIt() {
+        Npc npc = npc(5L, Visibility.PUBLIC);
+        npc.setLocation(location(3L, "Stonehill Inn", Visibility.PUBLIC));
+        when(repository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
+        when(repository.saveAndFlush(npc)).thenReturn(npc);
+
+        NpcResponse response = service.updateNpc(5L, request("Toblen"), asDm);
+
+        assertNull(npc.getLocation());
+        assertNull(response.getLocationId());
+    }
+
+    private Location location(Long id, String name, Visibility visibility) {
+        Location location = new Location();
+        location.setId(id);
+        location.setCampaign(campaign);
+        location.setName(name);
+        location.setVisibility(visibility);
+        return location;
     }
 
     private Npc npc(Long id, Visibility visibility) {

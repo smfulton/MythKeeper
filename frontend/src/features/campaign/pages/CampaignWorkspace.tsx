@@ -14,6 +14,7 @@ import CampaignInvitePanel from "../components/CampaignInvitePanel";
 import CampaignCharacters from "../characters/components/CampaignCharacters";
 import CampaignSessions from "../sessions/components/CampaignSessions";
 import CampaignNpcs from "../npcs/components/CampaignNpcs";
+import CampaignLocations from "../locations/components/CampaignLocations";
 
 import {
     canManageCampaign,
@@ -42,6 +43,10 @@ export default function CampaignWorkspace() {
     const [name, setName] = useState("");
     const [system, setSystem] = useState("");
     const [description, setDescription] = useState("");
+
+    // NPCs and locations show each other's names: a change in one refreshes the other.
+    const [npcVersion, setNpcVersion] = useState(0);
+    const [locationVersion, setLocationVersion] = useState(0);
 
     const campaignId = Number(id);
     const validId = Number.isInteger(campaignId) && campaignId > 0;
@@ -122,7 +127,7 @@ export default function CampaignWorkspace() {
         }
 
         const confirmed = window.confirm(
-            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions and NPCs and cannot be undone.`
+            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions, NPCs and locations and cannot be undone.`
         );
 
         if (!confirmed) {
@@ -265,7 +270,18 @@ export default function CampaignWorkspace() {
                 <div className="space-y-6 xl:col-span-2">
                     <CampaignCharacters campaignId={campaign.id} />
                     <CampaignSessions campaignId={campaign.id} canManage={canManage} />
-                    <CampaignNpcs campaignId={campaign.id} canManage={canManage} />
+                    <CampaignNpcs
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        refreshKey={locationVersion}
+                        onChanged={() => setNpcVersion(version => version + 1)}
+                    />
+                    <CampaignLocations
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        refreshKey={npcVersion}
+                        onChanged={() => setLocationVersion(version => version + 1)}
+                    />
                 </div>
 
                 <div className="space-y-6">
@@ -285,30 +301,7 @@ export default function CampaignWorkspace() {
                 </div>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-2">
-                <WorkspaceCard
-                    title="Locations"
-                    description="Store places, maps, and important locations."
-                />
-            </div>
-
         </div>
     );
 }
 
-interface WorkspaceCardProps {
-    title: string;
-    description: string;
-}
-
-function WorkspaceCard({ title, description }: WorkspaceCardProps) {
-    return (
-        <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-950">
-            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-                {title}
-            </h2>
-            <p className="mt-2 text-sm text-zinc-500">{description}</p>
-            <p className="mt-4 text-xs text-zinc-400">Coming soon</p>
-        </div>
-    );
-}

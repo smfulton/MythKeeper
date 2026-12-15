@@ -14,6 +14,9 @@ export interface NpcResponse {
     name: string;
     title: string | null;
     status: NpcStatus;
+    /** Null when unset, or when the location is GM-only and the caller is a player. */
+    locationId: number | null;
+    locationName: string | null;
     description: string | null;
     /** Always null for players. */
     gmNotes: string | null;
@@ -29,6 +32,8 @@ export interface NpcRequest {
     name: string;
     title: string;
     status: NpcStatus;
+    /** Null = no location. */
+    locationId: number | null;
     description: string;
     gmNotes: string;
     visibility: Visibility;

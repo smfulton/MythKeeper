@@ -1,4 +1,4 @@
-import { Pencil, Trash2 } from "lucide-react";
+import { MapPin, Pencil, Trash2 } from "lucide-react";
 
 import ExpandableText from "../../components/ExpandableText";
 import { GmNotes, GmOnlyBadge } from "../../components/GmOnly";
@@ -46,6 +46,13 @@ export default function NpcCard({ npc, onEdit, onDelete }: Props) {
                     </div>
                 )}
             </div>
+
+            {npc.locationName && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
+                    <MapPin size={12} />
+                    {npc.locationName}
+                </p>
+            )}
 
             <div className="mt-2 flex flex-wrap gap-1.5">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClass[npc.status]}`}>

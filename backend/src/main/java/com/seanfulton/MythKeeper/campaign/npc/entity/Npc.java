@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import jakarta.persistence.*;
@@ -38,6 +39,11 @@ public class Npc {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private NpcStatus status = NpcStatus.ALIVE;
+
+    /** Where the NPC can usually be found; null if unknown or the location was deleted. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_id")
+    private Location location;
 
     /** What the players know (subject to visibility). */
     @Column(columnDefinition = "TEXT")

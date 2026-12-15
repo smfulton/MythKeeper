@@ -45,7 +45,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 | # | Feature | Data model sketch | Notes |
 |---|---|---|---|
 | 2.1 | ✅ **Session log** | `game_session(id, campaign_id, number, title, played_on, summary_md, gm_notes_md, visibility)` | Markdown editor; GM-only notes hidden from players |
-| 2.2 | ✅ **NPCs** | `npc(id, campaign_id, name, title, status[ALIVE/DEAD/UNKNOWN], description, gm_notes, visibility)` | GM-authored; players see a public view. Still to add: `location_id` (after 3.1) and portraits (after 3.2) |
+| 2.2 | ✅ **NPCs** | `npc(id, campaign_id, name, title, status[ALIVE/DEAD/UNKNOWN], description, gm_notes, visibility)` | GM-authored; players see a public view. Linked to a location ✅. Still to add: portraits (after 3.2) |
 | 2.3 | **Quests** | `quest(id, campaign_id, title, status[ACTIVE/COMPLETED/FAILED/HIDDEN], reward, description_md)` + `quest_npc`, `quest_location` | HIDDEN only visible to OWNER/DM |
 | 2.4 | ✅ **Visibility rule** | Shared `Visibility {PUBLIC, GM_ONLY}` + service helper | Reused by 2.1–3.x |
 | 2.5 | **Search** | Postgres full-text across sessions, NPCs and quests in a campaign | After 2.1–2.3 |
@@ -54,7 +54,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 
 | # | Feature | Notes |
 |---|---|---|
-| 3.1 | **Locations & regions** | Self-referencing `location(parent_id)` tree; NPCs and quests link to it |
+| 3.1 | ✅ **Locations & regions** | Self-referencing `location(parent_id)` tree with types; NPCs link to it (quests will too) |
 | 3.2 | **Image uploads** | NPC portraits and maps. Start with local disk/S3-compatible storage behind a `StorageService` interface |
 | 3.3 | **Maps** | A location can have a map image; 💡 pins linking to child locations |
 | 3.4 | **Lore entries & links** | Generic wiki pages with `[[links]]` between entities |
