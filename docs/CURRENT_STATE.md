@@ -16,10 +16,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Membership & roles (OWNER / DM / PLAYER) | ✅ Working: change role, remove member, leave |
 | Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
 | Player characters (create, list, edit, delete) | ✅ Working (added in this review) |
-| NPCs, Sessions, Quests, Locations, Encounters | ⛔ Not started (shown as "Coming soon") |
+| Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
+| NPCs, Quests, Locations, Encounters | ⛔ Not started (shown as "Coming soon") |
 | API docs (Swagger) | ⛔ Not installed (README previously claimed it) |
 | Docker / CI | 🟡 `docker-compose.yml` runs Postgres only; no CI workflow yet |
-| Tests | 🟡 42 backend tests (unit + one context-load test); no frontend tests |
+| Tests | 🟡 56 backend tests (unit + one context-load test); no frontend tests |
 
 ---
 
@@ -62,6 +63,9 @@ throws 404 (no such campaign) or 403 (not a member). Services enforce the action
 | Leave the campaign | ❌ (delete it instead) | ✅ | ✅ |
 | Delete campaign | ✅ | ❌ | ❌ |
 | Create a character | ✅ | ✅ | ✅ |
+| See PUBLIC sessions | ✅ | ✅ | ✅ |
+| See GM_ONLY sessions and GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
+| Log, edit, delete sessions | ✅ | ✅ | ❌ |
 | Edit / delete a character | ✅ any | ✅ any | ✅ own only |
 
 **Transactions.** `spring.jpa.open-in-view=false`, and the services are `@Transactional(readOnly = true)`
@@ -126,6 +130,11 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/characters/{cid}` | |
 | PUT | `/campaigns/{id}/characters/{cid}` | Owner of the character, or OWNER/DM |
 | DELETE | `/campaigns/{id}/characters/{cid}` | Same rule → **204** |
+| GET | `/campaigns/{id}/sessions` | Newest first. Players get PUBLIC only, with `gmNotes` null |
+| POST | `/campaigns/{id}/sessions` | OWNER/DM → **201**; `{title, sessionNumber?, playedOn?, summary?, gmNotes?, visibility?}`. No number = next one; a taken number → 409 |
+| GET | `/campaigns/{id}/sessions/{sid}` | A GM_ONLY session → 404 for players |
+| PUT | `/campaigns/{id}/sessions/{sid}` | OWNER/DM; a null number or visibility keeps the current value |
+| DELETE | `/campaigns/{id}/sessions/{sid}` | OWNER/DM → **204** |
 
 ## 4. Data model (Flyway `db/migration`)
 
@@ -136,6 +145,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | V4 | `campaign_member` | PK (campaign_id, user_id), role, joined_at; cascades on delete |
 | V5 | `player_character` | campaign_id, owner_id, name, race, class_name, level, description |
 | V6 | `campaign_invite` | invite_code ⚷, role, expires_at; cascades with the campaign |
+| V7 | `game_session` | session_number (unique per campaign), title, played_on, summary, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it
@@ -204,7 +214,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 
 | # | Issue | Suggested action |
 |---|---|---|
-| 1 | `application-prod.properties` is **tracked in git** even though `.gitignore` lists it, and it contains a JWT secret. | `git rm --cached backend/src/main/resources/application-prod.properties`, rotate the secret, and supply prod values through environment variables. |
+| 1 | ~~`application-prod.properties` tracked in git~~ ✅ Resolved: the file (always empty, so no secret was exposed) is removed and gitignored. Prod reads its config from environment variables (see README). | — |
 | 4 | The JWT lives in `localStorage` and expires after 1 h with no refresh, so the user is bounced to login. | Add refresh tokens, or httpOnly cookies, later. |
 | 5 | No ownership transfer: the owner can't leave, only delete the campaign. | Add a transfer-ownership action. |
 | 6 | Removed members' characters stay in the campaign but have no active owner. | Let OWNER/DM reassign or archive them. |

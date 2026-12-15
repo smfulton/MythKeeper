@@ -1,0 +1,91 @@
+package com.seanfulton.MythKeeper.campaign.session.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.seanfulton.MythKeeper.campaign.service.CampaignService;
+import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.campaign.session.dto.GameSessionRequest;
+import com.seanfulton.MythKeeper.campaign.session.dto.GameSessionResponse;
+import com.seanfulton.MythKeeper.campaign.session.service.GameSessionService;
+import com.seanfulton.MythKeeper.user.entity.User;
+import com.seanfulton.MythKeeper.user.service.UserService;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api/v1/campaigns/{campaignId}/sessions")
+@RequiredArgsConstructor
+public class GameSessionController {
+
+    private final GameSessionService gameSessionService;
+
+    private final CampaignService campaignService;
+
+    private final UserService userService;
+
+    @GetMapping
+    public List<GameSessionResponse> getSessions(@PathVariable Long campaignId, Authentication authentication) {
+        return gameSessionService.getSessions(access(campaignId, currentUser(authentication)));
+    }
+
+    @GetMapping("/{sessionId}")
+    public GameSessionResponse getSession(
+            @PathVariable Long campaignId,
+            @PathVariable Long sessionId,
+            Authentication authentication
+    ) {
+        return gameSessionService.getSession(sessionId, access(campaignId, currentUser(authentication)));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public GameSessionResponse createSession(
+            @PathVariable Long campaignId,
+            @Valid @RequestBody GameSessionRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return gameSessionService.createSession(request, access(campaignId, user), user);
+    }
+
+    @PutMapping("/{sessionId}")
+    public GameSessionResponse updateSession(
+            @PathVariable Long campaignId,
+            @PathVariable Long sessionId,
+            @Valid @RequestBody GameSessionRequest request,
+            Authentication authentication
+    ) {
+        return gameSessionService.updateSession(sessionId, request, access(campaignId, currentUser(authentication)));
+    }
+
+    @DeleteMapping("/{sessionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSession(
+            @PathVariable Long campaignId,
+            @PathVariable Long sessionId,
+            Authentication authentication
+    ) {
+        gameSessionService.deleteSession(sessionId, access(campaignId, currentUser(authentication)));
+    }
+
+    private CampaignAccess access(Long campaignId, User user) {
+        return campaignService.getAccess(campaignId, user);
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userService.getUserEntityByUsername(authentication.getName());
+    }
+}

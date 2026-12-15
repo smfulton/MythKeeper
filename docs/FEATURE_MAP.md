@@ -44,10 +44,10 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 
 | # | Feature | Data model sketch | Notes |
 |---|---|---|---|
-| 2.1 | **Session log** | `game_session(id, campaign_id, number, title, played_on, summary_md, gm_notes_md, visibility)` | Markdown editor; GM-only notes hidden from players |
+| 2.1 | ✅ **Session log** | `game_session(id, campaign_id, number, title, played_on, summary_md, gm_notes_md, visibility)` | Markdown editor; GM-only notes hidden from players |
 | 2.2 | **NPCs** | `npc(id, campaign_id, name, role, status[ALIVE/DEAD/UNKNOWN], location_id?, description_md, gm_secret_md, portrait_url)` | GM-authored; players see a public view |
 | 2.3 | **Quests** | `quest(id, campaign_id, title, status[ACTIVE/COMPLETED/FAILED/HIDDEN], reward, description_md)` + `quest_npc`, `quest_location` | HIDDEN only visible to OWNER/DM |
-| 2.4 | **Visibility rule** | Shared `Visibility {PUBLIC, GM_ONLY}` + service helper | Reused by 2.1–3.x |
+| 2.4 | ✅ **Visibility rule** | Shared `Visibility {PUBLIC, GM_ONLY}` + service helper | Reused by 2.1–3.x |
 | 2.5 | **Search** | Postgres full-text across sessions, NPCs and quests in a campaign | After 2.1–2.3 |
 
 ## Phase 3: World building
@@ -75,7 +75,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 
 | # | Item | Priority |
 |---|---|---|
-| X.1 | **Untrack `application-prod.properties`, rotate the secret, read config from env vars** | 🔴 now |
+| X.1 | ~~Untrack `application-prod.properties`, read config from env vars~~ ✅ done (the file was empty; no secret to rotate) | — |
 | X.2 | ~~Delete the leftover character WIP files so `npm run build` passes~~ ✅ done | — |
 | X.3 | GitHub Actions: `mvn test` (Postgres service container) + `npm ci && npm run lint && npm run build` | High |
 | X.4 | Testcontainers for integration tests (removes the dependency on a hand-run local DB) | High |
@@ -89,11 +89,11 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 
 ## Recommended next build order
 
-1. **X.1**: untrack the prod config and rotate the secret (minutes of work).
+1. ~~**X.1**: untrack the prod config~~ ✅ done.
 2. ~~**1.1 + 1.2**: member and invite management~~ ✅ done. This makes the DM role real, and the visibility rules
    in later phases depend on it.
 3. **1.6 + X.3**: Swagger and CI. Cheap, and they make every later phase safer.
-4. **2.4 → 2.1**: the visibility helper, then the session log. This is the core GM workflow.
+4. ~~**2.4 → 2.1**: the visibility helper, then the session log~~ ✅ done. Summaries are plain text for now; a markdown renderer and a cross-campaign `/sessions` page (to enable the sidebar item) are follow-ups.
 5. **2.2, 2.3**: NPCs and quests (these replace the "Coming soon" cards).
 
 ## Conventions for new features
