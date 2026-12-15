@@ -23,9 +23,12 @@ import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "Characters", description = "Player characters in a campaign")
 @RestController
 @RequestMapping("/api/v1/campaigns/{campaignId}/characters")
 @RequiredArgsConstructor

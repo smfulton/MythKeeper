@@ -22,9 +22,12 @@ import com.seanfulton.MythKeeper.campaign.location.service.LocationService;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "Locations", description = "Places in the campaign world, as a tree")
 @RestController
 @RequestMapping("/api/v1/campaigns/{campaignId}/locations")
 @RequiredArgsConstructor

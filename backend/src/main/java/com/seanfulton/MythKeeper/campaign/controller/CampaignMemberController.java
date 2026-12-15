@@ -19,9 +19,12 @@ import com.seanfulton.MythKeeper.campaign.service.CampaignMemberService;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "Members", description = "Campaign members: list, change role, remove, leave")
 @RestController
 @RequestMapping("/api/v1/campaigns/{campaignId}/members")
 @RequiredArgsConstructor
