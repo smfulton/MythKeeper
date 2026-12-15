@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+
+import { getErrorMessage } from "../../../../api/client";
+import SessionCard from "./SessionCard";
+import SessionForm from "./SessionForm";
+import {
+    createSession,
+    deleteSession,
+    getSessions,
+    updateSession
+} from "../services/sessionApi";
+import type { GameSessionRequest, GameSessionResponse } from "../types/session";
+
+interface Props {
+    campaignId: number;
+    /** OWNER or DM: may log, edit and delete sessions. */
+    canManage: boolean;
+}
+
+/** The session log inside a campaign workspace, newest session first. */
+export default function CampaignSessions({ campaignId, canManage }: Props) {
+
+    const [sessions, setSessions] = useState<GameSessionResponse[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [creating, setCreating] = useState(false);
+    const [editingId, setEditingId] = useState<number | null>(null);
+
+    // Bumping this re-runs the fetch effect after a create / update / delete.
+    const [reloadKey, setReloadKey] = useState(0);
+    const load = () => setReloadKey(key => key + 1);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        getSessions(campaignId)
+            .then(data => {
+                if (!cancelled) {
+                    setSessions(data);
+                    setError("");
+                }
+            })
+            .catch(err => {
+                if (!cancelled) {
+                    setError(getErrorMessage(err, "Could not load sessions."));
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [campaignId, reloadKey]);
+
+    async function handleCreate(request: GameSessionRequest) {
+        await createSession(campaignId, request);
+        setCreating(false);
+        load();
+    }
+
+    async function handleUpdate(sessionId: number, request: GameSessionRequest) {
+        await updateSession(campaignId, sessionId, request);
+        setEditingId(null);
+        load();
+    }
+
+    async function handleDelete(session: GameSessionResponse) {
+        if (!window.confirm(`Delete session ${session.sessionNumber}, "${session.title}"? This cannot be undone.`)) {
+            return;
+        }
+
+        try {
+            await deleteSession(campaignId, session.id);
+            load();
+        } catch (err) {
+            setError(getErrorMessage(err, "Could not delete the session."));
+        }
+    }
+
+    return (
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+
+            <div className="flex items-center justify-between">
+                <div>
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+                        Sessions
+                    </h2>
+                    <p className="text-sm text-zinc-500">
+                        {sessions.length} session{sessions.length !== 1 && "s"} logged
+                    </p>
+                </div>
+
+                {canManage && !creating && (
+                    <button
+                        onClick={() => {
+                            setCreating(true);
+                            setEditingId(null);
+                        }}
+                        className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
+                    >
+                        <Plus size={16} />
+                        Log Session
+                    </button>
+                )}
+            </div>
+
+            <div className="mt-4 space-y-3">
+
+                {creating && (
+                    <SessionForm
+                        onSubmit={handleCreate}
+                        onCancel={() => setCreating(false)}
+                    />
+                )}
+
+                {loading && <p className="text-sm text-zinc-500">Loading sessions...</p>}
+
+                {error && <p className="text-sm text-red-500">{error}</p>}
+
+                {!loading && !error && sessions.length === 0 && !creating && (
+                    <p className="text-sm text-zinc-500">
+                        {canManage
+                            ? "No sessions yet. Log your first session to start the campaign's story."
+                            : "No sessions have been shared yet."}
+                    </p>
+                )}
+
+                {sessions.map(session =>
+                    editingId === session.id ? (
+                        <SessionForm
+                            key={session.id}
+                            initial={session}
+                            onSubmit={request => handleUpdate(session.id, request)}
+                            onCancel={() => setEditingId(null)}
+                        />
+                    ) : (
+                        <SessionCard
+                            key={session.id}
+                            session={session}
+                            onEdit={() => {
+                                setEditingId(session.id);
+                                setCreating(false);
+                            }}
+                            onDelete={() => handleDelete(session)}
+                        />
+                    )
+                )}
+            </div>
+        </div>
+    );
+}

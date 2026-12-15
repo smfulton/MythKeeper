@@ -12,6 +12,7 @@ import {
 import CampaignMembers from "../components/CampaignMembers";
 import CampaignInvitePanel from "../components/CampaignInvitePanel";
 import CampaignCharacters from "../characters/components/CampaignCharacters";
+import CampaignSessions from "../sessions/components/CampaignSessions";
 
 import {
     canManageCampaign,
@@ -120,7 +121,7 @@ export default function CampaignWorkspace() {
         }
 
         const confirmed = window.confirm(
-            `Delete "${campaign.name}"? This removes its members, invites and characters and cannot be undone.`
+            `Delete "${campaign.name}"? This removes its members, invites, characters and sessions and cannot be undone.`
         );
 
         if (!confirmed) {
@@ -262,6 +263,7 @@ export default function CampaignWorkspace() {
 
                 <div className="space-y-6 xl:col-span-2">
                     <CampaignCharacters campaignId={campaign.id} />
+                    <CampaignSessions campaignId={campaign.id} canManage={canManage} />
                 </div>
 
                 <div className="space-y-6">
@@ -282,10 +284,6 @@ export default function CampaignWorkspace() {
             </div>
 
             <div className="grid gap-6 md:grid-cols-2">
-                <WorkspaceCard
-                    title="Sessions"
-                    description="Track adventures, notes, and session history."
-                />
                 <WorkspaceCard
                     title="Locations"
                     description="Store places, maps, and important locations."
