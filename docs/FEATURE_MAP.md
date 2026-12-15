@@ -37,7 +37,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 | 1.3 | **Dashboard stats** | `GET /me/summary` (campaign, character and session counts) replaces the hard-coded zeros | S |
 | 1.4 | **Header titles & breadcrumbs** | Per-route title instead of a fixed "Dashboard" | S |
 | 1.5 | **My Characters page** | `/characters` across all my campaigns (enables the sidebar item) | S |
-| 1.6 | **API docs** | springdoc-openapi (Swagger UI at `/swagger-ui.html`), permitted in security | S |
+| 1.6 | ✅ **API docs** | springdoc-openapi (Swagger UI at `/swagger-ui.html`), permitted in security | S |
 | 1.7 | **Settings / profile** | Change display name and password (enables the Settings item) | M |
 
 ## Phase 2: Play content
@@ -77,7 +77,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 |---|---|---|
 | X.1 | ~~Untrack `application-prod.properties`, read config from env vars~~ ✅ done (the file was empty; no secret to rotate) | — |
 | X.2 | ~~Delete the leftover character WIP files so `npm run build` passes~~ ✅ done | — |
-| X.3 | GitHub Actions: `mvn test` (Postgres service container) + `npm ci && npm run lint && npm run build` | High |
+| X.3 | ✅ GitHub Actions: `mvn test` (Postgres service container) + `npm ci && npm run lint && npm run build` | High |
 | X.4 | Testcontainers for integration tests (removes the dependency on a hand-run local DB) | High |
 | X.5 | Vitest + Testing Library for the frontend; first tests on AuthContext and the forms | Medium |
 | X.6 | Dockerfiles for backend and frontend; compose runs the full stack | Medium |
@@ -92,7 +92,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 1. ~~**X.1**: untrack the prod config~~ ✅ done.
 2. ~~**1.1 + 1.2**: member and invite management~~ ✅ done. This makes the DM role real, and the visibility rules
    in later phases depend on it.
-3. **1.6 + X.3**: Swagger and CI. Cheap, and they make every later phase safer.
+3. ~~**1.6 + X.3**: Swagger and CI~~ ✅ done.
 4. ~~**2.4 → 2.1**: the visibility helper, then the session log~~ ✅ done. Summaries are plain text for now; a markdown renderer and a cross-campaign `/sessions` page (to enable the sidebar item) are follow-ups.
 5. ~~**2.2**: NPCs~~ ✅ done. **2.3**: quests next.
 

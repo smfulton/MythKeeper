@@ -19,10 +19,13 @@ import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /** Campaign CRUD. Invites and joining live in {@link CampaignInviteController}. */
+@Tag(name = "Campaigns", description = "Create, list, edit and delete campaigns")
 @RestController
 @RequestMapping("/api/v1/campaigns")
 @RequiredArgsConstructor

@@ -1,12 +1,15 @@
 # MythKeeper
 
+[![CI](https://github.com/smfulton/MythKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/smfulton/MythKeeper/actions/workflows/ci.yml)
+
 A modern campaign management platform built for tabletop roleplaying games.
 
 MythKeeper helps Game Masters organize campaigns, manage NPCs, track quests, record session notes, and build immersive worlds through an intuitive web application.
 
 Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise software architecture using Java, Spring Boot, React, and PostgreSQL.
 
-> **Status:** early development. Accounts, campaigns, invites and player characters work today.
+> **Status:** early development. Accounts, campaigns, members and invites, player characters,
+> a session log, NPCs and locations work today.
 > See [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for details and
 > [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) for the roadmap. Features below marked _(planned)_
 > are not built yet.
@@ -86,7 +89,7 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 ### DevOps
 
 - Docker Compose (PostgreSQL)
-- GitHub Actions _(planned)_
+- GitHub Actions: backend tests against PostgreSQL, frontend lint and build, on every PR into `main`
 
 ---
 
@@ -178,6 +181,7 @@ Boot maps onto the property names. The app won't start without `JWT_SECRET`.
 | `JWT_SECRET` | | Secret, at least 32 characters, e.g. `openssl rand -base64 48` |
 | `APP_CORS_ALLOWED_ORIGINS` | `https://mythkeeper.example.com` | Comma-separated frontend origins |
 | `JWT_EXPIRATION` | `3600000` | Optional; milliseconds, default 1 hour |
+| `SPRINGDOC_API_DOCS_ENABLED` | `false` | Optional; turns off Swagger UI and `/v3/api-docs` (on by default) |
 
 The UI calls `http://localhost:8080/api` by default; set `VITE_API_URL` in `frontend/.env.local` to change it.
 
@@ -200,7 +204,13 @@ README.md
 
 ## API Documentation
 
-Swagger UI is planned (see the feature map). Until then, the endpoint reference is in
+With the backend running, open **http://localhost:8080/swagger-ui.html** (raw OpenAPI spec at
+`/v3/api-docs`). To call protected endpoints:
+
+1. Run `POST /api/v1/auth/login` with "Try it out" and copy the `token` from the response.
+2. Click **Authorize**, paste the token (without `Bearer `) and apply.
+
+The permission rules behind each endpoint are summarized in
 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md#3-rest-api-base-apiv1).
 
 ---

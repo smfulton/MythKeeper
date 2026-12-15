@@ -21,9 +21,12 @@ import com.seanfulton.MythKeeper.campaign.service.CampaignInviteService;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "Invites", description = "Invite codes: create, list, revoke, join")
 @RestController
 @RequestMapping("/api/v1/campaigns")
 @RequiredArgsConstructor

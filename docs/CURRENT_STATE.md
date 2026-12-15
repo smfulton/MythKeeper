@@ -20,8 +20,8 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
 | Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (in the campaign workspace) |
 | Quests, Encounters | ⛔ Not started |
-| API docs (Swagger) | ⛔ Not installed (README previously claimed it) |
-| Docker / CI | 🟡 `docker-compose.yml` runs Postgres only; no CI workflow yet |
+| API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
+| Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
 | Tests | 🟡 83 backend tests (unit + one context-load test); no frontend tests |
 
 ---
@@ -240,6 +240,6 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | 6 | Removed members' characters stay in the campaign but have no active owner. | Let OWNER/DM reassign or archive them. |
 | 7 | The header always says "Dashboard". The dashboard's Characters and Sessions counts are hard-coded to 0. | Use per-route titles and a stats endpoint. |
 | 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
-| 9 | README previously advertised Swagger, TanStack Query, Material UI and Spring Boot 3, none of which are in the project. | README corrected. Swagger is scheduled in the Feature Map. |
+| 9 | README previously advertised Swagger, TanStack Query, Material UI and Spring Boot 3, none of which are in the project. | README corrected. Swagger is now installed. |
 | 10 | Frontend tests: the `src/tests/` folder is empty, and there is no test runner. | Add Vitest + Testing Library. |
 | 11 | Local data: the review smoke test created `smoke_*` and `ui_tester_1214` users, three leftover "Smoke Campaign" rows, and a "Lost Mines Test" campaign in the local DB. | Ignore, or reset the DB. |

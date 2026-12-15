@@ -22,9 +22,12 @@ import com.seanfulton.MythKeeper.campaign.session.service.GameSessionService;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+@Tag(name = "Sessions", description = "The campaign session log")
 @RestController
 @RequestMapping("/api/v1/campaigns/{campaignId}/sessions")
 @RequiredArgsConstructor

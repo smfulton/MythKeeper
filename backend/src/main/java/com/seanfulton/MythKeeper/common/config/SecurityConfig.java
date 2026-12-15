@@ -65,7 +65,11 @@ public class SecurityConfig {
                                 "/api/v1/auth/**",
                                 "/api/health",
                                 "/actuator/health",
-                                "/error"
+                                "/error",
+                                // API docs; turn them off in production with SPRINGDOC_API_DOCS_ENABLED=false
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html"
                         )
                         .permitAll()
 
