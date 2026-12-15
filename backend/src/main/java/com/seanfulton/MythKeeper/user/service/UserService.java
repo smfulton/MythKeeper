@@ -1,8 +1,14 @@
 package com.seanfulton.MythKeeper.user.service;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.auth.service.PasswordPolicy;
+import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
+import com.seanfulton.MythKeeper.user.dto.ChangePasswordRequest;
+import com.seanfulton.MythKeeper.user.dto.UpdateProfileRequest;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.repository.UserRepository;
@@ -12,8 +18,11 @@ public class UserService {
 
     private final UserRepository userRepository;
 
-    public UserService(UserRepository userRepository) {
+    private final PasswordEncoder passwordEncoder;
+
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public UserResponse getUserByUsername(String username) {
@@ -23,6 +32,33 @@ public class UserService {
     public User getUserEntityByUsername(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+    }
+
+    @Transactional
+    public UserResponse updateProfile(String username, UpdateProfileRequest request) {
+        User user = getUserEntityByUsername(username);
+        user.setDisplayName(request.displayName().strip());
+        return toResponse(userRepository.save(user));
+    }
+
+    /**
+     * Requires the current password. A wrong one is a 400, not a 401: the caller is signed in,
+     * and the frontend treats any 401 as an expired session and logs out.
+     */
+    @Transactional
+    public void changePassword(String username, ChangePasswordRequest request) {
+        User user = getUserEntityByUsername(username);
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new BadRequestException("Current password is incorrect");
+        }
+        PasswordPolicy.requireWithinMaxLength(request.newPassword());
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            throw new BadRequestException("New password must be different from the current one");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
     }
 
     public static UserResponse toResponse(User user) {

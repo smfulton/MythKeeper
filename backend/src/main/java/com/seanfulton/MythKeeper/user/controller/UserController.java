@@ -5,11 +5,15 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
+import com.seanfulton.MythKeeper.user.dto.ChangePasswordRequest;
+import com.seanfulton.MythKeeper.user.dto.UpdateProfileRequest;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
 import com.seanfulton.MythKeeper.user.dto.UserSummaryResponse;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -18,6 +22,7 @@ import com.seanfulton.MythKeeper.user.service.UserSummaryService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,6 +43,25 @@ public class UserController {
         return ResponseEntity.ok(
                 userService.getUserByUsername(authentication.getName())
         );
+    }
+
+    @Operation(summary = "Change my display name")
+    @PutMapping("/me")
+    public ResponseEntity<UserResponse> updateProfile(
+            @Valid @RequestBody UpdateProfileRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(userService.updateProfile(authentication.getName(), request));
+    }
+
+    @Operation(summary = "Change my password (needs the current one; a wrong one is 400)")
+    @PutMapping("/me/password")
+    public ResponseEntity<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            Authentication authentication
+    ) {
+        userService.changePassword(authentication.getName(), request);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Dashboard counts: campaigns, own characters, visible sessions and active quests")
