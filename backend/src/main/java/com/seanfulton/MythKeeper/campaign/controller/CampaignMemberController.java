@@ -2,16 +2,25 @@ package com.seanfulton.MythKeeper.campaign.controller;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.dto.CampaignMemberResponse;
+import com.seanfulton.MythKeeper.campaign.dto.UpdateMemberRoleRequest;
 import com.seanfulton.MythKeeper.campaign.service.CampaignMemberService;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-
 
 @RestController
 @RequestMapping("/api/v1/campaigns/{campaignId}/members")
@@ -19,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 public class CampaignMemberController {
 
     private final CampaignMemberService campaignMemberService;
+
     private final UserService userService;
 
     @GetMapping
@@ -26,18 +36,32 @@ public class CampaignMemberController {
             @PathVariable Long campaignId,
             Authentication authentication
     ) {
-
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-
-        return campaignMemberService.getMembers(
-                campaignId,
-                user
-        );
-
+        return campaignMemberService.getMembers(campaignId, currentUser(authentication));
     }
 
+    @PatchMapping("/{username}")
+    public CampaignMemberResponse updateRole(
+            @PathVariable Long campaignId,
+            @PathVariable String username,
+            @Valid @RequestBody UpdateMemberRoleRequest request,
+            Authentication authentication
+    ) {
+        return campaignMemberService.updateRole(
+                campaignId, username, request.getRole(), currentUser(authentication));
+    }
+
+    /** Remove a member, or pass your own username to leave the campaign. */
+    @DeleteMapping("/{username}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMember(
+            @PathVariable Long campaignId,
+            @PathVariable String username,
+            Authentication authentication
+    ) {
+        campaignMemberService.removeMember(campaignId, username, currentUser(authentication));
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userService.getUserEntityByUsername(authentication.getName());
+    }
 }

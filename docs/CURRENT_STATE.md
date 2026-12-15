@@ -13,13 +13,13 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 |---|---|
 | Accounts (register / login / JWT session) | ✅ Working |
 | Campaigns (create, list, view, edit, delete) | ✅ Working |
-| Membership & roles (OWNER / DM / PLAYER) | ✅ Working (DM role exists but nothing grants it yet) |
-| Invites (7-day codes, join by code) | ✅ Working |
+| Membership & roles (OWNER / DM / PLAYER) | ✅ Working: change role, remove member, leave |
+| Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
 | Player characters (create, list, edit, delete) | ✅ Working (added in this review) |
 | NPCs, Sessions, Quests, Locations, Encounters | ⛔ Not started (shown as "Coming soon") |
 | API docs (Swagger) | ⛔ Not installed (README previously claimed it) |
 | Docker / CI | 🟡 `docker-compose.yml` runs Postgres only; no CI workflow yet |
-| Tests | 🟡 19 backend tests (unit + one context-load test); no frontend tests |
+| Tests | 🟡 42 backend tests (unit + one context-load test); no frontend tests |
 
 ---
 
@@ -54,7 +54,12 @@ throws 404 (no such campaign) or 403 (not a member). Services enforce the action
 | Action | OWNER | DM | PLAYER |
 |---|:-:|:-:|:-:|
 | View campaign, members, characters | ✅ | ✅ | ✅ |
-| Edit campaign details, create invites | ✅ | ✅ | ❌ |
+| Edit campaign details | ✅ | ✅ | ❌ |
+| Create / list / revoke PLAYER invites | ✅ | ✅ | ❌ |
+| Create / revoke DM invites | ✅ | ❌ | ❌ |
+| Change a member's role (DM ↔ PLAYER) | ✅ | ❌ | ❌ |
+| Remove a member | ✅ anyone but self | ✅ players only | ❌ |
+| Leave the campaign | ❌ (delete it instead) | ✅ | ✅ |
 | Delete campaign | ✅ | ❌ | ❌ |
 | Create a character | ✅ | ✅ | ✅ |
 | Edit / delete a character | ✅ any | ✅ any | ✅ own only |
@@ -64,8 +69,8 @@ at class level, with `@Transactional` on writes. Lists use fetch joins / `@Entit
 run N+1 queries.
 
 **Errors.** All errors return `{"message": "..."}` (`ApiError`), with these status codes:
-400 for validation, malformed JSON, or a bad path value; 401 for bad credentials or a
-missing/invalid token; 403 when not allowed; 404 when not found; 405 when the method is not
+400 for validation, malformed JSON, a bad path value, or a broken business rule; 401 for bad credentials or a
+missing/invalid token; 403 when not allowed; 404 when not found; 410 when an invite has expired; 405 when the method is not
 supported; 409 for duplicates; 500 for anything else, which is also logged.
 
 ### Frontend (`frontend/`)
@@ -110,8 +115,12 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | PUT | `/campaigns/{id}` | OWNER/DM |
 | DELETE | `/campaigns/{id}` | OWNER; cascades members, invites, characters |
 | GET | `/campaigns/{id}/members` | Member only |
-| POST | `/campaigns/{id}/invites` | OWNER/DM → `{inviteCode, role, expiresAt}` (10 chars, 7 days) |
-| POST | `/campaigns/join` | `{inviteCode}` (case-insensitive) |
+| PATCH | `/campaigns/{id}/members/{username}` | OWNER; `{role: DM\|PLAYER}`; the owner's role is fixed |
+| DELETE | `/campaigns/{id}/members/{username}` | Remove a member, or your own username to leave → **204**. Their characters stay. |
+| GET | `/campaigns/{id}/invites` | OWNER/DM; active (unexpired) invites |
+| POST | `/campaigns/{id}/invites` | OWNER/DM; optional `{role, expiresInDays(1–30)}`, defaults PLAYER / 7 days; DM invites owner only |
+| DELETE | `/campaigns/{id}/invites/{inviteId}` | OWNER/DM (DM invites: owner only) → **204** |
+| POST | `/campaigns/join` | `{inviteCode}` (case-insensitive); expired → **410** |
 | GET | `/campaigns/{id}/characters` | Includes `editable` for the caller |
 | POST | `/campaigns/{id}/characters` | Any member → **201** |
 | GET | `/campaigns/{id}/characters/{cid}` | |
@@ -197,8 +206,8 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 |---|---|---|
 | 1 | `application-prod.properties` is **tracked in git** even though `.gitignore` lists it, and it contains a JWT secret. | `git rm --cached backend/src/main/resources/application-prod.properties`, rotate the secret, and supply prod values through environment variables. |
 | 4 | The JWT lives in `localStorage` and expires after 1 h with no refresh, so the user is bounced to login. | Add refresh tokens, or httpOnly cookies, later. |
-| 5 | Nothing can grant the DM role. Invites are always PLAYER, and there is no remove-member or leave-campaign action. | See Feature Map, phase 1. |
-| 6 | Expired invites return 403. There is no way to list or revoke invites. | Return 410, and add list/revoke. |
+| 5 | No ownership transfer: the owner can't leave, only delete the campaign. | Add a transfer-ownership action. |
+| 6 | Removed members' characters stay in the campaign but have no active owner. | Let OWNER/DM reassign or archive them. |
 | 7 | The header always says "Dashboard". The dashboard's Characters and Sessions counts are hard-coded to 0. | Use per-route titles and a stats endpoint. |
 | 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
 | 9 | README previously advertised Swagger, TanStack Query, Material UI and Spring Boot 3, none of which are in the project. | README corrected. Swagger is scheduled in the Feature Map. |

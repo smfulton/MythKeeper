@@ -32,8 +32,8 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 
 | # | Feature | Scope | Size |
 |---|---|---|---|
-| 1.1 | **Member management** | OWNER can promote/demote DM, remove a member; a member can leave. `PATCH/DELETE /campaigns/{id}/members/{username}` | M |
-| 1.2 | **Invite management** | List active invites, revoke, choose role (PLAYER/DM) and expiry; expired → 410 | S |
+| 1.1 | ✅ **Member management** | OWNER can promote/demote DM, remove a member; a member can leave. `PATCH/DELETE /campaigns/{id}/members/{username}` | M |
+| 1.2 | ✅ **Invite management** | List active invites, revoke, choose role (PLAYER/DM) and expiry; expired → 410 | S |
 | 1.3 | **Dashboard stats** | `GET /me/summary` (campaign, character and session counts) replaces the hard-coded zeros | S |
 | 1.4 | **Header titles & breadcrumbs** | Per-route title instead of a fixed "Dashboard" | S |
 | 1.5 | **My Characters page** | `/characters` across all my campaigns (enables the sidebar item) | S |
@@ -90,7 +90,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 ## Recommended next build order
 
 1. **X.1**: untrack the prod config and rotate the secret (minutes of work).
-2. **1.1 + 1.2**: member and invite management. This makes the DM role real, and the visibility rules
+2. ~~**1.1 + 1.2**: member and invite management~~ ✅ done. This makes the DM role real, and the visibility rules
    in later phases depend on it.
 3. **1.6 + X.3**: Swagger and CI. Cheap, and they make every later phase safer.
 4. **2.4 → 2.1**: the visibility helper, then the session log. This is the core GM workflow.

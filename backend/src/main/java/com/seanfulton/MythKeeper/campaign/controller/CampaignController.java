@@ -2,22 +2,27 @@ package com.seanfulton.MythKeeper.campaign.controller;
 
 import java.util.List;
 
-import jakarta.validation.Valid;
-
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import com.seanfulton.MythKeeper.campaign.dto.CampaignInviteResponse;
 import com.seanfulton.MythKeeper.campaign.dto.CampaignResponse;
 import com.seanfulton.MythKeeper.campaign.dto.CreateCampaignRequest;
-import com.seanfulton.MythKeeper.campaign.dto.JoinCampaignRequest;
 import com.seanfulton.MythKeeper.campaign.dto.UpdateCampaignRequest;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/** Campaign CRUD. Invites and joining live in {@link CampaignInviteController}. */
 @RestController
 @RequestMapping("/api/v1/campaigns")
 @RequiredArgsConstructor
@@ -32,31 +37,12 @@ public class CampaignController {
             @Valid @RequestBody CreateCampaignRequest request,
             Authentication authentication
     ) {
-
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-        return campaignService.createCampaign(
-                request,
-                user
-        );
+        return campaignService.createCampaign(request, currentUser(authentication));
     }
 
     @GetMapping
-    public List<CampaignResponse> getMyCampaigns(
-            Authentication authentication
-    ) {
-
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-        return campaignService.getCampaignsForUser(
-                user
-        );
+    public List<CampaignResponse> getMyCampaigns(Authentication authentication) {
+        return campaignService.getCampaignsForUser(currentUser(authentication));
     }
 
     @GetMapping("/{id}")
@@ -64,16 +50,7 @@ public class CampaignController {
             @PathVariable Long id,
             Authentication authentication
     ) {
-
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-        return campaignService.getCampaignForUser(
-                id,
-                user
-        );
+        return campaignService.getCampaignForUser(id, currentUser(authentication));
     }
 
     @PutMapping("/{id}")
@@ -82,17 +59,7 @@ public class CampaignController {
             @Valid @RequestBody UpdateCampaignRequest request,
             Authentication authentication
     ) {
-
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-        return campaignService.updateCampaign(
-                id,
-                request,
-                user
-        );
+        return campaignService.updateCampaign(id, request, currentUser(authentication));
     }
 
     @DeleteMapping("/{id}")
@@ -100,49 +67,10 @@ public class CampaignController {
             @PathVariable Long id,
             Authentication authentication
     ) {
-
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-        campaignService.deleteCampaign(
-                id,
-                user
-        );
+        campaignService.deleteCampaign(id, currentUser(authentication));
     }
 
-    @PostMapping("/{id}/invites")
-    public CampaignInviteResponse createInvite(
-            @PathVariable Long id,
-            Authentication authentication
-    ) {
-
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-        return campaignService.createInvite(
-                id,
-                user
-        );
-    }
-
-    @PostMapping("/join")
-    public CampaignResponse joinCampaign(
-            @Valid @RequestBody JoinCampaignRequest request,
-            Authentication authentication
-    ) {
-
-        User user =
-                userService.getUserEntityByUsername(
-                        authentication.getName()
-                );
-
-        return campaignService.joinCampaign(
-                request,
-                user
-        );
+    private User currentUser(Authentication authentication) {
+        return userService.getUserEntityByUsername(authentication.getName());
     }
 }

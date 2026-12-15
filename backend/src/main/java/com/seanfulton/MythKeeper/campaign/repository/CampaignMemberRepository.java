@@ -23,6 +23,9 @@ public interface CampaignMemberRepository
 
     Optional<CampaignMember> findByCampaignAndUser(Campaign campaign, User user);
 
+    @EntityGraph(attributePaths = "user")
+    Optional<CampaignMember> findByCampaignAndUser_Username(Campaign campaign, String username);
+
     /** Every campaign the user belongs to, with campaign and owner loaded in one query. */
     @Query("""
             select cm

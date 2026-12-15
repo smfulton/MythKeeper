@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { getErrorMessage } from "../../../api/client";
+import { useAuth } from "../../../contexts/AuthContext";
 import {
     deleteCampaign,
     getCampaign,
@@ -26,6 +27,7 @@ export default function CampaignWorkspace() {
 
     const { id } = useParams();
     const navigate = useNavigate();
+    const { user } = useAuth();
 
     const [campaign, setCampaign] = useState<CampaignResponse | null>(null);
     const [loading, setLoading] = useState(true);
@@ -256,16 +258,26 @@ export default function CampaignWorkspace() {
                 )}
             </section>
 
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid gap-6 xl:grid-cols-3">
 
-                <div className="space-y-6 lg:col-span-2">
+                <div className="space-y-6 xl:col-span-2">
                     <CampaignCharacters campaignId={campaign.id} />
                 </div>
 
                 <div className="space-y-6">
-                    <CampaignMembers campaignId={campaign.id} />
+                    <CampaignMembers
+                        campaignId={campaign.id}
+                        myRole={campaign.role}
+                        myUsername={user?.username ?? ""}
+                        onLeft={() => navigate("/campaigns", { replace: true })}
+                    />
 
-                    {canManage && <CampaignInvitePanel campaignId={campaign.id} />}
+                    {canManage && (
+                        <CampaignInvitePanel
+                            campaignId={campaign.id}
+                            myRole={campaign.role}
+                        />
+                    )}
                 </div>
             </div>
 

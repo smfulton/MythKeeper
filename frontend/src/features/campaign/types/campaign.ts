@@ -28,13 +28,29 @@ export interface CampaignMemberResponse {
 }
 
 export interface CampaignInviteResponse {
+    id: number;
     inviteCode: string;
     role: CampaignRole;
     expiresAt: string | null;
     createdAt: string;
 }
 
+export interface CreateInviteRequest {
+    /** PLAYER or DM (DM invites: owner only). */
+    role: Exclude<CampaignRole, "OWNER">;
+    /** 1–30 days. */
+    expiresInDays: number;
+}
+
 /** Owners and DMs can edit the campaign and issue invites. */
 export function canManageCampaign(role: CampaignRole): boolean {
     return role === "OWNER" || role === "DM";
+}
+
+/** Whether `actor` may remove `target` from the campaign (not counting leaving). */
+export function canRemoveMember(actor: CampaignRole, target: CampaignRole): boolean {
+    if (target === "OWNER") {
+        return false;
+    }
+    return actor === "OWNER" || (actor === "DM" && target === "PLAYER");
 }
