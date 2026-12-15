@@ -40,6 +40,9 @@ public class DiceRoller {
     private static final Pattern LEADING_EXPRESSION = Pattern.compile(
             "^\\s*([+-]?\\s*" + TERM + "(?:\\s*[+-]\\s*" + TERM + ")*)(?=\\s|$)", Pattern.CASE_INSENSITIVE);
 
+    /** Text made only of dice characters with a digit in it: a typo, not a label. */
+    private static final Pattern DICE_LIKE = Pattern.compile("^(?=.*\\d)[0-9dkhl%+-]+$", Pattern.CASE_INSENSITIVE);
+
     private static final Pattern TERM_PATTERN = Pattern.compile(
             "([+-])?(?:(\\d*)d(\\d+|%)(?:k([hl])(\\d+))?|(\\d+))", Pattern.CASE_INSENSITIVE);
 
@@ -67,6 +70,11 @@ public class DiceRoller {
         if (matcher.find()) {
             String label = input.substring(matcher.end()).strip();
             return new Command(matcher.group(1).replaceAll("\\s+", ""), label.isEmpty() ? null : label);
+        }
+        String first = input.split("\\s+", 2)[0];
+        if (DICE_LIKE.matcher(first).matches()) {
+            // Looks like dice but isn't valid ("2d", "1d20++5"): let roll() report it.
+            return new Command(first, null);
         }
         return new Command("1d20", input.isEmpty() ? null : input);
     }

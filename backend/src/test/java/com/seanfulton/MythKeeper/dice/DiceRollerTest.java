@@ -115,6 +115,8 @@ class DiceRollerTest {
         assertEquals(new DiceRoller.Command("2d20kh1", "deception"), DiceRoller.parseCommand("2d20kh1 deception"));
         assertEquals(new DiceRoller.Command("1d20", "Perception"), DiceRoller.parseCommand("Perception"));
         assertEquals(new DiceRoller.Command("1d20", null), DiceRoller.parseCommand("   "));
+        assertEquals(new DiceRoller.Command("2d", null), DiceRoller.parseCommand("2d"));
+        assertEquals(new DiceRoller.Command("1d20++5", null), DiceRoller.parseCommand("1d20++5 attack"));
         DiceRoller.Command noLabel = DiceRoller.parseCommand("d8");
         assertEquals("d8", noLabel.expression());
         assertNull(noLabel.label());
