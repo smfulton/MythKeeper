@@ -1,61 +1,49 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
-import { AuthProvider } from "./auth/AuthContext";
-
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import Dashboard from "./pages/Dashboard";
+import { AuthProvider } from "./contexts/AuthContext";
+import { ThemeProvider } from "./theme/ThemeProvider";
 
 import ProtectedRoute from "./components/ProtectedRoute";
+import PublicRoute from "./components/PublicRoute";
+import NotFound from "./components/NotFound";
 import AppLayout from "./components/layout/AppLayout";
-import { ThemeProvider } from "./theme/ThemeProvider";
 import AuthLayout from "./components/layout/AuthLayout";
+
+import Login from "./features/auth/pages/Login";
+import Register from "./features/auth/pages/Register";
+import Dashboard from "./features/users/pages/Dashboard";
+import CampaignDashboard from "./features/campaign/pages/CampaignDashboard";
+import CampaignWorkspace from "./features/campaign/pages/CampaignWorkspace";
 
 export default function App() {
     return (
         <BrowserRouter>
-
-            <ThemeProvider> 
-
+            <ThemeProvider>
                 <AuthProvider>
-
                     <Routes>
 
-                        {/* Public */}
-                        <Route element={<AuthLayout />}>
-                        
-                            <Route
-                                path="/login"
-                                element={<Login />}
-                            />
-
-                            <Route
-                                path="/register"
-                                element={<Register />}
-                            />
-
+                        {/* Public: signed-in users are redirected away */}
+                        <Route element={<PublicRoute />}>
+                            <Route element={<AuthLayout />}>
+                                <Route path="/login" element={<Login />} />
+                                <Route path="/register" element={<Register />} />
+                            </Route>
                         </Route>
 
                         {/* Protected */}
                         <Route element={<ProtectedRoute />}>
-
                             <Route element={<AppLayout />}>
-
-                                <Route
-                                    path="/dashboard"
-                                    element={<Dashboard />}
-                                />
-
+                                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                                <Route path="/dashboard" element={<Dashboard />} />
+                                <Route path="/campaigns" element={<CampaignDashboard />} />
+                                <Route path="/campaigns/:id" element={<CampaignWorkspace />} />
+                                <Route path="*" element={<NotFound />} />
                             </Route>
-
                         </Route>
 
                     </Routes>
-
                 </AuthProvider>
-
             </ThemeProvider>
-            
         </BrowserRouter>
     );
 }

@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../contexts/AuthContext";
 import LoadingScreen from "./ui/LoadingScreen";
 
 
@@ -7,6 +7,7 @@ export default function ProtectedRoute() {
 
     const {
         user,
+        token,
         loading
     } = useAuth();
 
@@ -20,7 +21,7 @@ if (loading) {
 }
 
 
-    if (!user) {
+    if (!user || !token) {
 
         return (
             <Navigate

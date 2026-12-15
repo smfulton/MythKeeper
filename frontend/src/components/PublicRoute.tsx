@@ -1,31 +1,18 @@
-import { Navigate } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext";
+import { Navigate, Outlet } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
+import LoadingScreen from "./ui/LoadingScreen";
 
-
-interface PublicRouteProps {
-    children: React.ReactNode;
-}
-
-
-export default function PublicRoute(
-    { children }: PublicRouteProps
-) {
-
-    const {
-        user,
-        loading
-    } = useAuth();
-
+/** Wraps login/register: signed-in users are sent to the dashboard instead. */
+export default function PublicRoute() {
+    const { user, loading } = useAuth();
 
     if (loading) {
-        return <p>Loading...</p>;
+        return <LoadingScreen />;
     }
-
 
     if (user) {
-        return <Navigate to="/dashboard" />;
+        return <Navigate to="/dashboard" replace />;
     }
 
-
-    return children;
+    return <Outlet />;
 }

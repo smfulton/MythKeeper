@@ -1,0 +1,132 @@
+import { type FormEvent, useState } from "react";
+
+import { getErrorMessage } from "../../../../api/client";
+import type {
+    PlayerCharacterRequest,
+    PlayerCharacterResponse
+} from "../types/character";
+
+interface Props {
+    /** Pass a character to edit it; omit to create a new one. */
+    initial?: PlayerCharacterResponse;
+    onSubmit: (request: PlayerCharacterRequest) => Promise<void>;
+    onCancel: () => void;
+}
+
+const inputClass = `
+    mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900
+    dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
+`;
+
+export default function CharacterForm({ initial, onSubmit, onCancel }: Props) {
+
+    const [name, setName] = useState(initial?.name ?? "");
+    const [race, setRace] = useState(initial?.race ?? "");
+    const [className, setClassName] = useState(initial?.className ?? "");
+    const [level, setLevel] = useState(initial?.level ?? 1);
+    const [description, setDescription] = useState(initial?.description ?? "");
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState("");
+
+    async function handleSubmit(event: FormEvent) {
+        event.preventDefault();
+        setError("");
+        setSubmitting(true);
+
+        try {
+            await onSubmit({
+                name: name.trim(),
+                race,
+                className,
+                level,
+                description
+            });
+        } catch (err) {
+            setError(getErrorMessage(err, "Could not save the character."));
+            setSubmitting(false);
+        }
+    }
+
+    return (
+        <form
+            onSubmit={handleSubmit}
+            className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900"
+        >
+            <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm">
+                    <span className="text-zinc-600 dark:text-zinc-400">Name</span>
+                    <input
+                        value={name}
+                        required
+                        maxLength={100}
+                        onChange={e => setName(e.target.value)}
+                        className={inputClass}
+                    />
+                </label>
+
+                <label className="block text-sm">
+                    <span className="text-zinc-600 dark:text-zinc-400">Level</span>
+                    <input
+                        type="number"
+                        min={1}
+                        max={30}
+                        required
+                        value={level}
+                        onChange={e => setLevel(Number(e.target.value))}
+                        className={inputClass}
+                    />
+                </label>
+
+                <label className="block text-sm">
+                    <span className="text-zinc-600 dark:text-zinc-400">Race / Ancestry</span>
+                    <input
+                        value={race}
+                        maxLength={100}
+                        onChange={e => setRace(e.target.value)}
+                        className={inputClass}
+                    />
+                </label>
+
+                <label className="block text-sm">
+                    <span className="text-zinc-600 dark:text-zinc-400">Class</span>
+                    <input
+                        value={className}
+                        maxLength={100}
+                        onChange={e => setClassName(e.target.value)}
+                        className={inputClass}
+                    />
+                </label>
+            </div>
+
+            <label className="block text-sm">
+                <span className="text-zinc-600 dark:text-zinc-400">Description</span>
+                <textarea
+                    rows={3}
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                    className={inputClass}
+                />
+            </label>
+
+            {error && <p className="text-sm text-red-500">{error}</p>}
+
+            <div className="flex gap-2">
+                <button
+                    type="submit"
+                    disabled={submitting || name.trim().length === 0}
+                    className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    {submitting ? "Saving..." : initial ? "Save Character" : "Create Character"}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={onCancel}
+                    className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                    Cancel
+                </button>
+            </div>
+        </form>
+    );
+}

@@ -11,46 +11,71 @@ import {
 } from "lucide-react";
 
 import { useState } from "react";
+import { NavLink } from "react-router-dom";
 
 
-const menuItems = [
+interface MenuItem {
+    name: string;
+    icon: typeof LayoutDashboard;
+    path: string;
+    /** False until the page exists; rendered as a disabled "Soon" entry. */
+    ready: boolean;
+}
+
+const menuItems: MenuItem[] = [
     {
         name: "Dashboard",
-        icon: LayoutDashboard
+        icon: LayoutDashboard,
+        path: "/dashboard",
+        ready: true
     },
     {
         name: "Characters",
-        icon: Users
+        icon: Users,
+        path: "/characters",
+        ready: false
     },
     {
         name: "Campaigns",
-        icon: BookOpen
+        icon: BookOpen,
+        path: "/campaigns",
+        ready: true
     },
     {
         name: "Locations",
-        icon: Map
+        icon: Map,
+        path: "/locations",
+        ready: false
     },
     {
         name: "Sessions",
-        icon: ScrollText
+        icon: ScrollText,
+        path: "/sessions",
+        ready: false
     },
     {
         name: "Items",
-        icon: Package
+        icon: Package,
+        path: "/items",
+        ready: false
     },
     {
         name: "Settings",
-        icon: Settings
+        icon: Settings,
+        path: "/settings",
+        ready: false
     }
 ];
 
 
 export default function Sidebar() {
 
-    const [collapsed, setCollapsed] = useState(false);
+    const [collapsed, setCollapsed] =
+        useState(false);
 
 
     return (
+
         <aside
             className={`
                 ${collapsed ? "w-20" : "w-72"}
@@ -85,6 +110,7 @@ export default function Sidebar() {
             >
 
                 {!collapsed && (
+
                     <h1
                         className="
                             text-lg
@@ -93,21 +119,26 @@ export default function Sidebar() {
                     >
                         MythKeeper
                     </h1>
+
                 )}
 
 
                 <button
-                    onClick={() => setCollapsed(!collapsed)}
+                    onClick={() =>
+                        setCollapsed(!collapsed)
+                    }
                     className="
                         rounded
                         p-2
                         hover:bg-zinc-800
                     "
                 >
+
                     {collapsed
                         ? <ChevronRight size={18}/>
                         : <ChevronLeft size={18}/>
                     }
+
                 </button>
 
             </div>
@@ -126,10 +157,33 @@ export default function Sidebar() {
 
                     const Icon = item.icon;
 
+                    if (!item.ready) {
+                        return (
+                            <div
+                                key={item.name}
+                                title={`${item.name}: coming soon`}
+                                aria-disabled="true"
+                                className="flex w-full cursor-not-allowed items-center rounded-lg px-3 py-2 text-sm text-zinc-400 opacity-60 dark:text-zinc-600"
+                            >
+                                <Icon size={20}/>
+                                {!collapsed && (
+                                    <span className="ml-3 flex-1">{item.name}</span>
+                                )}
+                                {!collapsed && (
+                                    <span className="text-[10px] uppercase tracking-wide">Soon</span>
+                                )}
+                            </div>
+                        );
+                    }
+
+
                     return (
-                        <button
+
+                        <NavLink
                             key={item.name}
-                            className={`
+                            to={item.path}
+                            className={({ isActive }) => `
+
                                 flex
                                 w-full
                                 items-center
@@ -137,10 +191,18 @@ export default function Sidebar() {
                                 px-3
                                 py-2
                                 text-sm
-                                text-zinc-400
-                                hover:bg-zinc-800
-                                hover:text-zinc-100
                                 transition
+
+                                ${
+                                    isActive
+                                        ? "bg-zinc-800 text-zinc-100"
+                                        : `
+                                            text-zinc-400
+                                            hover:bg-zinc-800
+                                            hover:text-zinc-100
+                                        `
+                                }
+
                             `}
                         >
 
@@ -148,6 +210,7 @@ export default function Sidebar() {
 
 
                             {!collapsed && (
+
                                 <span
                                     className="
                                         ml-3
@@ -155,9 +218,11 @@ export default function Sidebar() {
                                 >
                                     {item.name}
                                 </span>
+
                             )}
 
-                        </button>
+                        </NavLink>
+
                     );
 
                 })}
@@ -165,7 +230,7 @@ export default function Sidebar() {
             </nav>
 
 
-            {/* Footer placeholder */}
+            {/* Footer */}
             <div
                 className="
                     border-t
@@ -173,7 +238,9 @@ export default function Sidebar() {
                     p-3
                 "
             >
+
                 {!collapsed && (
+
                     <p
                         className="
                             text-xs
@@ -182,9 +249,13 @@ export default function Sidebar() {
                     >
                         MythKeeper v0.1
                     </p>
+
                 )}
+
             </div>
 
+
         </aside>
+
     );
 }

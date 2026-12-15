@@ -2,12 +2,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
-import { AuthProvider } from "./auth/AuthContext";
 
+// AuthProvider lives inside App (within the router), so it is not repeated here.
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
-        <AuthProvider>
-            <App />
-        </AuthProvider>
+        <App />
     </StrictMode>
 );
