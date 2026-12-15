@@ -163,6 +163,30 @@ class LiveSessionServiceTest {
     }
 
     @Test
+    void start_withGmOnlyEntry_isBadRequest() {
+        log.setVisibility(com.seanfulton.MythKeeper.campaign.entity.Visibility.GM_ONLY);
+        when(sessionRepository.findByCampaignAndEndedAtIsNull(campaign)).thenReturn(Optional.empty());
+        when(gameSessionRepository.findByIdAndCampaign(50L, campaign)).thenReturn(Optional.of(log));
+
+        assertThrows(BadRequestException.class,
+                () -> service.start(new StartLiveSessionRequest(50L, null), access(CampaignRole.OWNER), gm));
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    void start_withPublicEntry_continuesIt() {
+        when(sessionRepository.findByCampaignAndEndedAtIsNull(campaign)).thenReturn(Optional.empty());
+        when(gameSessionRepository.findByIdAndCampaign(50L, campaign)).thenReturn(Optional.of(log));
+        when(sessionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        LiveStateResponse state = service.start(new StartLiveSessionRequest(50L, null), access(CampaignRole.DM), dm);
+
+        assertEquals(50L, state.session().gameSessionId());
+        assertEquals("Into the Mines", state.session().sessionTitle());
+        verify(gameSessionRepository, never()).save(any());
+    }
+
+    @Test
     void end_byDm_marksEnded_andTellsTheTable() {
         running();
 

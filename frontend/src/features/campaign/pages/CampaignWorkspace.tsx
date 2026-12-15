@@ -19,6 +19,9 @@ import CampaignLocations from "../locations/components/CampaignLocations";
 import CampaignQuests from "../quests/components/CampaignQuests";
 import CampaignSearch from "../search/components/CampaignSearch";
 import { searchTargetId, type SearchResultKind } from "../search/types/search";
+import LiveBanner from "../live/components/LiveBanner";
+import { getLiveState, startLiveSession } from "../live/services/liveApi";
+import type { LiveSessionResponse } from "../live/types/live";
 
 import {
     canManageCampaign,
@@ -51,6 +54,11 @@ export default function CampaignWorkspace() {
     // NPCs, locations and quests show each other's names: a change in one refreshes the others.
     const [npcVersion, setNpcVersion] = useState(0);
     const [locationVersion, setLocationVersion] = useState(0);
+
+    // The running live session, if any (refreshed when the page loads).
+    const [liveSession, setLiveSession] = useState<LiveSessionResponse | null>(null);
+    const [liveStarting, setLiveStarting] = useState(false);
+    const [liveError, setLiveError] = useState("");
 
     // The search result being jumped to; panels that can hide items reveal it.
     const [focus, setFocus] = useState<{ kind: SearchResultKind; id: number; key: number } | null>(null);
@@ -110,6 +118,39 @@ export default function CampaignWorkspace() {
             cancelled = true;
         };
     }, [campaignId, validId]);
+
+    useEffect(() => {
+        if (!validId) {
+            return;
+        }
+        let cancelled = false;
+        getLiveState(campaignId)
+            .then(state => {
+                if (!cancelled) {
+                    setLiveSession(state.session);
+                }
+            })
+            .catch(() => {
+                // The banner is optional; the rest of the page still works.
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [campaignId, validId]);
+
+    /** Starts a live session (from a log entry, or the next new one) and opens it. */
+    async function startLive(gameSessionId: number | null) {
+        setLiveStarting(true);
+        setLiveError("");
+        try {
+            await startLiveSession(campaignId, gameSessionId);
+            navigate(`/campaigns/${campaignId}/live`);
+        } catch (err) {
+            setLiveError(getErrorMessage(err, "Could not start the live session."));
+            setLiveStarting(false);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+    }
 
     function resetForm(data: CampaignResponse) {
         setName(data.name);
@@ -293,13 +334,26 @@ export default function CampaignWorkspace() {
                 )}
             </section>
 
+            <LiveBanner
+                campaignId={campaign.id}
+                session={liveSession}
+                canManage={canManage}
+                starting={liveStarting}
+                error={liveError}
+                onStartNext={() => startLive(null)}
+            />
+
             <CampaignSearch campaignId={campaign.id} onSelect={jumpTo} />
 
             <div className="grid gap-6 xl:grid-cols-3">
 
                 <div className="space-y-6 xl:col-span-2">
                     <CampaignCharacters campaignId={campaign.id} />
-                    <CampaignSessions campaignId={campaign.id} canManage={canManage} />
+                    <CampaignSessions
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        onPlayLive={canManage && !liveSession && !liveStarting ? session => startLive(session.id) : undefined}
+                    />
                     <CampaignQuests
                         campaignId={campaign.id}
                         canManage={canManage}

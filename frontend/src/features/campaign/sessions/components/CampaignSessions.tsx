@@ -16,10 +16,12 @@ interface Props {
     campaignId: number;
     /** OWNER or DM: may log, edit and delete sessions. */
     canManage: boolean;
+    /** Starts a live session from an entry; left out while one is already running. */
+    onPlayLive?: (session: GameSessionResponse) => void;
 }
 
 /** The session log inside a campaign workspace, newest session first. */
-export default function CampaignSessions({ campaignId, canManage }: Props) {
+export default function CampaignSessions({ campaignId, canManage, onPlayLive }: Props) {
 
     const [sessions, setSessions] = useState<GameSessionResponse[]>([]);
     const [loading, setLoading] = useState(true);
@@ -147,6 +149,7 @@ export default function CampaignSessions({ campaignId, canManage }: Props) {
                                 setCreating(false);
                             }}
                             onDelete={() => handleDelete(session)}
+                            onPlayLive={onPlayLive ? () => onPlayLive(session) : undefined}
                         />
                     )
                 )}

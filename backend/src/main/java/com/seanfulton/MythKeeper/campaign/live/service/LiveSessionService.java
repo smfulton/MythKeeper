@@ -32,6 +32,7 @@ import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
 import com.seanfulton.MythKeeper.campaign.session.repository.GameSessionRepository;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
+import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.dice.DiceRoll;
 import com.seanfulton.MythKeeper.dice.DiceRoller;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -98,6 +99,10 @@ public class LiveSessionService {
                 ? gameSessionRepository.findByIdAndCampaign(request.gameSessionId(), campaign)
                         .orElseThrow(() -> new BadRequestException("Session not found in this campaign: " + request.gameSessionId()))
                 : newGameSession(campaign, request.title(), user);
+        if (gameSession.getVisibility() == Visibility.GM_ONLY) {
+            // Players would see its title, and /pubnote writes into its summary.
+            throw new BadRequestException("Make this session public before playing it live");
+        }
 
         LiveSession session = new LiveSession();
         session.setCampaign(campaign);
@@ -156,7 +161,9 @@ public class LiveSessionService {
                     log.setSummary(append(log.getSummary(), name(user) + ": " + rest, "session summary"));
                 }
                 case "/dmnote" -> {
-                    access.requireOwnerOrDm();
+                    if (!access.isOwnerOrDm()) {
+                        throw new ForbiddenException("Only the GM can write DM notes. Use /note for a private note.");
+                    }
                     note(message, rest, LiveMessageKind.DM_NOTE, LiveAudience.GM);
                     GameSession log = session.getGameSession();
                     log.setGmNotes(append(log.getGmNotes(), rest, "session GM notes"));

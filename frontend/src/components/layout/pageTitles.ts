@@ -24,6 +24,10 @@ const ROUTES: { pattern: RegExp; meta: PageMeta }[] = [
         meta: { title: "Campaign", breadcrumbs: [{ label: "Campaigns", to: "/campaigns" }] }
     },
     {
+        pattern: /^\/campaigns\/\d+\/live\/?$/,
+        meta: { title: "Live session", breadcrumbs: [{ label: "Campaigns", to: "/campaigns" }] }
+    },
+    {
         pattern: /^\/characters\/?$/,
         meta: { title: "My Characters", subtitle: "Your characters across every campaign" }
     },
