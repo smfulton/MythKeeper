@@ -19,6 +19,8 @@ interface AuthContextType {
     token: string | null;
     login: (username: string, password: string) => Promise<void>;
     logout: () => void;
+    /** Replace the signed-in user after a profile change, so the header updates at once. */
+    updateUser: (user: UserResponse) => void;
     loading: boolean;
 }
 
@@ -84,9 +86,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setLoading(false);
     }, []);
 
+    const updateUser = useCallback((updated: UserResponse) => setUser(updated), []);
+
     const value = useMemo(
-        () => ({ user, token, login, logout, loading }),
-        [user, token, login, logout, loading]
+        () => ({ user, token, login, logout, updateUser, loading }),
+        [user, token, login, logout, updateUser, loading]
     );
 
     return (

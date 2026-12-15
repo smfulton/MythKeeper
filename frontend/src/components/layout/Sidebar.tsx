@@ -63,7 +63,7 @@ const menuItems: MenuItem[] = [
         name: "Settings",
         icon: Settings,
         path: "/settings",
-        ready: false
+        ready: true
     }
 ];
 

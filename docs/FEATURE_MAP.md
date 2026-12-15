@@ -28,7 +28,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 | Player characters CRUD | ✅ | ✅ | Built in this pass |
 | Consistent error model | ✅ | ✅ | `{message}` + `getErrorMessage()` |
 
-## Phase 1: Campaign core (next)
+## Phase 1: Campaign core ✅
 
 | # | Feature | Scope | Size |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 | 1.4 | ✅ **Header titles & breadcrumbs** | Per-route title, campaign name, breadcrumb, browser tab title | S |
 | 1.5 | ✅ **My Characters page** | `/characters` across all my campaigns (enables the sidebar item); `GET /users/me/characters` | S |
 | 1.6 | ✅ **API docs** | springdoc-openapi (Swagger UI at `/swagger-ui.html`), permitted in security | S |
-| 1.7 | **Settings / profile** | Change display name and password (enables the Settings item) | M |
+| 1.7 | ✅ **Settings / profile** | Change display name and password, theme (enables the Settings item). Still to add: change email, sign out other sessions (needs X.7) | M |
 
 ## Phase 2: Play content
 
@@ -95,7 +95,8 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 3. ~~**1.6 + X.3**: Swagger and CI~~ ✅ done.
 4. ~~**2.4 → 2.1**: the visibility helper, then the session log~~ ✅ done. Summaries are plain text for now; a markdown renderer and a cross-campaign `/sessions` page (to enable the sidebar item) are follow-ups.
 5. ~~**2.2, 2.3**: NPCs and quests~~ ✅ done. Phase 2 is complete apart from search (2.5).
-6. ~~**1.3, 1.4, 1.5**: dashboard stats, page titles, My Characters~~ ✅ done. Phase 1 has only Settings (1.7) left.
+6. ~~**1.3, 1.4, 1.5**: dashboard stats, page titles, My Characters~~ ✅ done.
+7. ~~**1.7**: Settings~~ ✅ done. **Phase 1 is complete.**
 
 ## Conventions for new features
 
