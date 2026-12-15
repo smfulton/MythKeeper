@@ -57,6 +57,14 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Maps
 - Connected lore
 
+### Live Session
+
+- The GM starts a live session from a session log entry
+- Real-time chat for the whole table (WebSocket)
+- Server-side dice: `/roll 1d20+5 Perception`, advantage `2d20kh1`, `4d6kh3`
+- `/gmroll` for rolls only the GM sees
+- Notes: `/note` (private, not even the DM), `/pubnote` (table, saved to the session summary), `/dmnote` (GM only, saved to the session's GM notes)
+
 ### Encounters _(planned)_
 
 - Monsters

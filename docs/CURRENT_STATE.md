@@ -25,10 +25,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
+| Live session (`/campaigns/{id}/live`: real-time chat over WebSocket, `/roll` and `/gmroll` dice, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 117 backend tests (unit tests, the context-load test, and search tests that run real SQL on PostgreSQL); no frontend tests |
+| Tests | 🟡 157 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
 
 ---
 
@@ -174,6 +175,33 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/quests/{qid}` | A GM_ONLY quest → 404 for players |
 | PUT | `/campaigns/{id}/quests/{qid}` | OWNER/DM; null status/visibility keeps the value; `giverNpcId`/`locationId` always applied (null clears) |
 | DELETE | `/campaigns/{id}/quests/{qid}` | OWNER/DM → **204** |
+| GET | `/campaigns/{id}/live` | Member. `{session, messages}`: the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
+| POST | `/campaigns/{id}/live` | OWNER/DM → **201**; `{gameSessionId?, title?}`. Continues that session log entry, or creates the next numbered one. Already running → 409; a GM-only entry → 400 |
+| POST | `/campaigns/{id}/live/end` | OWNER/DM → **204** |
+| POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text}` (≤2000). Not running → 409. See the command table below |
+
+### Live session commands and who reads them
+
+| Typed | Stored as | Who can read it | Side effect |
+|---|---|---|---|
+| plain text | CHAT | everyone | |
+| `/roll 1d20+5 Perception` (`/r`) | ROLL | everyone | rolled on the server |
+| `/gmroll …` (`/gr`) | ROLL, audience GM | OWNER, DMs and the roller | |
+| `/note …` | PRIVATE_NOTE | **the author only**: not even the DM | |
+| `/pubnote …` | PUBLIC_NOTE | everyone | appended to the entry's summary as "Name: text" |
+| `/dmnote …` | DM_NOTE (OWNER/DM only, else 403) | OWNER and DMs | appended to the entry's GM notes |
+
+Dice: `NdS` terms joined by `+`/`-`, plus numbers; `d%` = d100; `khK`/`klK` keep the highest/lowest K
+(`2d20kh1` advantage, `4d6kh3`). At most 100 dice per term, 200 in all, 1000 sides, 20 terms. Text after
+the expression is the label; with no expression it rolls 1d20. Bad dice → 400 with an example.
+
+**WebSocket.** STOMP over a plain WebSocket at `ws://<host>:8080/ws` (`VITE_WS_URL` overrides the
+client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
+`/topic/campaigns/{id}/live` (everyone; subscribing needs membership) and `/user/queue/live` (GM-only
+and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
+through REST. Events `{type: STARTED|ENDED|MESSAGE, campaignId, session, message}` go out after the
+transaction commits. The in-memory broker suits one server; several servers would need a relay
+(for example RabbitMQ).
 
 ## 4. Data model (Flyway `db/migration`)
 
@@ -188,6 +216,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | V8 | `npc` | name, title, status, description, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
 | V9 | `location` (+ `npc.location_id`) | parent_id (self-reference), name, type, description, gm_notes, visibility, created_by; `npc.location_id` is SET NULL when its location is deleted |
 | V10 | `quest` | title, status, reward, description, gm_notes, visibility, giver_npc_id and location_id (both SET NULL), created_by; cascades with the campaign |
+| V11 | `live_session`, `live_message` | live_session: campaign_id, game_session_id (both CASCADE), started_by (SET NULL), started_at, ended_at; at most one running per campaign (partial unique index). live_message: kind, audience (TABLE / GM / AUTHOR), text, roll_expression / roll_total / roll_breakdown, author_id (SET NULL) |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it

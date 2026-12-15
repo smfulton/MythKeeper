@@ -5,6 +5,11 @@ const API_BASE_URL =
 
 export const TOKEN_STORAGE_KEY = "token";
 
+/** The live-session WebSocket: same server as the API, at /ws (e.g. ws://localhost:8080/ws). */
+export const WS_URL =
+    import.meta.env.VITE_WS_URL ??
+    API_BASE_URL.replace(/^http/, "ws").replace(/\/api\/?$/, "") + "/ws";
+
 export const api = axios.create({
     baseURL: API_BASE_URL,
     headers: {

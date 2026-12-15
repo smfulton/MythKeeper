@@ -1,4 +1,4 @@
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Radio, Trash2 } from "lucide-react";
 
 import ExpandableText from "../../components/ExpandableText";
 import { GmNotes, GmOnlyBadge } from "../../components/GmOnly";
@@ -9,9 +9,11 @@ interface Props {
     session: GameSessionResponse;
     onEdit: () => void;
     onDelete: () => void;
+    /** Starts a live session for this entry; only offered to GMs, for public entries. */
+    onPlayLive?: () => void;
 }
 
-export default function SessionCard({ session, onEdit, onDelete }: Props) {
+export default function SessionCard({ session, onEdit, onDelete, onPlayLive }: Props) {
 
     return (
         <article id={`session-${session.id}`} className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
@@ -33,6 +35,16 @@ export default function SessionCard({ session, onEdit, onDelete }: Props) {
                 <div className="flex shrink-0 items-center gap-1">
                     {session.visibility === "GM_ONLY" && (
                         <span className="mr-1"><GmOnlyBadge /></span>
+                    )}
+
+                    {session.editable && onPlayLive && session.visibility === "PUBLIC" && (
+                        <button
+                            onClick={onPlayLive}
+                            title="Play this session live: chat, dice and notes"
+                            className="mr-1 flex items-center gap-1 rounded-md border border-emerald-600/40 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+                        >
+                            <Radio size={13} /> Play live
+                        </button>
                     )}
 
                     {session.editable && (

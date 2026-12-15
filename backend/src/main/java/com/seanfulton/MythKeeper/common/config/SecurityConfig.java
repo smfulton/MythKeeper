@@ -66,6 +66,9 @@ public class SecurityConfig {
                                 "/api/health",
                                 "/actuator/health",
                                 "/error",
+                                // WebSocket handshake; the STOMP CONNECT frame carries the JWT (see LiveStompInterceptor)
+                                "/ws",
+                                "/ws/**",
                                 // API docs; turn them off in production with SPRINGDOC_API_DOCS_ENABLED=false
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
