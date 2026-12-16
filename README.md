@@ -193,7 +193,10 @@ Boot maps onto the property names. The app won't start without `JWT_SECRET`.
 | `SPRING_DATASOURCE_PASSWORD` | | Secret |
 | `JWT_SECRET` | | Secret, at least 32 characters, e.g. `openssl rand -base64 48` |
 | `APP_CORS_ALLOWED_ORIGINS` | `https://mythkeeper.example.com` | Comma-separated frontend origins |
-| `JWT_EXPIRATION` | `3600000` | Optional; milliseconds, default 1 hour |
+| `JWT_EXPIRATION` | `900000` | Optional; access token lifetime in milliseconds, default 15 minutes. The app renews it on its own |
+| `APP_AUTH_REFRESH_TOKEN_DAYS` | `30` | Optional; how long a sign-in lasts without being used |
+| `APP_AUTH_COOKIE_SECURE` | `true` | Optional. The refresh cookie is `Secure` by default, so production must be HTTPS (browsers accept it on `http://localhost`) |
+| `APP_AUTH_COOKIE_SAME_SITE` | `Lax` | Optional. Use `None` only if the frontend and API are on different sites |
 | `SPRINGDOC_API_DOCS_ENABLED` | `false` | Optional; turns off Swagger UI and `/v3/api-docs` (on by default) |
 
 The UI calls `http://localhost:8080/api` by default; set `VITE_API_URL` in `frontend/.env.local` to change it.

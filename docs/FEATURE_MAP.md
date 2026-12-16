@@ -46,7 +46,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 1.4 | ✅ **Header titles & breadcrumbs** | Per-route title, campaign name, breadcrumb, browser tab title | S |
 | 1.5 | ✅ **My Characters page** | `/characters` across all my campaigns (enables the sidebar item); `GET /users/me/characters` | S |
 | 1.6 | ✅ **API docs** | springdoc-openapi (Swagger UI at `/swagger-ui.html`), permitted in security | S |
-| 1.7 | ✅ **Settings / profile** | Change display name and password, theme (enables the Settings item). Still to add: change email, sign out other sessions (needs X.7) | M |
+| 1.7 | ✅ **Settings / profile** | Change display name and password, theme (enables the Settings item). Still to add: change email. Changing the password signs out other devices | M |
 
 ## Phase 2: Play content ✅
 
@@ -187,7 +187,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 |---|---|---|
 | 8.1 | **Password reset by email** | Needs an email service (X.12). Signed, short-lived reset links |
 | 8.2 | **Email verification & change email** | Verify on sign-up and on change; required before sending invites by email |
-| 8.3 | **Sign out everywhere & sessions** | Refresh tokens (X.7) so a password change can end other sessions |
+| 8.3 | 🟡 **Sign out everywhere & sessions** | A password change now signs out other devices (X.7). Still to do: a list of signed-in devices and a "sign out everywhere" button |
 | 8.4 | **Sign in with Google / Discord** | OAuth on top of username and password |
 | 8.5 | 💡 Two-factor sign-in | Authenticator app codes |
 | 8.6 | **Profile** | Avatar (3.2), pronouns, time zone (used by 7.1) |
@@ -206,7 +206,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | X.4 | Testcontainers for integration tests (removes the dependency on a hand-run local DB) | High |
 | X.5 | 🟡 Vitest is set up with tests for the tabletop's pure logic. Still to do: Testing Library and tests on AuthContext and the forms | High: the tabletop is the first large frontend feature |
 | X.6 | Dockerfiles for backend and frontend; compose runs the full stack | Medium |
-| X.7 | Refresh tokens / httpOnly cookie; login rate limiting; case-insensitive usernames | High: a 1-hour token logs players out mid-session |
+| X.7 | 🟡 Refresh tokens in an httpOnly cookie, rotated, with reuse detection; silent renewal in the app and the live connection. Still to do: login rate limiting, case-insensitive usernames | High |
 | X.8 | Data fetching: adopt TanStack Query once there are more screens (caching, invalidation) | Low |
 | X.9 | Shared UI kit: use `ui/Button`, `ui/Input` and `ui/Card` consistently (many inline-styled inputs today) | Medium |
 | X.10 | End-to-end browser tests (Playwright) for sign-in, campaign, live session and tabletop flows | Medium |
@@ -246,7 +246,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 8. ~~**2.5**: campaign search~~ ✅ done. **Phase 2 is complete.**
 9. ~~**4.1 + 4.6**: dice roller and live session~~ ✅ done.
 10. ✅ **4.7 live tabletop** (with 3.2 uploads and 3.3 maps), on `feature/live-tabletop`, with the first X.5 frontend tests.
-11. **X.7 refresh tokens**: players must not be logged out in the middle of a session.
+11. ✅ **X.7 refresh tokens**, on `feature/refresh-tokens`: players stay signed in through a session.
 12. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
 13. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
 14. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.

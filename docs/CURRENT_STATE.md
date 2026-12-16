@@ -30,7 +30,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 235 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); 17 frontend unit tests (Vitest) for the tabletop's logic. No component tests yet |
+| Tests | 🟡 246 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); 28 frontend unit tests (Vitest) for the tabletop's logic and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -134,10 +134,12 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/auth/register` | `{username, email, password(≥8), displayName}` → **201** `UserResponse` |
-| POST | `/auth/login` | `{username, password}` → `{token, user}` (token lifetime 1 h) |
+| POST | `/auth/login` | `{username, password}` → `{token, user, expiresIn}`. The access token lasts 15 minutes; a 30-day refresh token comes as the httpOnly `mk_refresh` cookie (path `/api/v1`) |
+| POST | `/auth/refresh` | Uses the cookie → a new `{token, user, expiresIn}`, and rotates the cookie. 401 when the sign-in has expired or was revoked. Reusing a rotated token after 30 s signs that sign-in out (theft); within 30 s it just returns a token (two tabs) |
+| POST | `/auth/logout` | Revokes the cookie's sign-in and clears the cookie → **204** |
 | GET | `/users/me` | Current user |
 | PUT | `/users/me` | `{displayName}` → the updated user. The username can't be changed |
-| PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Existing tokens stay valid until they expire |
+| PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Every other device is signed out (their refresh tokens are revoked; their access tokens run out within 15 minutes). The cookie, if sent, keeps this device signed in |
 | GET | `/campaigns/{id}/search?q=` | 2–100 characters, up to 30 results `{kind, id, title, detail, snippet, visibility}`. Full-text (English stemming) or plain-text match, every word must match; exact and prefix title matches rank first. Players never search GM-only items or GM notes |
 | GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests}`. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
@@ -247,6 +249,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
 | V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
 | V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
+| V16 | `refresh_token` | user_id (CASCADE), token_hash (SHA-256, unique), family_id (one per sign-in), created_at, expires_at, revoked_at, replaced_by_id; expired rows are deleted nightly |
 | V15 | `map_token` (+ `campaign_map.next_*_number`) | map_id, kind (PC / NPC / ENEMY), number (unique per map and kind), player_character_id or npc_id (CASCADE; each at most once per map), name (enemies), x / y (fractions 0..1), size 1..6, rotation, hidden, locked, hp, max_hp, conditions (newline-separated), version; cascades with the map |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
@@ -318,7 +321,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | # | Issue | Suggested action |
 |---|---|---|
 | 1 | ~~`application-prod.properties` tracked in git~~ ✅ Resolved: the file (always empty, so no secret was exposed) is removed and gitignored. Prod reads its config from environment variables (see README). | — |
-| 4 | The JWT lives in `localStorage` and expires after 1 h with no refresh, so the user is bounced to login. | Add refresh tokens, or httpOnly cookies, later. |
+| 4 | ~~The JWT expires after 1 h with no refresh~~ ✅ Refresh tokens (X.7). The 15-minute access token still lives in `localStorage`; the refresh token is an httpOnly cookie. | Login rate limiting and a "signed-in devices" list are still to do. |
 | 5 | No ownership transfer: the owner can't leave, only delete the campaign. | Add a transfer-ownership action. |
 | 6 | Removed members' characters stay in the campaign but have no active owner. | Let OWNER/DM reassign or archive them. |
 | 7 | ~~The header always says "Dashboard"; dashboard counts hard-coded to 0~~ ✅ Resolved: per-route titles and `/users/me/summary`. | — |

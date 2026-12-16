@@ -1,5 +1,6 @@
 package com.seanfulton.MythKeeper.user.service;
 
+import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,9 +21,12 @@ public class UserService {
 
     private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    private final RefreshTokenService refreshTokens;
+
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, RefreshTokenService refreshTokens) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.refreshTokens = refreshTokens;
     }
 
     public UserResponse getUserByUsername(String username) {
@@ -44,9 +48,12 @@ public class UserService {
     /**
      * Requires the current password. A wrong one is a 400, not a 401: the caller is signed in,
      * and the frontend treats any 401 as an expired session and logs out.
+     *
+     * Every other sign-in is revoked, so a stolen session stops working; the one whose refresh
+     * token comes with the request (this device) stays signed in.
      */
     @Transactional
-    public void changePassword(String username, ChangePasswordRequest request) {
+    public void changePassword(String username, ChangePasswordRequest request, String currentRefreshToken) {
         User user = getUserEntityByUsername(username);
 
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
@@ -59,6 +66,7 @@ public class UserService {
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        refreshTokens.revokeOthers(user, currentRefreshToken);
     }
 
     public static UserResponse toResponse(User user) {
