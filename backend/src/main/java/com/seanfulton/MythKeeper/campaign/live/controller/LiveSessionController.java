@@ -17,10 +17,13 @@ import com.seanfulton.MythKeeper.campaign.live.dto.LiveSessionResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.ShowMapRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveStateResponse;
+import com.seanfulton.MythKeeper.campaign.live.dto.PingRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.PostLiveMessageRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.SpeakerOption;
 import com.seanfulton.MythKeeper.campaign.live.dto.StartLiveSessionRequest;
+import com.seanfulton.MythKeeper.campaign.live.dto.ViewRequest;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
+import com.seanfulton.MythKeeper.campaign.live.service.LiveSignalService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -39,6 +42,8 @@ import lombok.RequiredArgsConstructor;
 public class LiveSessionController {
 
     private final LiveSessionService liveService;
+
+    private final LiveSignalService signalService;
 
     private final CampaignService campaignService;
 
@@ -69,6 +74,22 @@ public class LiveSessionController {
     public void end(@PathVariable Long campaignId, Authentication authentication) {
         User user = currentUser(authentication);
         liveService.end(access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Ping a point on a map: the shown map pings everyone; a GM's other map pings only GMs. Not stored; 429 when too often")
+    @PostMapping("/ping")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void ping(@PathVariable Long campaignId, @Valid @RequestBody PingRequest request, Authentication authentication) {
+        User user = currentUser(authentication);
+        signalService.ping(request, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "\"Look here\": move everyone's view of the shown map to the GM's (OWNER/DM). Not stored")
+    @PostMapping("/view")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void view(@PathVariable Long campaignId, @Valid @RequestBody ViewRequest request, Authentication authentication) {
+        User user = currentUser(authentication);
+        signalService.view(request, access(campaignId, user), user);
     }
 
     @Operation(summary = "Show a map to the table, or put it away with mapId null (OWNER/DM). Needs a running session")

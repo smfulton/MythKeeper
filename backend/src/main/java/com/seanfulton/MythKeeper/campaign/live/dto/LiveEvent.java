@@ -10,6 +10,7 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
  * activeMap, which may be null); MESSAGE carries one message. Token events carry the map and the
  * tokens as this reader may see them (TOKEN_ADDED, TOKEN_MOVED, TOKEN_UPDATED) or the ids that are
  * gone for this reader (TOKEN_REMOVED: deleted, or hidden from players).
+ * PING and VIEW carry a signal (a point on a map, not stored).
  * Table events go to /topic/campaigns/{id}/live, everything else to each allowed user's /user/queue/live.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -20,19 +21,24 @@ public record LiveEvent(
         LiveMessageResponse message,
         Long mapId,
         List<MapTokenResponse> tokens,
-        List<Long> removedTokenIds
+        List<Long> removedTokenIds,
+        LiveSignal signal
 ) {
 
     public LiveEvent(Type type, Long campaignId, LiveSessionResponse session, LiveMessageResponse message) {
-        this(type, campaignId, session, message, null, null, null);
+        this(type, campaignId, session, message, null, null, null, null);
     }
 
     public static LiveEvent tokens(Type type, Long campaignId, Long mapId, List<MapTokenResponse> tokens) {
-        return new LiveEvent(type, campaignId, null, null, mapId, tokens, null);
+        return new LiveEvent(type, campaignId, null, null, mapId, tokens, null, null);
     }
 
     public static LiveEvent removed(Long campaignId, Long mapId, List<Long> ids) {
-        return new LiveEvent(Type.TOKEN_REMOVED, campaignId, null, null, mapId, null, ids);
+        return new LiveEvent(Type.TOKEN_REMOVED, campaignId, null, null, mapId, null, ids, null);
+    }
+
+    public static LiveEvent signal(Type type, Long campaignId, LiveSignal signal) {
+        return new LiveEvent(type, campaignId, null, null, signal.mapId(), null, null, signal);
     }
 
     public enum Type {
@@ -43,6 +49,8 @@ public record LiveEvent(
         TOKEN_ADDED,
         TOKEN_MOVED,
         TOKEN_UPDATED,
-        TOKEN_REMOVED
+        TOKEN_REMOVED,
+        PING,
+        VIEW
     }
 }
