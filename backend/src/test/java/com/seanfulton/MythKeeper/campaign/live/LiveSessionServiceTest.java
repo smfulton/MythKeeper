@@ -26,12 +26,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
+import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveStateResponse;
+import com.seanfulton.MythKeeper.campaign.live.dto.SpeakAs;
+import com.seanfulton.MythKeeper.campaign.live.dto.SpeakerOption;
+import com.seanfulton.MythKeeper.campaign.live.entity.SpeakerKind;
+import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.live.dto.StartLiveSessionRequest;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveAudience;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessage;
@@ -51,6 +58,8 @@ import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.dice.DiceRoller;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import tools.jackson.databind.json.JsonMapper;
+
 @ExtendWith(MockitoExtension.class)
 class LiveSessionServiceTest {
 
@@ -65,6 +74,12 @@ class LiveSessionServiceTest {
 
     @Mock
     private CampaignMemberRepository memberRepository;
+
+    @Mock
+    private PlayerCharacterRepository characterRepository;
+
+    @Mock
+    private NpcRepository npcRepository;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -91,7 +106,7 @@ class LiveSessionServiceTest {
             }
         });
         service = new LiveSessionService(sessionRepository, messageRepository, gameSessionRepository,
-                memberRepository, maxRoller, events);
+                memberRepository, characterRepository, npcRepository, maxRoller, JsonMapper.builder().build(), events);
 
         gm = user(1L, "gwen");
         dm = user(2L, "dorian");
@@ -304,6 +319,172 @@ class LiveSessionServiceTest {
         assertThrows(BadRequestException.class, () -> service.post("/pubnote more", access(CampaignRole.PLAYER), pip));
     }
 
+    // --- Dice 2.0 ---
+
+    @Test
+    void roll_severalExpressions_eachDrawn_noSingleTotal() {
+        running();
+
+        LiveMessageResponse message = service.post("/roll 1d20+5 3x1d6 Volley", access(CampaignRole.PLAYER), pip);
+
+        assertEquals(4, message.rollDetail().rolls().size());
+        assertEquals(25, message.rollDetail().rolls().get(0).total());
+        assertEquals(6, message.rollDetail().rolls().get(3).total());
+        assertEquals(20, message.rollDetail().rolls().get(0).terms().get(0).dice().get(0).value());
+        assertNull(message.rollTotal());
+        assertEquals("1d20+5 · 1d6 · 1d6 · 1d6", message.rollExpression());
+        assertEquals("Volley", message.text());
+    }
+
+    @Test
+    void selfroll_reachesOnlyTheRoller() {
+        running();
+
+        LiveMessageResponse message = service.post("/selfroll d20", access(CampaignRole.DM), dm);
+
+        assertEquals(LiveAudience.AUTHOR, message.audience());
+        assertEquals(Set.of("dorian"), lastDelivery().usernames());
+    }
+
+    @Test
+    void chat_withInlineRolls_rollsThemInOrder() {
+        running();
+
+        LiveMessageResponse message = service.post("I swing [[1d20+5]] for [[1d8+3]]", access(CampaignRole.PLAYER), pip);
+
+        assertEquals(LiveMessageKind.CHAT, message.kind());
+        assertEquals("I swing [[1d20+5]] for [[1d8+3]]", message.text());
+        assertEquals(List.of(25, 11), message.rollDetail().rolls().stream().map(r -> r.total()).toList());
+        assertTrue(lastDelivery().toTable());
+    }
+
+    @Test
+    void chat_withoutRolls_hasNoDetail() {
+        running();
+
+        assertNull(service.post("hello", access(CampaignRole.PLAYER), pip).rollDetail());
+    }
+
+    // --- Emotes and whispers ---
+
+    @Test
+    void emote_goesToTheTable() {
+        running();
+
+        LiveMessageResponse message = service.post("/me draws a sword", access(CampaignRole.PLAYER), pip);
+
+        assertEquals(LiveMessageKind.EMOTE, message.kind());
+        assertEquals("draws a sword", message.text());
+        assertTrue(lastDelivery().toTable());
+        assertThrows(BadRequestException.class, () -> service.post("/me", access(CampaignRole.PLAYER), pip));
+    }
+
+    @Test
+    void whisper_byFirstWordOfDisplayName_reachesOnlyTheTwo() {
+        running();
+        wren.setDisplayName("Wren the Bold");
+
+        LiveMessageResponse message = service.post("/w Wren meet me outside", access(CampaignRole.PLAYER), pip);
+
+        assertEquals(LiveAudience.WHISPER, message.audience());
+        assertEquals("wren", message.recipientUsername());
+        assertEquals("meet me outside", message.text());
+        assertEquals(Set.of("pip", "wren"), lastDelivery().usernames());
+    }
+
+    @Test
+    void whisper_quotedName_andCharacterName() {
+        running();
+        wren.setDisplayName("Wren the Bold");
+        when(characterRepository.findByCampaignOrderByNameAsc(campaign)).thenReturn(List.of(character(9L, "Thorin Oakenshield", wren)));
+
+        assertEquals("wren", service.post("/w \"Wren the Bold\" hi", access(CampaignRole.PLAYER), pip).recipientUsername());
+        assertEquals("wren", service.post("/w Thorin hi", access(CampaignRole.PLAYER), pip).recipientUsername());
+    }
+
+    @Test
+    void whisper_toGm_goesToTheGms() {
+        running();
+
+        LiveMessageResponse message = service.post("/w gm I pocket the gem", access(CampaignRole.PLAYER), pip);
+
+        assertEquals(LiveAudience.GM, message.audience());
+        assertEquals(Set.of("gwen", "dorian", "pip"), lastDelivery().usernames());
+    }
+
+    @Test
+    void whisper_problems_areBadRequests() {
+        running();
+        gm.setDisplayName("Pat Gwen");
+        dm.setDisplayName("Pat Dorian");
+
+        assertThrows(BadRequestException.class, () -> service.post("/w nobody hi", access(CampaignRole.PLAYER), pip));
+        assertThrows(BadRequestException.class, () -> service.post("/w pat hi", access(CampaignRole.PLAYER), pip));
+        assertThrows(BadRequestException.class, () -> service.post("/w pip hi", access(CampaignRole.PLAYER), pip));
+        assertThrows(BadRequestException.class, () -> service.post("/w wren", access(CampaignRole.PLAYER), pip));
+        assertThrows(BadRequestException.class, () -> service.post("/w \"Wren hi", access(CampaignRole.PLAYER), pip));
+    }
+
+    // --- Speak as ---
+
+    @Test
+    void speakAs_ownCharacter() {
+        running();
+        when(characterRepository.findByIdAndCampaign(9L, campaign)).thenReturn(Optional.of(character(9L, "Thorin", pip)));
+
+        LiveMessageResponse message = service.post("/roll d20 Attack", new SpeakAs(SpeakerKind.CHARACTER, 9L),
+                access(CampaignRole.PLAYER), pip);
+
+        assertEquals("Thorin", message.speakerName());
+        assertEquals(SpeakerKind.CHARACTER, message.speakerKind());
+        assertEquals("pip", message.authorUsername());
+    }
+
+    @Test
+    void speakAs_someoneElsesCharacter_orAnNpc_isForbiddenForPlayers() {
+        running();
+        when(characterRepository.findByIdAndCampaign(9L, campaign)).thenReturn(Optional.of(character(9L, "Thorin", wren)));
+
+        assertThrows(ForbiddenException.class, () -> service.post("hi", new SpeakAs(SpeakerKind.CHARACTER, 9L),
+                access(CampaignRole.PLAYER), pip));
+        assertThrows(ForbiddenException.class, () -> service.post("hi", new SpeakAs(SpeakerKind.NPC, 5L),
+                access(CampaignRole.PLAYER), pip));
+        verify(messageRepository, never()).save(any());
+    }
+
+    @Test
+    void speakAs_npc_byGm() {
+        running();
+        when(npcRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc(5L, "Sildar")));
+
+        LiveMessageResponse message = service.post("/me nods", new SpeakAs(SpeakerKind.NPC, 5L), access(CampaignRole.DM), dm);
+
+        assertEquals("Sildar", message.speakerName());
+        assertEquals(SpeakerKind.NPC, message.speakerKind());
+    }
+
+    @Test
+    void speakAs_isIgnoredForNotes() {
+        running();
+
+        // Character 9 isn't even looked up: notes are always from the user.
+        LiveMessageResponse message = service.post("/note secret", new SpeakAs(SpeakerKind.CHARACTER, 9L),
+                access(CampaignRole.PLAYER), pip);
+        assertNull(message.speakerName());
+    }
+
+    @Test
+    void speakers_playerGetsSelfAndOwnCharacters_gmAlsoNpcs() {
+        when(characterRepository.findByCampaignOrderByNameAsc(campaign)).thenReturn(List.of(
+                character(9L, "Thorin", pip), character(10L, "Elara", wren)));
+        when(npcRepository.findByCampaignOrderByNameAsc(campaign)).thenReturn(List.of(npc(5L, "Sildar")));
+
+        assertEquals(List.of(new SpeakerOption(SpeakerKind.USER, null, "PIP"), new SpeakerOption(SpeakerKind.CHARACTER, 9L, "Thorin")),
+                service.getSpeakers(access(CampaignRole.PLAYER), pip));
+        assertEquals(List.of(new SpeakerOption(SpeakerKind.USER, null, "DORIAN"), new SpeakerOption(SpeakerKind.NPC, 5L, "Sildar")),
+                service.getSpeakers(access(CampaignRole.DM), dm));
+    }
+
     // --- History ---
 
     @Test
@@ -352,6 +533,23 @@ class LiveSessionServiceTest {
         message.setAudience(LiveAudience.TABLE);
         message.setText("line " + id);
         return message;
+    }
+
+    private PlayerCharacter character(Long id, String name, User owner) {
+        PlayerCharacter character = new PlayerCharacter();
+        character.setId(id);
+        character.setCampaign(campaign);
+        character.setName(name);
+        character.setOwner(owner);
+        return character;
+    }
+
+    private Npc npc(Long id, String name) {
+        Npc npc = new Npc();
+        npc.setId(id);
+        npc.setCampaign(campaign);
+        npc.setName(name);
+        return npc;
     }
 
     private static User user(Long id, String username) {

@@ -110,15 +110,87 @@ class DiceRollerTest {
     }
 
     @Test
-    void command_splitsExpressionAndLabel() {
-        assertEquals(new DiceRoller.Command("1d20+5", "Perception check"), DiceRoller.parseCommand("1d20 + 5 Perception check"));
-        assertEquals(new DiceRoller.Command("2d20kh1", "deception"), DiceRoller.parseCommand("2d20kh1 deception"));
-        assertEquals(new DiceRoller.Command("1d20", "Perception"), DiceRoller.parseCommand("Perception"));
-        assertEquals(new DiceRoller.Command("1d20", null), DiceRoller.parseCommand("   "));
-        assertEquals(new DiceRoller.Command("2d", null), DiceRoller.parseCommand("2d"));
-        assertEquals(new DiceRoller.Command("1d20++5", null), DiceRoller.parseCommand("1d20++5 attack"));
-        DiceRoller.Command noLabel = DiceRoller.parseCommand("d8");
-        assertEquals("d8", noLabel.expression());
-        assertNull(noLabel.label());
+    void command_splitsExpressionsAndLabel() {
+        assertEquals(command("Perception check", "1d20+5"), DiceRoller.parseCommand("1d20 + 5 Perception check"));
+        assertEquals(command("deception", "2d20kh1"), DiceRoller.parseCommand("2d20kh1 deception"));
+        assertEquals(command("Perception", "1d20"), DiceRoller.parseCommand("Perception"));
+        assertEquals(command(null, "1d20"), DiceRoller.parseCommand("   "));
+        assertEquals(command(null, "d8"), DiceRoller.parseCommand("d8"));
+    }
+
+    @Test
+    void command_severalExpressions_shareTheLabel() {
+        assertEquals(command("Attack", "1d20+5", "1d20+5"), DiceRoller.parseCommand("1d20+5 1d20+5 Attack"));
+        assertEquals(command(null, "1d20+5", "1d8+3"), DiceRoller.parseCommand("1d20+5 1d8+3"));
+    }
+
+    @Test
+    void command_repeat() {
+        assertEquals(command("Goblins", "1d20+5", "1d20+5", "1d20+5"), DiceRoller.parseCommand("3x1d20+5 Goblins"));
+        assertEquals(command(null, "1d20", "1d20", "2d6", "2d6"), DiceRoller.parseCommand("2x1d20 2X2d6"));
+    }
+
+    @Test
+    void command_labelMayStartWithANumber() {
+        assertEquals(command("3 goblins", "1d20"), DiceRoller.parseCommand("1d20 3 goblins"));
+    }
+
+    @Test
+    void command_brokenDice_isKeptSoRollReportsIt() {
+        assertEquals(command(null, "2d"), DiceRoller.parseCommand("2d"));
+        assertEquals(command("attack", "1d20++5"), DiceRoller.parseCommand("1d20++5 attack"));
+        assertEquals(command(null, "1d20", "2d"), DiceRoller.parseCommand("1d20 2d"));
+        assertEquals(command(null, "3x"), DiceRoller.parseCommand("3x"));
+        assertThrows(BadRequestException.class, () -> rolling().rollAll(DiceRoller.parseCommand("1d20 2d").expressions()));
+    }
+
+    @Test
+    void command_tooManyRolls_isBadRequest() {
+        assertThrows(BadRequestException.class, () -> DiceRoller.parseCommand("11x1d20"));
+        assertThrows(BadRequestException.class, () -> DiceRoller.parseCommand("6x1d20 5x1d6"));
+        assertThrows(BadRequestException.class, () -> DiceRoller.parseCommand("0x1d20"));
+        assertEquals(10, DiceRoller.parseCommand("5x1d20 5x1d6").expressions().size());
+    }
+
+    @Test
+    void inlineRolls_areFoundInOrder_andLimited() {
+        assertEquals(List.of("1d20+5", "1d8+3"), DiceRoller.inlineExpressions("I swing [[ 1d20+5 ]] for [[1d8+3]]!"));
+        assertEquals(List.of(), DiceRoller.inlineExpressions("no rolls [here]"));
+        assertThrows(BadRequestException.class, () -> DiceRoller.inlineExpressions("[[d4]]".repeat(11)));
+    }
+
+    @Test
+    void rollAll_checksEveryExpressionBeforeRolling() {
+        // No die values are available: rolling "1d6" before checking "2d" would fail with a
+        // different exception.
+        assertThrows(BadRequestException.class, () -> rolling().rollAll(List.of("1d6", "2d")));
+    }
+
+    @Test
+    void detail_recordsEveryDie() {
+        DiceRoll roll = rolling(3, 17).roll("2d20kh1+5");
+
+        DiceRoll.RollTerm dice = roll.terms().get(0);
+        assertEquals("dice", dice.type());
+        assertEquals(20, dice.sides());
+        assertEquals("kh1", dice.keep());
+        assertEquals(17, dice.value());
+        assertEquals(List.of(new DiceRoll.Die(3, false, null, null), new DiceRoll.Die(17, true, null, null)), dice.dice());
+
+        DiceRoll.RollTerm modifier = roll.terms().get(1);
+        assertEquals("number", modifier.type());
+        assertEquals(5, modifier.value());
+        assertEquals(1, modifier.sign());
+        assertNull(roll.outcome());
+    }
+
+    @Test
+    void coinAndD12() {
+        assertEquals(2, rolling(2).roll("1d2").total());
+        assertEquals(12, rolling(12).roll("d12").total());
+    }
+
+    private static DiceRoller.Command command(String label, String... expressions) {
+        return new DiceRoller.Command(List.of(expressions), label);
     }
 }

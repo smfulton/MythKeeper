@@ -20,6 +20,9 @@ import com.seanfulton.MythKeeper.common.exception.BadRequestException;
  * keep suffix: khK keeps the K highest dice, klK the K lowest. N defaults to 1 and
  * "d%" means d100. Examples: "d20", "1d20+5", "2d6+1d4-1", "2d20kh1" (advantage),
  * "4d6kh3" (ability scores).
+ *
+ * A "/roll" command can hold several expressions ("1d20+5 1d20+5"), repeats ("3x1d20+5")
+ * and a label after them; chat text can hold inline rolls ("I swing [[1d20+5]]").
  */
 @Component
 public class DiceRoller {
@@ -34,14 +37,23 @@ public class DiceRoller {
 
     public static final int MAX_CONSTANT = 10_000;
 
+    /** Rolls per command, and inline rolls per chat message. */
+    public static final int MAX_ROLLS = 10;
+
     private static final String TERM = "(?:\\d*d(?:\\d+|%)(?:k[hl]\\d+)?|\\d+)";
 
-    /** A whole expression at the start of the text, ending at a space or the end of the text. */
-    private static final Pattern LEADING_EXPRESSION = Pattern.compile(
-            "^\\s*([+-]?\\s*" + TERM + "(?:\\s*[+-]\\s*" + TERM + ")*)(?=\\s|$)", Pattern.CASE_INSENSITIVE);
+    /**
+     * The next expression in a command, with an optional repeat ("3x"), ending at a space or
+     * the end of the text.
+     */
+    private static final Pattern NEXT_EXPRESSION = Pattern.compile(
+            "\\s*(?:(\\d+)x)?([+-]?\\s*" + TERM + "(?:\\s*[+-]\\s*" + TERM + ")*)(?=\\s|$)", Pattern.CASE_INSENSITIVE);
 
-    /** Text made only of dice characters with a digit in it: a typo, not a label. */
-    private static final Pattern DICE_LIKE = Pattern.compile("^(?=.*\\d)[0-9dkhl%+-]+$", Pattern.CASE_INSENSITIVE);
+    /** A word made only of dice characters, with a digit and a "d", "%" or "x": a typo, not a label. */
+    private static final Pattern DICE_LIKE = Pattern.compile("^(?=.*\\d)(?=.*[dx%])[0-9dkhlx%+-]+$", Pattern.CASE_INSENSITIVE);
+
+    /** An inline roll in chat text: [[1d20+5]]. */
+    private static final Pattern INLINE_ROLL = Pattern.compile("\\[\\[(.*?)]]");
 
     private static final Pattern TERM_PATTERN = Pattern.compile(
             "([+-])?(?:(\\d*)d(\\d+|%)(?:k([hl])(\\d+))?|(\\d+))", Pattern.CASE_INSENSITIVE);
@@ -57,26 +69,73 @@ public class DiceRoller {
         this.random = random;
     }
 
-    /** An expression plus the label typed after it, e.g. "1d20+5 Perception". */
-    public record Command(String expression, String label) {}
+    /** The expressions of a "/roll" command and the label typed after them, e.g. "1d20+5 1d20+5 Attack". */
+    public record Command(List<String> expressions, String label) {
+
+        public Command {
+            expressions = List.copyOf(expressions);
+        }
+    }
 
     /**
-     * Splits "/roll" text into the expression and an optional label. With no expression
-     * ("" or "Perception"), rolls 1d20.
+     * Splits "/roll" text into expressions and an optional label. Each expression must have
+     * dice in it, so a label can start with a number ("1d20 3 goblins"). With no expression
+     * ("" or "Perception"), rolls 1d20. A word that looks like broken dice ("2d", "3x") is
+     * kept as an expression so that {@link #roll} reports it.
      */
     public static Command parseCommand(String text) {
         String input = text == null ? "" : text.strip();
-        Matcher matcher = LEADING_EXPRESSION.matcher(input);
-        if (matcher.find()) {
-            String label = input.substring(matcher.end()).strip();
-            return new Command(matcher.group(1).replaceAll("\\s+", ""), label.isEmpty() ? null : label);
+        List<String> expressions = new ArrayList<>();
+        Matcher matcher = NEXT_EXPRESSION.matcher(input);
+        int position = 0;
+
+        while (position < input.length()) {
+            matcher.region(position, input.length());
+            if (!matcher.lookingAt() || !matcher.group(2).toLowerCase(Locale.ROOT).contains("d")) {
+                break;
+            }
+            int repeat = matcher.group(1) == null ? 1 : parseBounded(matcher.group(1), MAX_ROLLS, "Repeat count");
+            if (repeat < 1 || expressions.size() + repeat > MAX_ROLLS) {
+                throw new BadRequestException("Roll between 1 and " + MAX_ROLLS + " times per command");
+            }
+            String expression = matcher.group(2).replaceAll("\\s+", "");
+            for (int i = 0; i < repeat; i++) {
+                expressions.add(expression);
+            }
+            position = matcher.end();
         }
-        String first = input.split("\\s+", 2)[0];
-        if (DICE_LIKE.matcher(first).matches()) {
-            // Looks like dice but isn't valid ("2d", "1d20++5"): let roll() report it.
-            return new Command(first, null);
+
+        String rest = input.substring(position).strip();
+        String firstWord = rest.split("\\s+", 2)[0];
+        if (DICE_LIKE.matcher(firstWord).matches()) {
+            // Looks like dice but isn't valid ("2d", "1d20++5", "3x"): let roll() report it.
+            expressions.add(firstWord);
+            rest = rest.substring(firstWord.length()).strip();
         }
-        return new Command("1d20", input.isEmpty() ? null : input);
+        if (expressions.isEmpty()) {
+            expressions.add("1d20");
+        }
+        return new Command(expressions, rest.isEmpty() ? null : rest);
+    }
+
+    /** The contents of each [[...]] in chat text, in order. */
+    public static List<String> inlineExpressions(String text) {
+        List<String> found = new ArrayList<>();
+        Matcher matcher = INLINE_ROLL.matcher(text == null ? "" : text);
+        while (matcher.find()) {
+            found.add(matcher.group(1).strip());
+        }
+        if (found.size() > MAX_ROLLS) {
+            throw new BadRequestException("At most " + MAX_ROLLS + " inline rolls per message");
+        }
+        return found;
+    }
+
+    /** Rolls every expression of a command. */
+    public List<DiceRoll> rollAll(List<String> expressions) {
+        // Check every expression first, so one typo rolls nothing.
+        expressions.forEach(DiceRoller::parse);
+        return expressions.stream().map(this::roll).toList();
     }
 
     /** One validated term: a constant (sides == 0) or count dice of `sides` sides. */
@@ -88,12 +147,14 @@ public class DiceRoller {
 
         int total = 0;
         List<String> parts = new ArrayList<>();
+        List<DiceRoll.RollTerm> detail = new ArrayList<>();
         for (Term term : terms) {
             String part;
             int value;
             if (term.sides() == 0) {
                 value = term.constant();
                 part = String.valueOf(value);
+                detail.add(DiceRoll.RollTerm.number(term.direction(), value));
             } else {
                 int[] rolls = new int[term.count()];
                 for (int i = 0; i < rolls.length; i++) {
@@ -103,7 +164,9 @@ public class DiceRoller {
 
                 value = 0;
                 List<String> shown = new ArrayList<>();
+                List<DiceRoll.Die> dice = new ArrayList<>();
                 for (int i = 0; i < rolls.length; i++) {
+                    dice.add(DiceRoll.Die.of(rolls[i], kept[i]));
                     if (kept[i]) {
                         value += rolls[i];
                         shown.add(String.valueOf(rolls[i]));
@@ -112,6 +175,8 @@ public class DiceRoller {
                     }
                 }
                 part = label(term) + " [" + String.join(", ", shown) + "]";
+                String keep = term.keepMode() == null ? null : "k" + term.keepMode() + term.keep();
+                detail.add(DiceRoll.RollTerm.dice(term.direction(), term.count(), term.sides(), keep, value, dice));
             }
 
             boolean first = parts.isEmpty();
@@ -130,7 +195,7 @@ public class DiceRoller {
             normalized.append(term.sides() == 0 ? String.valueOf(term.constant()) : label(term));
         }
 
-        return new DiceRoll(normalized.toString(), total, String.join("", parts));
+        return new DiceRoll(normalized.toString(), total, String.join("", parts), detail, null);
     }
 
     private static String label(Term term) {
@@ -216,6 +281,6 @@ public class DiceRoller {
 
     private static BadRequestException invalid(String expression) {
         return new BadRequestException("Can't read the dice \"" + expression
-                + "\". Try something like 1d20+5, 2d6, 4d6kh3 or 2d20kh1.");
+                + "\". Try something like 1d20+5, 2d6, 4d6kh3, 2d20kh1 or 3x1d20+5.");
     }
 }

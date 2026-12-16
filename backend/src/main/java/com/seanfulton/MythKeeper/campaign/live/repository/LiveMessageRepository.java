@@ -16,15 +16,18 @@ public interface LiveMessageRepository extends JpaRepository<LiveMessage, Long> 
 
     /**
      * The newest messages the user may read, newest first: TABLE messages, anything they
-     * wrote, and GM messages when they are a GM. Someone else's private notes never match.
+     * wrote, whispers to them, and GM messages when they are a GM. Someone else's private
+     * notes and whispers between others never match.
      */
     @Query("""
             select m
             from LiveMessage m
             left join fetch m.author
+            left join fetch m.recipient
             where m.liveSession = :session
               and (m.audience = :table
                    or m.author = :user
+                   or m.recipient = :user
                    or (:gm = true and m.audience = :gmAudience))
             order by m.id desc
             """)

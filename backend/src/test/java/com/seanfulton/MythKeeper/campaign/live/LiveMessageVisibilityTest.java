@@ -69,23 +69,26 @@ class LiveMessageVisibilityTest {
         message(gm, LiveMessageKind.DM_NOTE, LiveAudience.GM, "gm dmnote");
         message(gm, LiveMessageKind.PRIVATE_NOTE, LiveAudience.AUTHOR, "gm private");
         message(wren, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE, "wren pubnote");
+        LiveMessage whisper = message(pip, LiveMessageKind.CHAT, LiveAudience.WHISPER, "pip whispers to wren");
+        whisper.setRecipient(wren);
         em.flush();
     }
 
     @Test
-    void gm_seesTableAndGmMessages_andOwnPrivateNotes_butNotPlayersPrivateNotes() {
+    void gm_seesTableAndGmMessages_andOwnPrivateNotes_butNotPlayersPrivateNotesOrWhispers() {
         assertEquals(Set.of("system", "pip chat", "pip gmroll", "gm dmnote", "gm private", "wren pubnote"),
                 visibleTo(gm, true));
     }
 
     @Test
     void player_seesTable_ownGmroll_andOwnPrivateNote_only() {
-        assertEquals(Set.of("system", "pip chat", "pip gmroll", "pip private", "wren pubnote"), visibleTo(pip, false));
+        assertEquals(Set.of("system", "pip chat", "pip gmroll", "pip private", "wren pubnote", "pip whispers to wren"),
+                visibleTo(pip, false));
     }
 
     @Test
-    void otherPlayer_seesOnlyTheTable() {
-        assertEquals(Set.of("system", "pip chat", "wren pubnote"), visibleTo(wren, false));
+    void otherPlayer_seesTheTable_andWhispersToThem() {
+        assertEquals(Set.of("system", "pip chat", "wren pubnote", "pip whispers to wren"), visibleTo(wren, false));
     }
 
     @Test
@@ -93,6 +96,7 @@ class LiveMessageVisibilityTest {
         List<LiveMessage> page = repository.findVisible(live, gm, true, LiveAudience.TABLE, LiveAudience.GM,
                 PageRequest.of(0, 2));
         assertEquals(List.of("wren pubnote", "gm private"), page.stream().map(LiveMessage::getText).toList());
+        // (the whisper is newer, but the GM can't read it)
     }
 
     private Set<String> visibleTo(User user, boolean gmView) {
@@ -110,7 +114,7 @@ class LiveMessageVisibilityTest {
         return user;
     }
 
-    private void message(User author, LiveMessageKind kind, LiveAudience audience, String text) {
+    private LiveMessage message(User author, LiveMessageKind kind, LiveAudience audience, String text) {
         LiveMessage message = new LiveMessage();
         message.setLiveSession(live);
         message.setAuthor(author);
@@ -118,5 +122,6 @@ class LiveMessageVisibilityTest {
         message.setAudience(audience);
         message.setText(text);
         em.persist(message);
+        return message;
     }
 }

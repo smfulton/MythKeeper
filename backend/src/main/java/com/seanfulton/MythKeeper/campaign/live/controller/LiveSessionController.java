@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.live.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveStateResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.PostLiveMessageRequest;
+import com.seanfulton.MythKeeper.campaign.live.dto.SpeakerOption;
 import com.seanfulton.MythKeeper.campaign.live.dto.StartLiveSessionRequest;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
@@ -65,7 +68,14 @@ public class LiveSessionController {
         liveService.end(access(campaignId, user), user);
     }
 
-    @Operation(summary = "Post chat or a command: /roll, /gmroll, /note (private), /pubnote, /dmnote (OWNER/DM)")
+    @Operation(summary = "Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC")
+    @GetMapping("/speakers")
+    public List<SpeakerOption> speakers(@PathVariable Long campaignId, Authentication authentication) {
+        User user = currentUser(authentication);
+        return liveService.getSpeakers(access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Post chat or a command: /roll, /gmroll, /selfroll, /w, /me, /note (private), /pubnote, /dmnote (OWNER/DM)")
     @PostMapping("/messages")
     @ResponseStatus(HttpStatus.CREATED)
     public LiveMessageResponse post(
@@ -74,7 +84,7 @@ public class LiveSessionController {
             Authentication authentication
     ) {
         User user = currentUser(authentication);
-        return liveService.post(request.text(), access(campaignId, user), user);
+        return liveService.post(request.text(), request.speakAs(), access(campaignId, user), user);
     }
 
     private CampaignAccess access(Long campaignId, User user) {

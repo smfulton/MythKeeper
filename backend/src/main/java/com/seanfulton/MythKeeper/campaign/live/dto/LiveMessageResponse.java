@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveAudience;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessageKind;
+import com.seanfulton.MythKeeper.campaign.live.entity.SpeakerKind;
 
 /** The same payload goes to everyone allowed to read the message. */
 public record LiveMessageResponse(
@@ -14,9 +15,18 @@ public record LiveMessageResponse(
         /** Null for system messages. */
         String authorUsername,
         String authorName,
+        /** Shown instead of authorName when set (a character or NPC). */
+        String speakerName,
+        SpeakerKind speakerKind,
+        /** Whispers only. */
+        String recipientUsername,
+        String recipientName,
         String text,
         String rollExpression,
+        /** The total when the message holds exactly one roll. */
         Integer rollTotal,
         String rollBreakdown,
+        /** Every die of every roll; null for older messages. */
+        RollDetail rollDetail,
         LocalDateTime createdAt
 ) {}

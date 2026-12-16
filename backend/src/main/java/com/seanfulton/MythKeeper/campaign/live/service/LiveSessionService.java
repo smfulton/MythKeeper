@@ -2,16 +2,24 @@ package com.seanfulton.MythKeeper.campaign.live.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
@@ -19,13 +27,19 @@ import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveSessionResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveStateResponse;
+import com.seanfulton.MythKeeper.campaign.live.dto.RollDetail;
+import com.seanfulton.MythKeeper.campaign.live.dto.SpeakAs;
+import com.seanfulton.MythKeeper.campaign.live.dto.SpeakerOption;
 import com.seanfulton.MythKeeper.campaign.live.dto.StartLiveSessionRequest;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveAudience;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessage;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessageKind;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveSession;
+import com.seanfulton.MythKeeper.campaign.live.entity.SpeakerKind;
 import com.seanfulton.MythKeeper.campaign.live.repository.LiveMessageRepository;
 import com.seanfulton.MythKeeper.campaign.live.repository.LiveSessionRepository;
+import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
@@ -38,16 +52,19 @@ import com.seanfulton.MythKeeper.dice.DiceRoller;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import lombok.RequiredArgsConstructor;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The live session of a campaign: starting and ending it, the chat, dice and notes.
  * Callers pass the {@link CampaignAccess}, so membership is already checked.
  *
  * Who reads what:
- *   chat, /roll, /pubnote, system  → everyone (TABLE)
- *   /gmroll, /dmnote               → the owner, DMs and the author (GM)
- *   /note                          → the author only, never the DM (AUTHOR)
+ *   chat, /me, /roll, /pubnote, system → everyone (TABLE)
+ *   /gmroll, /dmnote, /w gm             → the owner, DMs and the author (GM)
+ *   /selfroll, /note                    → the author only, never the DM (AUTHOR)
+ *   /w name                             → the author and that member only (WHISPER)
  * /pubnote is also added to the session log entry's summary and /dmnote to its GM notes.
+ * Chat, emotes, whispers and rolls can be posted as one of your characters or (GM) an NPC.
  */
 @Service
 @RequiredArgsConstructor
@@ -68,7 +85,13 @@ public class LiveSessionService {
 
     private final CampaignMemberRepository memberRepository;
 
+    private final PlayerCharacterRepository characterRepository;
+
+    private final NpcRepository npcRepository;
+
     private final DiceRoller diceRoller;
+
+    private final JsonMapper jsonMapper;
 
     private final ApplicationEventPublisher events;
 
@@ -80,11 +103,28 @@ public class LiveSessionService {
                                     PageRequest.of(0, HISTORY_SIZE))
                             .reversed()
                             .stream()
-                            .map(LiveSessionService::toResponse)
+                            .map(this::toResponse)
                             .toList();
                     return new LiveStateResponse(toResponse(session), messages);
                 })
                 .orElse(new LiveStateResponse(null, List.of()));
+    }
+
+    /** Who the user may post as: themself, their characters here, and (GM) every NPC. */
+    public List<SpeakerOption> getSpeakers(CampaignAccess access, User user) {
+        List<SpeakerOption> options = new ArrayList<>();
+        options.add(new SpeakerOption(SpeakerKind.USER, null, name(user)));
+        for (PlayerCharacter character : characterRepository.findByCampaignOrderByNameAsc(access.campaign())) {
+            if (character.getOwner() != null && character.getOwner().getId().equals(user.getId())) {
+                options.add(new SpeakerOption(SpeakerKind.CHARACTER, character.getId(), character.getName()));
+            }
+        }
+        if (access.isOwnerOrDm()) {
+            for (Npc npc : npcRepository.findByCampaignOrderByNameAsc(access.campaign())) {
+                options.add(new SpeakerOption(SpeakerKind.NPC, npc.getId(), npc.getName()));
+            }
+        }
+        return options;
     }
 
     @Transactional
@@ -129,9 +169,15 @@ public class LiveSessionService {
         publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.ENDED, access.campaign().getId(), toResponse(session), null)));
     }
 
-    /** A chat line, or one of the commands. Returns the stored message. */
+    /** A chat line without speaking as anyone. */
     @Transactional
     public LiveMessageResponse post(String rawText, CampaignAccess access, User user) {
+        return post(rawText, null, access, user);
+    }
+
+    /** A chat line, or one of the commands. Returns the stored message. */
+    @Transactional
+    public LiveMessageResponse post(String rawText, SpeakAs speakAs, CampaignAccess access, User user) {
         LiveSession session = requireRunning(access.campaign());
         String text = rawText == null ? "" : rawText.strip();
         if (text.isEmpty()) {
@@ -141,11 +187,10 @@ public class LiveSessionService {
         LiveMessage message = new LiveMessage();
         message.setLiveSession(session);
         message.setAuthor(user);
+        boolean canSpeakAs = true;
 
         if (!text.startsWith("/")) {
-            message.setKind(LiveMessageKind.CHAT);
-            message.setAudience(LiveAudience.TABLE);
-            message.setText(text);
+            chat(message, text, LiveMessageKind.CHAT, LiveAudience.TABLE);
         } else {
             String[] parts = text.split("\\s+", 2);
             String command = parts[0].toLowerCase(Locale.ROOT);
@@ -154,11 +199,23 @@ public class LiveSessionService {
             switch (command) {
                 case "/roll", "/r" -> roll(message, rest, LiveAudience.TABLE);
                 case "/gmroll", "/gr" -> roll(message, rest, LiveAudience.GM);
-                case "/note" -> note(message, rest, LiveMessageKind.PRIVATE_NOTE, LiveAudience.AUTHOR);
+                case "/selfroll", "/sr" -> roll(message, rest, LiveAudience.AUTHOR);
+                case "/me", "/emote" -> {
+                    if (rest.isEmpty()) {
+                        throw new BadRequestException("Write the action after /me, e.g. /me draws a sword");
+                    }
+                    chat(message, rest, LiveMessageKind.EMOTE, LiveAudience.TABLE);
+                }
+                case "/w", "/whisper" -> whisper(message, rest, access, user);
+                case "/note" -> {
+                    note(message, rest, LiveMessageKind.PRIVATE_NOTE, LiveAudience.AUTHOR);
+                    canSpeakAs = false;
+                }
                 case "/pubnote" -> {
                     note(message, rest, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE);
                     GameSession log = session.getGameSession();
                     log.setSummary(append(log.getSummary(), name(user) + ": " + rest, "session summary"));
+                    canSpeakAs = false;
                 }
                 case "/dmnote" -> {
                     if (!access.isOwnerOrDm()) {
@@ -167,10 +224,15 @@ public class LiveSessionService {
                     note(message, rest, LiveMessageKind.DM_NOTE, LiveAudience.GM);
                     GameSession log = session.getGameSession();
                     log.setGmNotes(append(log.getGmNotes(), rest, "session GM notes"));
+                    canSpeakAs = false;
                 }
                 default -> throw new BadRequestException(
                         "Unknown command " + command + ". Type /help to see the commands.");
             }
+        }
+
+        if (canSpeakAs) {
+            applySpeakAs(message, speakAs, access, user);
         }
 
         message = messageRepository.save(message);
@@ -178,15 +240,144 @@ public class LiveSessionService {
         return toResponse(message);
     }
 
+    /** Chat or an emote; [[...]] inside is rolled, in order. */
+    private void chat(LiveMessage message, String text, LiveMessageKind kind, LiveAudience audience) {
+        message.setKind(kind);
+        message.setAudience(audience);
+        message.setText(text);
+        List<String> inline = DiceRoller.inlineExpressions(text);
+        if (!inline.isEmpty()) {
+            setRolls(message, diceRoller.rollAll(inline));
+        }
+    }
+
     private void roll(LiveMessage message, String rest, LiveAudience audience) {
         DiceRoller.Command command = DiceRoller.parseCommand(rest);
-        DiceRoll roll = diceRoller.roll(command.expression());
+        List<DiceRoll> rolls = diceRoller.rollAll(command.expressions());
         message.setKind(LiveMessageKind.ROLL);
         message.setAudience(audience);
         message.setText(command.label());
-        message.setRollExpression(roll.expression());
-        message.setRollTotal(roll.total());
-        message.setRollBreakdown(roll.breakdown());
+        setRolls(message, rolls);
+    }
+
+    /** Stores the rolls as JSON, plus plain-text columns that older pages and search can read. */
+    private void setRolls(LiveMessage message, List<DiceRoll> rolls) {
+        message.setRollDetail(jsonMapper.writeValueAsString(new RollDetail(rolls)));
+        message.setRollExpression(rolls.stream().map(DiceRoll::expression).collect(Collectors.joining(" · ")));
+        message.setRollBreakdown(rolls.stream().map(roll -> roll.breakdown() + " = " + roll.total())
+                .collect(Collectors.joining(" · ")));
+        message.setRollTotal(rolls.size() == 1 ? rolls.getFirst().total() : null);
+    }
+
+    /**
+     * /w name message, or /w "Two Words" message. The name is a member's username or display
+     * name (or its first word), or the name of a character they play. "/w gm" goes to the GMs.
+     */
+    private void whisper(LiveMessage message, String rest, CampaignAccess access, User user) {
+        String name;
+        String body;
+        if (rest.startsWith("\"")) {
+            int close = rest.indexOf('"', 1);
+            if (close < 0) {
+                throw new BadRequestException("Close the quotes around the name, e.g. /w \"Wren the Bold\" hello");
+            }
+            name = rest.substring(1, close).strip();
+            body = rest.substring(close + 1).strip();
+        } else {
+            String[] parts = rest.split("\\s+", 2);
+            name = parts[0];
+            body = parts.length > 1 ? parts[1].strip() : "";
+        }
+        if (name.isEmpty() || body.isEmpty()) {
+            throw new BadRequestException("Whisper like this: /w Pip meet me outside");
+        }
+
+        if (name.equalsIgnoreCase("gm") || name.equalsIgnoreCase("dm")) {
+            chat(message, body, LiveMessageKind.CHAT, LiveAudience.GM);
+            return;
+        }
+
+        User recipient = findMember(name, access.campaign());
+        if (recipient.getId().equals(user.getId())) {
+            throw new BadRequestException("You can't whisper to yourself. Use /note for a private note.");
+        }
+        chat(message, body, LiveMessageKind.CHAT, LiveAudience.WHISPER);
+        message.setRecipient(recipient);
+    }
+
+    /** Finds one member by name: exact names first, then first words of names. */
+    private User findMember(String name, Campaign campaign) {
+        Map<Long, User> members = memberRepository.findByCampaignOrderByJoinedAtAsc(campaign).stream()
+                .map(CampaignMember::getUser)
+                .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+        List<PlayerCharacter> characters = characterRepository.findByCampaignOrderByNameAsc(campaign).stream()
+                .filter(character -> character.getOwner() != null && members.containsKey(character.getOwner().getId()))
+                .toList();
+
+        String wanted = name.toLowerCase(Locale.ROOT);
+        Set<User> exact = new LinkedHashSet<>();
+        Set<User> firstWord = new LinkedHashSet<>();
+        for (User member : members.values()) {
+            match(member, wanted, exact, firstWord, member.getUsername(), name(member));
+        }
+        for (PlayerCharacter character : characters) {
+            match(members.get(character.getOwner().getId()), wanted, exact, firstWord, character.getName());
+        }
+
+        Set<User> found = exact.isEmpty() ? firstWord : exact;
+        if (found.isEmpty()) {
+            throw new BadRequestException("No one called \"" + name + "\" is in this campaign");
+        }
+        if (found.size() > 1) {
+            throw new BadRequestException("\"" + name + "\" could mean " + found.stream().map(LiveSessionService::name)
+                    .collect(Collectors.joining(" or ")) + ". Use their username.");
+        }
+        return found.iterator().next();
+    }
+
+    private static void match(User member, String wanted, Set<User> exact, Set<User> firstWord, String... names) {
+        for (String candidate : names) {
+            if (candidate == null) {
+                continue;
+            }
+            String lower = candidate.toLowerCase(Locale.ROOT);
+            if (lower.equals(wanted)) {
+                exact.add(member);
+            } else if (lower.split("\\s+")[0].equals(wanted)) {
+                firstWord.add(member);
+            }
+        }
+    }
+
+    /** Players may speak as their own characters; GMs also as any NPC of the campaign. */
+    private void applySpeakAs(LiveMessage message, SpeakAs speakAs, CampaignAccess access, User user) {
+        if (speakAs == null || speakAs.kind() == null || speakAs.kind() == SpeakerKind.USER) {
+            return;
+        }
+        if (speakAs.id() == null) {
+            throw new BadRequestException("Choose who to speak as");
+        }
+        switch (speakAs.kind()) {
+            case CHARACTER -> {
+                PlayerCharacter character = characterRepository.findByIdAndCampaign(speakAs.id(), access.campaign())
+                        .orElseThrow(() -> new BadRequestException("Character not found in this campaign"));
+                if (character.getOwner() == null || !character.getOwner().getId().equals(user.getId())) {
+                    throw new ForbiddenException("You can only speak as your own characters");
+                }
+                message.setSpeakerName(character.getName());
+                message.setSpeakerKind(SpeakerKind.CHARACTER);
+            }
+            case NPC -> {
+                if (!access.isOwnerOrDm()) {
+                    throw new ForbiddenException("Only the GM can speak as an NPC");
+                }
+                Npc npc = npcRepository.findByIdAndCampaign(speakAs.id(), access.campaign())
+                        .orElseThrow(() -> new BadRequestException("NPC not found in this campaign"));
+                message.setSpeakerName(npc.getName());
+                message.setSpeakerKind(SpeakerKind.NPC);
+            }
+            default -> { }
+        }
     }
 
     private static void note(LiveMessage message, String rest, LiveMessageKind kind, LiveAudience audience) {
@@ -241,6 +432,8 @@ public class LiveSessionService {
         switch (message.getAudience()) {
             case TABLE -> publish(LiveDelivery.toTable(event));
             case AUTHOR -> publish(LiveDelivery.toUsers(event, Set.of(message.getAuthor().getUsername())));
+            case WHISPER -> publish(LiveDelivery.toUsers(event,
+                    Set.of(message.getAuthor().getUsername(), message.getRecipient().getUsername())));
             case GM -> {
                 Set<String> readers = new HashSet<>();
                 for (CampaignMember member : memberRepository.findByCampaignOrderByJoinedAtAsc(campaign)) {
@@ -279,8 +472,11 @@ public class LiveSessionService {
         );
     }
 
-    static LiveMessageResponse toResponse(LiveMessage message) {
+    LiveMessageResponse toResponse(LiveMessage message) {
         User author = message.getAuthor();
+        User recipient = message.getRecipient();
+        RollDetail detail = message.getRollDetail() == null ? null
+                : jsonMapper.readValue(message.getRollDetail(), RollDetail.class);
         return new LiveMessageResponse(
                 message.getId(),
                 message.getLiveSession().getId(),
@@ -288,10 +484,15 @@ public class LiveSessionService {
                 message.getAudience(),
                 author == null ? null : author.getUsername(),
                 author == null ? null : name(author),
+                message.getSpeakerName(),
+                message.getSpeakerKind(),
+                recipient == null ? null : recipient.getUsername(),
+                recipient == null ? null : name(recipient),
                 message.getText(),
                 message.getRollExpression(),
                 message.getRollTotal(),
                 message.getRollBreakdown(),
+                detail,
                 message.getCreatedAt()
         );
     }
