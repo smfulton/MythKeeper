@@ -39,6 +39,11 @@ public class JwtService {
     }
 
 
+    /** How long an access token lasts, in seconds (the client refreshes a little before). */
+    public long expiresInSeconds() {
+        return expiration / 1000;
+    }
+
     public String extractUsername(String token) {
 
         return Jwts.parser()

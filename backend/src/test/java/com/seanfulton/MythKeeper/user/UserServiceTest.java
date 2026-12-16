@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.user.dto.ChangePasswordRequest;
 import com.seanfulton.MythKeeper.user.dto.UpdateProfileRequest;
@@ -35,13 +36,16 @@ class UserServiceTest {
     @Mock
     private UserRepository repository;
 
+    @Mock
+    private RefreshTokenService refreshTokens;
+
     private UserService service;
 
     private User user;
 
     @BeforeEach
     void setUp() {
-        service = new UserService(repository, encoder);
+        service = new UserService(repository, encoder, refreshTokens);
 
         user = new User();
         user.setId(1L);
@@ -63,10 +67,12 @@ class UserServiceTest {
 
     @Test
     void changePassword_withCorrectCurrent_storesNewHash() {
-        service.changePassword("pip", new ChangePasswordRequest("old-password", "new-password-123"));
+        service.changePassword("pip", new ChangePasswordRequest("old-password", "new-password-123"), "this-device");
 
         assertTrue(encoder.matches("new-password-123", user.getPasswordHash()));
         verify(repository).save(user);
+        // Every other device is signed out; this one stays.
+        verify(refreshTokens).revokeOthers(user, "this-device");
     }
 
     @Test
@@ -74,16 +80,17 @@ class UserServiceTest {
         String before = user.getPasswordHash();
 
         assertThrows(BadRequestException.class,
-                () -> service.changePassword("pip", new ChangePasswordRequest("guess", "new-password-123")));
+                () -> service.changePassword("pip", new ChangePasswordRequest("guess", "new-password-123"), null));
 
         assertEquals(before, user.getPasswordHash());
         verify(repository, never()).save(any());
+        verify(refreshTokens, never()).revokeOthers(any(), any());
     }
 
     @Test
     void changePassword_toSamePassword_isBadRequest() {
         assertThrows(BadRequestException.class,
-                () -> service.changePassword("pip", new ChangePasswordRequest("old-password", "old-password")));
+                () -> service.changePassword("pip", new ChangePasswordRequest("old-password", "old-password"), null));
         verify(repository, never()).save(any());
     }
 
@@ -92,7 +99,7 @@ class UserServiceTest {
         String tooLong = "é".repeat(40); // 40 characters, 80 bytes in UTF-8
 
         assertThrows(BadRequestException.class,
-                () -> service.changePassword("pip", new ChangePasswordRequest("old-password", tooLong)));
+                () -> service.changePassword("pip", new ChangePasswordRequest("old-password", tooLong), null));
         verify(repository, never()).save(any());
     }
 }

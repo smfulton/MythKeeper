@@ -4,12 +4,14 @@ import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.auth.security.RefreshCookies;
 import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
 import com.seanfulton.MythKeeper.user.dto.ChangePasswordRequest;
@@ -54,13 +56,15 @@ public class UserController {
         return ResponseEntity.ok(userService.updateProfile(authentication.getName(), request));
     }
 
-    @Operation(summary = "Change my password (needs the current one; a wrong one is 400)")
+    @Operation(summary = "Change my password (needs the current one; a wrong one is 400). Signs out every other device")
     @PutMapping("/me/password")
     public ResponseEntity<Void> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
+            @CookieValue(name = RefreshCookies.NAME, required = false) String refreshToken,
             Authentication authentication
     ) {
-        userService.changePassword(authentication.getName(), request);
+        // Signs out every other device; this one stays signed in (its cookie names the sign-in).
+        userService.changePassword(authentication.getName(), request, refreshToken);
         return ResponseEntity.noContent().build();
     }
 
