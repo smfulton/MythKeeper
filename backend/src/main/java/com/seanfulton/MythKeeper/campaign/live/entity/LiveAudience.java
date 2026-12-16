@@ -6,5 +6,7 @@ public enum LiveAudience {
     /** The owner and DMs, plus the author. */
     GM,
     /** Only the author: not even the DM. */
-    AUTHOR
+    AUTHOR,
+    /** The author and one recipient: not even the DM. */
+    WHISPER
 }

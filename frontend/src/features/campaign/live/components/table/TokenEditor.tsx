@@ -1,0 +1,173 @@
+import { useState } from "react";
+import { Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
+
+import { COMMON_CONDITIONS, type MapTokenResponse, type UpdateTokenRequest } from "../../../maps/tokens/token";
+
+interface Props {
+    token: MapTokenResponse;
+    isGm: boolean;
+    /** The player's own character: they may set its conditions. */
+    isOwn: boolean;
+    onUpdate: (request: UpdateTokenRequest) => void;
+    onRemove: () => void;
+}
+
+const small = "rounded border border-zinc-300 px-1.5 py-0.5 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+const numberInput = "w-14 rounded border border-zinc-300 bg-white px-1 py-0.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+
+/** Inline controls for the selected token: HP, conditions, hide, lock, size, remove (GM); conditions (own token). */
+export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: Props) {
+    const [condition, setCondition] = useState("");
+    // Edits start from the token; the parent remounts this editor (key) when the token changes.
+    const [hp, setHp] = useState(token.hp?.toString() ?? "");
+    const [maxHp, setMaxHp] = useState(token.maxHp?.toString() ?? "");
+
+    const canEditConditions = isGm || isOwn;
+
+    function addCondition(name: string) {
+        const clean = name.trim();
+        if (!clean || token.conditions.some(existing => existing.toLowerCase() === clean.toLowerCase())) {
+            setCondition("");
+            return;
+        }
+        onUpdate({ conditions: [...token.conditions, clean] });
+        setCondition("");
+    }
+
+    function saveHp() {
+        const max = maxHp.trim() === "" ? null : Number(maxHp);
+        const current = hp.trim() === "" ? null : Number(hp);
+        if (max == null && current == null) {
+            if (token.maxHp != null) {
+                onUpdate({ clearHp: true });
+            }
+            return;
+        }
+        if (max == null || Number.isNaN(max) || (current != null && Number.isNaN(current))) {
+            return;
+        }
+        if (max !== token.maxHp || (current ?? max) !== token.hp) {
+            onUpdate({ maxHp: max, hp: current ?? max });
+        }
+    }
+
+    function changeHp(delta: number) {
+        if (token.hp == null || token.maxHp == null) {
+            return;
+        }
+        const next = Math.min(token.maxHp, token.hp + delta);
+        setHp(String(next));
+        onUpdate({ hp: next });
+    }
+
+    return (
+        <div
+            className="mx-2 mb-2 space-y-2 rounded-md border border-zinc-200 bg-zinc-50 p-2 text-xs dark:border-zinc-800 dark:bg-zinc-900"
+            onClick={event => event.stopPropagation()}
+        >
+            {isGm ? (
+                <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-zinc-500">HP</span>
+                    <input
+                        value={hp}
+                        onChange={e => setHp(e.target.value)}
+                        onBlur={saveHp}
+                        onKeyDown={e => e.key === "Enter" && saveHp()}
+                        inputMode="numeric"
+                        aria-label="Current HP"
+                        className={numberInput}
+                    />
+                    <span className="text-zinc-500">/</span>
+                    <input
+                        value={maxHp}
+                        onChange={e => setMaxHp(e.target.value)}
+                        onBlur={saveHp}
+                        onKeyDown={e => e.key === "Enter" && saveHp()}
+                        inputMode="numeric"
+                        aria-label="Max HP"
+                        placeholder="max"
+                        className={numberInput}
+                    />
+                    {token.maxHp != null && (
+                        <span className="flex gap-0.5">
+                            {[-5, -1, 1, 5].map(delta => (
+                                <button key={delta} type="button" onClick={() => changeHp(delta)} className={small}>
+                                    {delta > 0 ? `+${delta}` : delta}
+                                </button>
+                            ))}
+                        </span>
+                    )}
+                </div>
+            ) : isOwn && token.hp != null ? (
+                <p className="text-zinc-600 dark:text-zinc-400">HP {token.hp} / {token.maxHp}</p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-1">
+                {token.conditions.length === 0 && !canEditConditions && <span className="text-zinc-500">No conditions</span>}
+                {token.conditions.map(name => (
+                    <span key={name} className="flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                        {name}
+                        {canEditConditions && (
+                            <button
+                                type="button"
+                                onClick={() => onUpdate({ conditions: token.conditions.filter(existing => existing !== name) })}
+                                aria-label={`Remove ${name}`}
+                                className="rounded-full hover:text-red-600"
+                            >
+                                <X size={11} />
+                            </button>
+                        )}
+                    </span>
+                ))}
+                {canEditConditions && (
+                    <form
+                        onSubmit={e => { e.preventDefault(); addCondition(condition); }}
+                        className="flex gap-1"
+                    >
+                        <input
+                            value={condition}
+                            onChange={e => setCondition(e.target.value)}
+                            list="mk-conditions"
+                            maxLength={30}
+                            placeholder="Add condition"
+                            aria-label="Add a condition"
+                            className="w-28 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                        />
+                        <datalist id="mk-conditions">
+                            {COMMON_CONDITIONS.map(name => <option key={name} value={name} />)}
+                        </datalist>
+                    </form>
+                )}
+            </div>
+
+            {isGm && (
+                <div className="flex flex-wrap items-center gap-1">
+                    <button type="button" onClick={() => onUpdate({ hidden: !token.hidden })} className={`${small} flex items-center gap-1`}>
+                        {token.hidden ? <><Eye size={12} /> Reveal</> : <><EyeOff size={12} /> Hide</>}
+                    </button>
+                    <button type="button" onClick={() => onUpdate({ locked: !token.locked })} className={`${small} flex items-center gap-1`}>
+                        {token.locked ? <><Unlock size={12} /> Unlock</> : <><Lock size={12} /> Lock</>}
+                    </button>
+                    <label className="flex items-center gap-1 text-zinc-500">
+                        Size
+                        <select
+                            value={token.size}
+                            onChange={e => onUpdate({ size: Number(e.target.value) })}
+                            className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                        >
+                            {[1, 2, 3, 4, 5, 6].map(size => <option key={size} value={size}>{size}</option>)}
+                        </select>
+                    </label>
+                    <button
+                        type="button"
+                        onClick={onRemove}
+                        className={`${small} ml-auto flex items-center gap-1 text-red-600`}
+                        title="Remove from the map (Delete; Ctrl+Z undoes)"
+                    >
+                        <Trash2 size={12} /> Remove
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}

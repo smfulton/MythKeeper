@@ -1,0 +1,204 @@
+import { useRef, useState } from "react";
+
+import { TOKEN_COLORS, type MapTokenResponse, type TokenMove } from "../../../maps/tokens/token";
+
+interface Props {
+    tokens: MapTokenResponse[];
+    /** The map's size in pixels. */
+    width: number;
+    height: number;
+    /** The current zoom, so tokens never shrink below a readable size. */
+    scale: number;
+    selected: Set<number>;
+    /** Whether this user may drag the token (GM: unlocked; player: own unlocked token). */
+    canMove: (token: MapTokenResponse) => boolean;
+    onSelect: (tokenId: number, additive: boolean) => void;
+    onMoveEnd: (moves: TokenMove[]) => void;
+    /** A token to flash (picked in the panel); the key restarts the flash. */
+    pulse: { id: number; key: number } | null;
+}
+
+/** Smallest a token may look on screen, in pixels. */
+const MIN_SCREEN_SIZE = 22;
+
+/** Token diameter in map pixels for size 1 (until maps get a grid). */
+function tokenUnit(width: number, height: number): number {
+    return Math.max(16, Math.min(width, height) / 14);
+}
+
+function describe(token: MapTokenResponse): string {
+    const parts = [`${token.code} ${token.name}`];
+    if (token.hp != null && token.maxHp != null) {
+        parts.push(`${token.hp}/${token.maxHp} HP`);
+    }
+    if (token.health === "DOWN") {
+        parts.push("down");
+    } else if (token.health === "BLOODIED") {
+        parts.push("bloodied");
+    }
+    parts.push(...token.conditions);
+    if (token.hidden) {
+        parts.push("hidden from players");
+    }
+    if (token.locked) {
+        parts.push("locked");
+    }
+    return parts.join(", ");
+}
+
+/**
+ * The tokens, drawn in map pixels inside the map viewer. Press and drag to move (all selected
+ * tokens move together); a press without a drag selects (Shift adds to the selection). The new
+ * place shows at once and is saved on drop.
+ */
+export default function TokenLayer({ tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse }: Props) {
+    const drag = useRef<{ startX: number; startY: number; ids: number[]; moved: boolean; additive: boolean; tokenId: number } | null>(null);
+    const [offset, setOffset] = useState<{ ids: Set<number>; dx: number; dy: number } | null>(null);
+
+    const unit = tokenUnit(width, height);
+
+    function onPointerDown(event: React.PointerEvent<HTMLButtonElement>, token: MapTokenResponse) {
+        if (event.button !== 0 && event.pointerType === "mouse") {
+            return;
+        }
+        // Keep the map from panning.
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const group = selected.has(token.id) ? tokens.filter(t => selected.has(t.id)) : [token];
+        drag.current = {
+            startX: event.clientX,
+            startY: event.clientY,
+            ids: group.filter(canMove).map(t => t.id),
+            moved: false,
+            additive: event.shiftKey,
+            tokenId: token.id
+        };
+    }
+
+    function onPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+        const current = drag.current;
+        if (!current) {
+            return;
+        }
+        event.stopPropagation();
+        const dx = (event.clientX - current.startX) / scale;
+        const dy = (event.clientY - current.startY) / scale;
+        if (!current.moved && Math.hypot(event.clientX - current.startX, event.clientY - current.startY) > 4) {
+            current.moved = true;
+            if (!selected.has(current.tokenId)) {
+                onSelect(current.tokenId, false);
+            }
+        }
+        if (current.moved && current.ids.length > 0) {
+            setOffset({ ids: new Set(current.ids), dx, dy });
+        }
+    }
+
+    function onPointerUp(event: React.PointerEvent<HTMLButtonElement>) {
+        const current = drag.current;
+        drag.current = null;
+        if (!current) {
+            return;
+        }
+        event.stopPropagation();
+        if (!current.moved) {
+            onSelect(current.tokenId, current.additive);
+        } else if (offset && current.ids.length > 0 && event.type !== "pointercancel") {
+            const moves = tokens
+                .filter(token => offset.ids.has(token.id))
+                .map(token => ({
+                    id: token.id,
+                    x: Math.min(1, Math.max(0, token.x + offset.dx / width)),
+                    y: Math.min(1, Math.max(0, token.y + offset.dy / height)),
+                    version: token.version
+                }));
+            onMoveEnd(moves);
+        }
+        setOffset(null);
+    }
+
+    return (
+        <>
+            {tokens.map(token => {
+                const diameter = Math.max(unit * token.size, MIN_SCREEN_SIZE / scale);
+                const moving = offset?.ids.has(token.id);
+                const left = token.x * width + (moving ? offset!.dx : 0);
+                const top = token.y * height + (moving ? offset!.dy : 0);
+                const colors = TOKEN_COLORS[token.kind];
+                const isSelected = selected.has(token.id);
+                const down = token.health === "DOWN";
+                const movable = canMove(token);
+
+                return (
+                    <button
+                        key={token.id}
+                        type="button"
+                        data-token={token.id}
+                        tabIndex={-1}
+                        aria-label={describe(token)}
+                        title={describe(token)}
+                        aria-pressed={isSelected}
+                        onPointerDown={event => onPointerDown(event, token)}
+                        onPointerMove={onPointerMove}
+                        onPointerUp={onPointerUp}
+                        onPointerCancel={onPointerUp}
+                        className={`absolute flex items-center justify-center rounded-full font-bold shadow-lg ${movable ? "cursor-move" : "cursor-pointer"}
+                            ${moving ? "z-20 opacity-90" : isSelected ? "z-10" : ""}`}
+                        style={{
+                            left: left - diameter / 2,
+                            top: top - diameter / 2,
+                            width: diameter,
+                            height: diameter,
+                            fontSize: diameter * 0.36,
+                            color: colors.text,
+                            background: down ? "#52525b" : colors.fill,
+                            border: `${Math.max(2, diameter * 0.07)}px ${token.hidden ? "dashed" : "solid"} ${
+                                token.health === "BLOODIED" ? "#7f1d1d" : colors.ring}`,
+                            opacity: token.hidden ? 0.55 : 1,
+                            outline: isSelected ? `${Math.max(2, 3 / scale)}px solid #a5b4fc` : undefined,
+                            outlineOffset: Math.max(1, 2 / scale),
+                            touchAction: "none"
+                        }}
+                    >
+                        {pulse?.id === token.id && (
+                            <span
+                                key={pulse.key}
+                                className="token-pulse pointer-events-none absolute inset-0 rounded-full"
+                                style={{ border: `${Math.max(2, 3 / scale)}px solid ${colors.ring}` }}
+                            />
+                        )}
+                        <span className={down ? "line-through" : ""}>{token.code}</span>
+
+                        {token.health === "BLOODIED" && (
+                            <span
+                                className="absolute rounded-full bg-red-700 ring-1 ring-white"
+                                style={{ width: diameter * 0.22, height: diameter * 0.22, left: -diameter * 0.04, top: -diameter * 0.04 }}
+                                aria-hidden
+                            />
+                        )}
+                        {token.locked && (
+                            <span
+                                className="absolute flex items-center justify-center rounded-full bg-zinc-900 text-white"
+                                style={{ width: diameter * 0.3, height: diameter * 0.3, right: -diameter * 0.06, bottom: -diameter * 0.06, fontSize: diameter * 0.18 }}
+                                aria-hidden
+                            >
+                                🔒
+                            </span>
+                        )}
+                        {token.conditions.length > 0 && (
+                            <span className="absolute flex gap-[2%]" style={{ top: -diameter * 0.12, right: 0 }} aria-hidden>
+                                {token.conditions.slice(0, 4).map(condition => (
+                                    <span
+                                        key={condition}
+                                        className="rounded-full bg-amber-300 ring-1 ring-zinc-900"
+                                        style={{ width: diameter * 0.16, height: diameter * 0.16 }}
+                                    />
+                                ))}
+                            </span>
+                        )}
+                    </button>
+                );
+            })}
+        </>
+    );
+}

@@ -18,6 +18,10 @@ import com.seanfulton.MythKeeper.common.exception.CampaignNotFoundException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import org.springframework.context.ApplicationEventPublisher;
+
+import com.seanfulton.MythKeeper.common.storage.StoredFileCleanup;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -32,6 +36,8 @@ public class CampaignService {
     private final CampaignRepository campaignRepository;
 
     private final CampaignMemberRepository campaignMemberRepository;
+
+    private final ApplicationEventPublisher events;
 
     /** A campaign together with the requesting user's role in it. */
     public record CampaignAccess(Campaign campaign, CampaignRole role) {
@@ -107,8 +113,10 @@ public class CampaignService {
         CampaignAccess access = getAccess(id, user);
         access.requireOwner();
 
-        // Bulk delete: ON DELETE CASCADE removes members, invites, characters, sessions, NPCs, locations and quests.
+        // Bulk delete: ON DELETE CASCADE removes members, invites, characters, sessions, NPCs, locations,
+        // quests, maps and live sessions. Uploaded files are deleted once that has committed.
         campaignRepository.deleteCampaignById(access.campaign().getId());
+        events.publishEvent(StoredFileCleanup.folderAfterCommit("campaigns/" + access.campaign().getId() + "/"));
     }
 
     /**

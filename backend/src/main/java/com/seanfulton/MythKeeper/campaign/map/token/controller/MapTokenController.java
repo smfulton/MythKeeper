@@ -1,0 +1,126 @@
+package com.seanfulton.MythKeeper.campaign.map.token.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.seanfulton.MythKeeper.campaign.map.token.dto.AddTokensRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.MoveTokensRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.RestoreTokenRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.UpdateTokenRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
+import com.seanfulton.MythKeeper.campaign.service.CampaignService;
+import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.user.entity.User;
+import com.seanfulton.MythKeeper.user.service.UserService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+@Tag(name = "Map tokens", description = "Tokens on a map: the GM places and manages them; players see and move their own on the map shown live")
+@RestController
+@RequestMapping("/api/v1/campaigns/{campaignId}/maps/{mapId}/tokens")
+@RequiredArgsConstructor
+public class MapTokenController {
+
+    private final MapTokenService tokenService;
+
+    private final CampaignService campaignService;
+
+    private final UserService userService;
+
+    @Operation(summary = "A map's tokens (OWNER/DM: all, with HP; players: the shown map's visible tokens)")
+    @GetMapping
+    public List<MapTokenResponse> list(@PathVariable Long campaignId, @PathVariable Long mapId, Authentication authentication) {
+        User user = currentUser(authentication);
+        return tokenService.list(mapId, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Place a character, an NPC, or enemies (count 1..20) (OWNER/DM)")
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<MapTokenResponse> add(
+            @PathVariable Long campaignId,
+            @PathVariable Long mapId,
+            @Valid @RequestBody AddTokensRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return tokenService.add(mapId, request, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Move tokens (OWNER/DM: any unlocked token; players: their own character's)")
+    @PutMapping("/positions")
+    public List<MapTokenResponse> move(
+            @PathVariable Long campaignId,
+            @PathVariable Long mapId,
+            @Valid @RequestBody MoveTokensRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return tokenService.move(mapId, request, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Change a token: name, hidden, locked, size, rotation, HP, conditions (players: their own token's conditions)")
+    @PatchMapping("/{tokenId}")
+    public MapTokenResponse update(
+            @PathVariable Long campaignId,
+            @PathVariable Long mapId,
+            @PathVariable Long tokenId,
+            @RequestBody UpdateTokenRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return tokenService.update(mapId, tokenId, request, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Remove a token (OWNER/DM)")
+    @DeleteMapping("/{tokenId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable Long campaignId, @PathVariable Long mapId, @PathVariable Long tokenId, Authentication authentication) {
+        tokenService.remove(mapId, tokenId, access(campaignId, currentUser(authentication)));
+    }
+
+    @Operation(summary = "Remove every token and restart the numbers (OWNER/DM)")
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void clear(@PathVariable Long campaignId, @PathVariable Long mapId, Authentication authentication) {
+        tokenService.clear(mapId, access(campaignId, currentUser(authentication)));
+    }
+
+    @Operation(summary = "Put a removed token back with its old number (OWNER/DM; the undo)")
+    @PostMapping("/restore")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MapTokenResponse restore(
+            @PathVariable Long campaignId,
+            @PathVariable Long mapId,
+            @Valid @RequestBody RestoreTokenRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return tokenService.restore(mapId, request, access(campaignId, user), user);
+    }
+
+    private CampaignAccess access(Long campaignId, User user) {
+        return campaignService.getAccess(campaignId, user);
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userService.getUserEntityByUsername(authentication.getName());
+    }
+}

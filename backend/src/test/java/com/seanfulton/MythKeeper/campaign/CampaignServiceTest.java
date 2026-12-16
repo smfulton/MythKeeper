@@ -33,6 +33,7 @@ class CampaignServiceTest {
 
     @Mock private CampaignRepository campaignRepository;
     @Mock private CampaignMemberRepository memberRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher events;
 
     @InjectMocks
     private CampaignService service;
@@ -96,6 +97,8 @@ class CampaignServiceTest {
         service.deleteCampaign(10L, owner);
 
         verify(campaignRepository).deleteCampaignById(10L);
+        // The campaign's uploaded files go too, once the delete has committed.
+        verify(events).publishEvent(com.seanfulton.MythKeeper.common.storage.StoredFileCleanup.folderAfterCommit("campaigns/10/"));
     }
 
     private void memberIs(User user, CampaignRole role) {

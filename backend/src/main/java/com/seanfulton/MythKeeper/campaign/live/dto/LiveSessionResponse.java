@@ -10,5 +10,7 @@ public record LiveSessionResponse(
         String sessionTitle,
         String startedByName,
         LocalDateTime startedAt,
-        LocalDateTime endedAt
+        LocalDateTime endedAt,
+        /** The map the players see, or null. */
+        LiveMapResponse activeMap
 ) {}

@@ -1,0 +1,86 @@
+import type { MapTokenResponse, TokenMove } from "../../maps/tokens/token";
+import type { LiveMessageResponse } from "../types/live";
+
+/** Adds messages, skipping ones already shown (a message can arrive both from the POST and the socket). */
+export function mergeMessages(existing: LiveMessageResponse[], incoming: LiveMessageResponse[]): LiveMessageResponse[] {
+    const byId = new Map(existing.map(message => [message.id, message]));
+    for (const message of incoming) {
+        byId.set(message.id, message);
+    }
+    return [...byId.values()].sort((a, b) => a.id - b.id);
+}
+
+const KIND_ORDER = { PC: 0, NPC: 1, ENEMY: 2 } as const;
+
+/** Adds or replaces tokens; an older copy (lower version) never overwrites a newer one. Sorted P, N, E. */
+export function upsertTokens(existing: MapTokenResponse[], incoming: MapTokenResponse[]): MapTokenResponse[] {
+    const byId = new Map(existing.map(token => [token.id, token]));
+    for (const token of incoming) {
+        const current = byId.get(token.id);
+        if (!current || token.version >= current.version) {
+            byId.set(token.id, token);
+        }
+    }
+    return [...byId.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.number - b.number);
+}
+
+/** A rectangle in fractions of the map (0..1), x1 ≤ x2 and y1 ≤ y2. */
+export interface MapBox {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+}
+
+/** The ids of the tokens whose centre is inside the box. */
+export function tokensInBox(tokens: MapTokenResponse[], box: MapBox): number[] {
+    return tokens
+        .filter(token => token.x >= box.x1 && token.x <= box.x2 && token.y >= box.y1 && token.y <= box.y2)
+        .map(token => token.id);
+}
+
+/** Click selects one; Shift-click adds or takes away. */
+export function toggleSelection(current: Set<number>, tokenId: number, additive: boolean): Set<number> {
+    if (!additive) {
+        return new Set([tokenId]);
+    }
+    const next = new Set(current);
+    if (next.has(tokenId)) {
+        next.delete(tokenId);
+    } else {
+        next.add(tokenId);
+    }
+    return next;
+}
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Arrow-key moves for the tokens: a small step, or a big one with Shift. Kept on the map. */
+export function nudge(tokens: MapTokenResponse[], key: string, big: boolean): TokenMove[] {
+    const step = big ? 0.025 : 0.005;
+    const dx = key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
+    const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
+    return tokens.map(token => ({ id: token.id, x: clamp(token.x + dx), y: clamp(token.y + dy), version: token.version }));
+}
+
+/** Tab / Shift+Tab: the next (or previous) token after the last selected one, wrapping round. */
+export function nextTokenId(tokens: MapTokenResponse[], lastSelectedId: number | null, backwards: boolean): number | null {
+    if (tokens.length === 0) {
+        return null;
+    }
+    const index = lastSelectedId == null ? -1 : tokens.findIndex(token => token.id === lastSelectedId);
+    const step = backwards ? -1 : 1;
+    const start = index === -1 && backwards ? 0 : index;
+    return tokens[(start + step + tokens.length) % tokens.length].id;
+}
+
+/** A steady colour per person, so a table can tell whose ping is whose. */
+export const PING_COLORS = ["#f59e0b", "#22c55e", "#3b82f6", "#ec4899", "#a855f7", "#14b8a6", "#f97316", "#eab308"];
+
+export function pingColor(username: string): string {
+    let hash = 0;
+    for (const char of username) {
+        hash = (hash * 31 + char.charCodeAt(0)) | 0;
+    }
+    return PING_COLORS[Math.abs(hash) % PING_COLORS.length];
+}

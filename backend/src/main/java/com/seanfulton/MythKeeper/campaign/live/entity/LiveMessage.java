@@ -42,13 +42,30 @@ public class LiveMessage {
     @Column(columnDefinition = "TEXT")
     private String text;
 
-    @Column(length = 100)
+    @Column(length = 500)
     private String rollExpression;
 
     private Integer rollTotal;
 
     @Column(columnDefinition = "TEXT")
     private String rollBreakdown;
+
+    /** Every die of every roll, as JSON ({@code RollDetail}); null for older messages and plain chat. */
+    @Column(columnDefinition = "TEXT")
+    private String rollDetail;
+
+    /** A whisper's recipient. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "recipient_id")
+    private User recipient;
+
+    /** Shown instead of the author's name: a character or NPC. Null means the author themself. */
+    @Column(length = 150)
+    private String speakerName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private SpeakerKind speakerKind;
 
     @Column(nullable = false)
     private LocalDateTime createdAt;

@@ -15,8 +15,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.event.MemberRemovedEvent;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
@@ -34,6 +36,7 @@ class CampaignMemberServiceTest {
 
     @Mock private CampaignService campaignService;
     @Mock private CampaignMemberRepository memberRepository;
+    @Mock private ApplicationEventPublisher events;
 
     @InjectMocks
     private CampaignMemberService service;
@@ -120,6 +123,8 @@ class CampaignMemberServiceTest {
         service.removeMember(10L, "player", dm);
 
         verify(memberRepository).delete(target);
+        // So their open live connections get closed.
+        verify(events).publishEvent(new MemberRemovedEvent(10L, "player"));
     }
 
     @Test
@@ -130,6 +135,7 @@ class CampaignMemberServiceTest {
 
         assertThrows(ForbiddenException.class, () -> service.removeMember(10L, "dm2", dm));
         verify(memberRepository, never()).delete(any());
+        verify(events, never()).publishEvent(any(Object.class));
     }
 
     @Test

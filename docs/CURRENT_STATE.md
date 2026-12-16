@@ -25,11 +25,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
-| Live session (`/campaigns/{id}/live`: real-time chat over WebSocket, `/roll` and `/gmroll` dice, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
+| Live session (`/campaigns/{id}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
+| Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0), 2 (map uploads: a GM-only Maps panel in the campaign) and 3 (the tabletop screen: party panel, shared map with pan and zoom, chat dock) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 157 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
+| Tests | 🟡 235 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); 17 frontend unit tests (Vitest) for the tabletop's logic. No component tests yet |
 
 ---
 
@@ -54,7 +55,9 @@ com.seanfulton.MythKeeper
 ├── user/        UserController (/me), UserService, User entity
 ├── campaign/    Campaign, CampaignMember, CampaignInvite + controllers/services
 │   └── character/   PlayerCharacter CRUD (nested under a campaign)
+│   └── map/         Map images (upload, list, image, rename, delete)
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
+    └── storage/     StorageService (local disk under app.storage.dir), ImageInspector, file clean-up after commit
 ```
 
 **Authorization model.** Every campaign-scoped request goes through
@@ -145,7 +148,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | DELETE | `/campaigns/{id}` | OWNER; cascades members, invites, characters |
 | GET | `/campaigns/{id}/members` | Member only |
 | PATCH | `/campaigns/{id}/members/{username}` | OWNER; `{role: DM\|PLAYER}`; the owner's role is fixed |
-| DELETE | `/campaigns/{id}/members/{username}` | Remove a member, or your own username to leave → **204**. Their characters stay. |
+| DELETE | `/campaigns/{id}/members/{username}` | Remove a member, or your own username to leave → **204**. Their characters stay. Their open live connections are closed, so they stop hearing the table at once. |
 | GET | `/campaigns/{id}/invites` | OWNER/DM; active (unexpired) invites |
 | POST | `/campaigns/{id}/invites` | OWNER/DM; optional `{role, expiresInDays(1–30)}`, defaults PLAYER / 7 days; DM invites owner only |
 | DELETE | `/campaigns/{id}/invites/{inviteId}` | OWNER/DM (DM invites: owner only) → **204** |
@@ -175,31 +178,55 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/quests/{qid}` | A GM_ONLY quest → 404 for players |
 | PUT | `/campaigns/{id}/quests/{qid}` | OWNER/DM; null status/visibility keeps the value; `giverNpcId`/`locationId` always applied (null clears) |
 | DELETE | `/campaigns/{id}/quests/{qid}` | OWNER/DM → **204** |
+| GET | `/campaigns/{id}/maps` | OWNER/DM: every map, by name. Players get `[]` (they see only the map shown live) |
+| POST | `/campaigns/{id}/maps` | OWNER/DM → **201**; multipart `file` (PNG, JPEG or WebP by its bytes; ≤15 MB → else **413**; ≤8192 × 8192), optional `name` (default: the file name) and `locationId` (same campaign, else 400) |
+| GET | `/campaigns/{id}/maps/{mid}` | OWNER/DM; players only while it is the shown map of the running live session, else 404 |
+| GET | `/campaigns/{id}/maps/{mid}/image` | As above. The picture, `nosniff`, cached privately for 7 days. Fetch it with the token as a blob |
+| PUT | `/campaigns/{id}/maps/{mid}` | OWNER/DM; `{name, locationId}` (null clears the location) |
+| DELETE | `/campaigns/{id}/maps/{mid}` | OWNER/DM → **204**; if it is the shown map, it is taken down for everyone first (MAP_CHANGED); the file is deleted after the commit |
 | GET | `/campaigns/{id}/live` | Member. `{session, messages}`: the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
 | POST | `/campaigns/{id}/live` | OWNER/DM → **201**; `{gameSessionId?, title?}`. Continues that session log entry, or creates the next numbered one. Already running → 409; a GM-only entry → 400 |
 | POST | `/campaigns/{id}/live/end` | OWNER/DM → **204** |
-| POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text}` (≤2000). Not running → 409. See the command table below |
+| POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text, speakAs?}` (≤2000). `speakAs` is `{kind: USER\|CHARACTER\|NPC, id}`: your own character, or (OWNER/DM) an NPC; else 403. Not running → 409. See the command table below |
+| GET | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM: all. Players: only for the shown map of the running session (else 404), without hidden tokens; HP only on their own character |
+| POST | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **201**; `{kind, characterId \| npcId \| name, count (enemies, 1–20), x, y, maxHp, hp, hidden}`. Numbers P1, N1, E1… per map; a character or NPC already on the map → 409 |
+| PUT | `/campaigns/{id}/maps/{mid}/tokens/positions` | `{moves: [{id, x, y, version}]}` (≤100). GM: any unlocked token; player: own unhidden character token on the shown map. Locked → 409 |
+| PATCH | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | GM: `{name (enemies), hidden, locked, size, rotation, hp, maxHp, clearHp, conditions}`; a player: `conditions` on their own token only |
+| DELETE | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | OWNER/DM → **204** |
+| DELETE | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **204**; clears the map and restarts numbering |
+| POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo); a number in use or never given out → 409 |
+| POST | `/campaigns/{id}/live/ping` | Members → **204**; `{mapId, x, y}` (fractions 0..1). The shown map pings the table (PING); a GM's other map pings GMs only; a player on any other map → 404. 5 per 3 s per user, then **429**. Not stored |
+| POST | `/campaigns/{id}/live/view` | OWNER/DM → **204**; `{mapId, x, y, zoom}` ("look here"; zoom 0.25–32 × fit). Only for the shown map (else 409). Sends VIEW to the table. 2 per second. Not stored |
+| PUT | `/campaigns/{id}/live/map` | OWNER/DM; `{mapId}` shows that map to the table, `null` puts it away. Sends MAP_CHANGED and a chat line (not when nothing changes). Not running → 409; a map from elsewhere → 400. The session (in GET `/live` and every session event) carries `activeMap: {id, name, width, height}` |
+| GET | `/campaigns/{id}/live/speakers` | Member. Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC |
 
 ### Live session commands and who reads them
 
 | Typed | Stored as | Who can read it | Side effect |
 |---|---|---|---|
-| plain text | CHAT | everyone | |
-| `/roll 1d20+5 Perception` (`/r`) | ROLL | everyone | rolled on the server |
+| plain text (may hold `[[1d20+5]]` inline rolls) | CHAT | everyone | inline rolls rolled on the server |
+| `/me draws a sword` (`/emote`) | EMOTE | everyone | |
+| `/roll 1d20+5 1d20+5 Attack` (`/r`) | ROLL | everyone | rolled on the server; several rolls and `3x1d20+5` repeats, at most 10 |
 | `/gmroll …` (`/gr`) | ROLL, audience GM | OWNER, DMs and the roller | |
+| `/selfroll …` (`/sr`) | ROLL, audience AUTHOR | **the roller only** | |
+| `/w Pip …`, `/w "Two Words" …` (`/whisper`) | CHAT, audience WHISPER | **the sender and the recipient only**: not the DM | name = username, display name or its first word, or a character they play; unclear → 400 |
+| `/w gm …` | CHAT, audience GM | OWNER, DMs and the sender | |
 | `/note …` | PRIVATE_NOTE | **the author only**: not even the DM | |
 | `/pubnote …` | PUBLIC_NOTE | everyone | appended to the entry's summary as "Name: text" |
 | `/dmnote …` | DM_NOTE (OWNER/DM only, else 403) | OWNER and DMs | appended to the entry's GM notes |
 
 Dice: `NdS` terms joined by `+`/`-`, plus numbers; `d%` = d100; `khK`/`klK` keep the highest/lowest K
-(`2d20kh1` advantage, `4d6kh3`). At most 100 dice per term, 200 in all, 1000 sides, 20 terms. Text after
-the expression is the label; with no expression it rolls 1d20. Bad dice → 400 with an example.
+(`2d20kh1` advantage, `4d6kh3`). At most 100 dice per term, 200 in all, 1000 sides, 20 terms, 10 rolls
+per command or message. Text after the rolls is the label (it may start with a number, since every roll
+must contain dice); with no roll it rolls 1d20. Bad dice → 400 with an example. Every die is stored in
+`rollDetail` (`{rolls: [{expression, total, breakdown, terms: [{type, sign, count, sides, keep, value,
+dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is exactly one roll.
 
 **WebSocket.** STOMP over a plain WebSocket at `ws://<host>:8080/ws` (`VITE_WS_URL` overrides the
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE, campaignId, session, message}` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|PING|VIEW, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 
@@ -217,6 +244,10 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V9 | `location` (+ `npc.location_id`) | parent_id (self-reference), name, type, description, gm_notes, visibility, created_by; `npc.location_id` is SET NULL when its location is deleted |
 | V10 | `quest` | title, status, reward, description, gm_notes, visibility, giver_npc_id and location_id (both SET NULL), created_by; cascades with the campaign |
 | V11 | `live_session`, `live_message` | live_session: campaign_id, game_session_id (both CASCADE), started_by (SET NULL), started_at, ended_at; at most one running per campaign (partial unique index). live_message: kind, audience (TABLE / GM / AUTHOR), text, roll_expression / roll_total / roll_breakdown, author_id (SET NULL) |
+| V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
+| V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
+| V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
+| V15 | `map_token` (+ `campaign_map.next_*_number`) | map_id, kind (PC / NPC / ENEMY), number (unique per map and kind), player_character_id or npc_id (CASCADE; each at most once per map), name (enemies), x / y (fractions 0..1), size 1..6, rotation, hidden, locked, hp, max_hp, conditions (newline-separated), version; cascades with the map |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it
@@ -237,7 +268,8 @@ transaction commits. The in-memory broker suits one server; several servers woul
 3. `cd backend && ./mvnw spring-boot:run` → http://localhost:8080/api/health
 4. `cd frontend && npm install && npm run dev` → http://localhost:5173
    (set `VITE_API_URL` in `frontend/.env.local` to point the UI at another API).
-5. Tests: `./mvnw test`. **The context-load test needs the local Postgres running.**
+5. Uploaded map images go to `backend/uploads/` (gitignored; `app.storage.dir` changes it).
+6. Tests: `./mvnw test`. **The context-load test needs the local Postgres running.**
 
 ---
 
@@ -292,5 +324,6 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | 7 | ~~The header always says "Dashboard"; dashboard counts hard-coded to 0~~ ✅ Resolved: per-route titles and `/users/me/summary`. | — |
 | 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
 | 9 | README previously advertised Swagger, TanStack Query, Material UI and Spring Boot 3, none of which are in the project. | README corrected. Swagger is now installed. |
-| 10 | Frontend tests: the `src/tests/` folder is empty, and there is no test runner. | Add Vitest + Testing Library. |
+| 10 | ~~Frontend tests: no test runner~~ 🟡 Vitest is set up (`npm test`, in CI) with tests for the tabletop's logic. Still no component tests, and the empty `src/tests/` folder is unused. | Add Testing Library and component tests (X.5). |
+| 12 | `npm audit` reports 20 advisories in existing dependencies (including axios, react-router and vite; one critical). They predate the tabletop branch. | Run `npm audit fix` on its own branch and retest. |
 | 11 | Local data: the review smoke test created `smoke_*` and `ui_tester_1214` users, three leftover "Smoke Campaign" rows, and a "Lost Mines Test" campaign in the local DB. | Ignore, or reset the DB. |

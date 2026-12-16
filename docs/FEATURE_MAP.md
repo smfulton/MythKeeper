@@ -1,6 +1,6 @@
 # MythKeeper: Feature Map & Build Plan
 
-_Companion to [CURRENT_STATE.md](CURRENT_STATE.md). Updated 2026-12-14._
+_Companion to [CURRENT_STATE.md](CURRENT_STATE.md) and [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md). Updated 2026-12-14._
 
 Legend: ✅ done · 🔨 in progress · ⬜ planned · 💡 stretch
 
@@ -8,12 +8,20 @@ The phases are ordered by dependency. Each one ships a vertical slice: migration
 service with permission rules → controller → frontend service/types → UI → tests.
 
 ```
-Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Play content ───► Phase 3  World ───► Phase 4  Table tools
-(auth, campaigns,        (roles, members, invites,   (sessions, NPCs,           (locations,         (initiative, dice,
- characters) ✅           dashboard, API docs)        quests)                    maps, lore links)   encounters, AI)
-                                 │
-                                 └──► Phase X  Platform (CI, Docker, tests, security), runs alongside every phase
+Phase 0 Foundation ✅ ─► Phase 1 Campaign core ✅ ─► Phase 2 Play content ✅ ─► Phase 3 World
+                                                                                  │
+            ┌─────────────────────────────────────────────────────────────────────┘
+            ▼
+Phase 4 Live play (live session ✅, tabletop 🔨, combat, map tools)
+            │
+            ├─► Phase 5 Characters (sheet engine, presets: 5e first)  ─► Phase 6 Compendium ⏸ on hold
+            │
+            └─► Phase 7 Running the campaign (scheduling, notifications, loot, journals)
+
+Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 ```
+
+**The live tabletop has its own detailed plan: [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md).**
 
 ---
 
@@ -55,22 +63,138 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 | # | Feature | Notes |
 |---|---|---|
 | 3.1 | ✅ **Locations & regions** | Self-referencing `location(parent_id)` tree with types; NPCs link to it (quests will too) |
-| 3.2 | **Image uploads** | NPC portraits and maps. Start with local disk/S3-compatible storage behind a `StorageService` interface |
-| 3.3 | **Maps** | A location can have a map image; 💡 pins linking to child locations |
-| 3.4 | **Lore entries & links** | Generic wiki pages with `[[links]]` between entities |
-| 3.5 | 💡 Relationship graph | NPC ↔ NPC / faction edges, visualized |
-| 3.6 | 💡 Timeline | Sessions and events on an in-world calendar |
+| 3.2 | ✅ **Image uploads** | Built in the tabletop branch (M2) behind a `StorageService` interface; local disk first, S3-compatible later (X.11). Then reused for NPC portraits, character portraits, location images and handouts |
+| 3.3 | ✅ **Maps** | Built in the tabletop branch (M2): a GM-only Maps panel; a map can link to a location. 💡 Pins on a map linking to child locations, NPCs and notes |
+| 3.4 | **Lore entries & links** | Generic wiki pages with `[[links]]` between entities, and a markdown editor shared by every long text field |
+| 3.5 | **Factions & organisations** | Name, goals, members (NPCs, characters), reputation with the party, GM notes, visibility |
+| 3.6 | **Items & magic items (campaign)** | Unique items in the world: who holds it, where it is, its history. Feeds party loot (7.3) |
+| 3.7 | 💡 Relationship graph | NPC ↔ NPC / faction edges, visualized |
+| 3.8 | 💡 Timeline & in-world calendar | Sessions and events on the campaign's own calendar; custom months and weekdays |
 
-## Phase 4: Table tools
+## Phase 4: Live play
 
 | # | Feature | Notes |
 |---|---|---|
-| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`) used by `/roll` and `/gmroll` |
-| 4.6 | ✅ **Live session** | The GM starts it from a session log entry (or the next new one). Real-time chat over STOMP/WebSocket, dice, and notes: `/note` private (not even the DM), `/pubnote` to the table and the summary, `/dmnote` GM only and into the GM notes. Follow-ups: view a past session's chat, chat/roll on a 💡 virtual tabletop built on 3.3 maps, initiative (4.3) inside the live view |
-| 4.2 | Encounters & monsters | Monster stat blocks, encounter = monsters + notes |
-| 4.3 | Initiative tracker | Per-encounter turn order, HP, conditions. 💡 Live updates over WebSocket |
-| 4.4 | 💡 AI NPC generator | Calls an LLM API to draft an NPC into the NPC form |
-| 4.5 | 💡 PDF export, notifications | |
+| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`). Version 2 ✅ (tabletop M1): several rolls per command, `3x`, inline `[[ ]]`, d2 and d12, drawn dice, tray, advantage toggles. Version 3 with the presets that need it: success counting, roll-under, exploding dice, Fate dice, result bands (see Phase 5) |
+| 4.6 | ✅ **Live session** | Started from a session log entry. Real-time chat over STOMP/WebSocket, `/roll`, `/gmroll`, `/note` (private), `/pubnote` (summary), `/dmnote` (GM notes) |
+| 4.7 | ✅ **Live tabletop** | Shared map with numbered tokens (P1 / N1 / E1), collapsible Players / NPCs / Enemies panel, chat dock, hidden tokens, enemy HP and conditions, pings, "look here", whispers, emotes, speak-as. Built on `feature/live-tabletop` (M1–M6). See [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
+| 4.3 | **Initiative tracker** | In the tabletop's left panel: roll initiative for tokens (using the sheet's `initiative` role once Phase 5 exists, a typed roll before that), sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players. Some systems have no initiative order, so the tracker can be switched off per campaign |
+| 4.8 | **Grid & measuring** | Square grid (hex later), cell size and offset fitted to the map, snapping, scale (5 ft per square), ruler, area shapes (cone, circle, line, cube), token sizes (the size column exists from 4.7) |
+| 4.9 | **Fog of war** | The GM reveals and hides areas by hand; players see only revealed areas |
+| 4.10 | **Drawing & text on the map** | Freehand, shapes and text; GM-only or shared; clear all |
+| 4.11 | **Custom token images** | Upload a token picture (reuses 3.2) or use the character's or NPC's portrait; a border colour per group keeps the P / N / E coding |
+| 4.12 | **Handouts** | The GM shows an image or text to everyone or to chosen players during a session; kept in a handouts list afterwards |
+| 4.13 | **Safety tools** | Lines and veils set in session zero (shown to the table), and an anonymous X-card button in the live view that only tells the GM "someone tapped it" |
+| 4.14 | **Session chat log & recap** | Read a past live session's chat and rolls from its session log entry; draft the summary from its `/pubnote` lines |
+| 4.2 | (moved to 6.2) | Encounters and monsters are part of the compendium phase |
+| 4.4 | 💡 AI helpers | Draft an NPC, a tavern, a session recap or loot with an LLM, always as a draft the GM edits |
+| 4.5 | (moved) | PDF export is 7.8; notifications are 7.2 |
+| 4.15 | 💡 Dynamic lighting & vision | Walls, doors, light sources, darkvision |
+| 4.16 | 💡 Ambient audio | GM playlists that play for everyone |
+| 4.17 | 💡 3D dice | Optional physics dice on top of the 2D dice |
+| 4.18 | **Voice channel link** | A Discord or other voice link on the campaign, one click from the live view. Built-in voice and video is not planned |
+
+## Phase 5: Characters (system-agnostic sheets)
+
+The sheet is not hard-wired to one game. A **sheet template** describes the fields, sections, formulas
+and rolls of a game system; a character stores its template and its values. MythKeeper ships
+**presets** (ready-made templates), starting with a 5th Edition fantasy preset, and users can build
+**custom** templates.
+
+**How templates work**
+- **Field types:** number, text, long text, checkbox, ability score (with its modifier), skill (with a
+  proficiency level), resource (current / max, e.g. HP, spell slots, stress), track (a row of boxes,
+  e.g. death saves, harm), list or table (attacks, inventory, spells), and a calculated value.
+- **Formulas:** calculated fields and rolls can use other fields, e.g. `1d20 + @dex_mod + @prof` or
+  `@level * 2`. Clicking a rollable field rolls into the live chat.
+- **Roles:** a template marks which of its fields play common parts, so the rest of the app works
+  with any system: `hp` (token HP bars), `defense` (AC or its equivalent), `initiative` (the roll the
+  initiative tracker uses), `speed`, and a short `summary` line for the GM's party view.
+- **Versions:** a template has a version; a character keeps working when its template changes, and new
+  fields start empty.
+
+| # | Feature | Notes |
+|---|---|---|
+| 5.1 | **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost |
+| 5.2 | **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below) |
+| 5.3 | **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so |
+| 5.4 | **Play tracking** | Resources and tracks used and recovered during play; rests defined by the template (5e: short and long rest) |
+| 5.5 | **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system |
+| 5.6 | **Review of other systems** | Before more presets: study the sheets of popular systems and note what the engine needs (see the list below). Output: a short doc per system and any new field or dice types |
+| 5.7 | **More presets** | Built from 5.6, most likely: Pathfinder 2e, Call of Cthulhu style percentile, Blades in the Dark style action ratings, Powered by the Apocalypse style moves, Fate, Savage Worlds, Daggerheart |
+| 5.8 | **Custom sheet builder** | Copy a preset or start blank; add sections and fields; preview while editing; share a template within a campaign. Built-in help explains each field type by comparing it with the 5e preset ("a *track* is like 5e death saves", "a *resource* is like HP or spell slots") |
+| 5.9 | **Level-up & history** | A change log of the sheet; level-up steps defined by the template where the system has levels |
+| 5.10 | 💡 Sheet sharing, print & export | Read-only share link, print or PDF (with 7.8), export and import templates as JSON |
+
+**Systems to review in 5.6** and what each tests in the engine:
+
+| System style | What the engine must handle |
+|---|---|
+| Pathfinder 2e | Proficiency ranks (trained → legendary) that add level; three actions; many conditions with values (frightened 2) |
+| Call of Cthulhu style | Percentile skills, roll-under with hard (½) and extreme (⅕) successes, sanity and luck resources, bonus / penalty dice |
+| Blades in the Dark style | Action ratings as dice pools, take the highest d6, stress and trauma tracks, harm boxes, crew sheet |
+| Powered by the Apocalypse style | 2d6 + stat with 6- / 7–9 / 10+ result bands, moves as text with rolls, a few stats |
+| Fate | Fate dice (4dF), aspects as text, skill ladder, stress boxes and consequences |
+| Savage Worlds | Die-type traits (d4–d12), exploding dice, the wild die, wounds and fatigue |
+| Daggerheart | Duality dice (hope and fear d12s), domain cards, thresholds |
+| Vampire / World of Darkness style | d10 pools counting successes at 6+, hunger dice, health and willpower tracks |
+
+**What the dice roller needs for these** (added to 4.1 when the first preset that needs it is built):
+success counting (`5d10>=6`), roll-under against a target (`1d100<=@library`), exploding dice
+(`1d6!`), Fate dice (`4dF`), keep-highest pools (`3d6kh1`, already supported), and result bands
+(PbtA's 6- / 7–9 / 10+).
+
+**A note on rights (not legal advice).** Game mechanics and terms such as "Strength" or "armor class"
+are generally not protected, but rules text, setting names and trademarks are. So presets hold field
+names and formulas only, with no rules text copied from books. The 5th Edition preset is named
+generically ("5th Edition fantasy"), not with the trademarked game name. Where a system publishes an
+open licence (for example the 5e SRD under CC-BY-4.0, Pathfinder 2e under the ORC licence, Blades
+in the Dark and Fate under Creative Commons), that licence and its attribution line are recorded with the
+preset. Get proper legal advice before MythKeeper is offered as a public service.
+
+## Phase 6: Compendium & encounters ⏸ on hold
+
+On hold by decision (2026-12-14): published rules content raises rights questions, and the sheet
+engine comes first. When it resumes, it should be system-agnostic like the sheets: entries
+(monsters, items, spells) use a template from Phase 5.
+
+| # | Feature | Notes |
+|---|---|---|
+| 6.1 | ⏸ **Open-licence content** | Only content under an open licence (for example the 5e SRD, CC-BY-4.0), with its attribution |
+| 6.2 | ⏸ **Stat blocks** | Monster and NPC stat blocks built on sheet templates, rolling into chat |
+| 6.3 | ⏸ **Encounter builder** | Pick creatures, save the encounter, drop it onto a map (4.7) and into initiative (4.3). A difficulty estimate only where the system defines one |
+| 6.4 | **Homebrew** (can come earlier) | User-made creatures and items per campaign. Doesn't depend on any licence, so it may be built before 6.1–6.3 to feed enemy tokens |
+| 6.5 | ⏸ **Rules lookup** | Search entries from the live view; link them in chat and notes |
+
+## Phase 7: Running the campaign
+
+| # | Feature | Notes |
+|---|---|---|
+| 7.1 | **Scheduling** | Next session date and time (time zones), availability polls, RSVP, calendar export (`.ics`), shown on the dashboard |
+| 7.2 | **Notifications** | In-app notification list and optional email: session reminders, invites, new handouts, mentions in chat, "your turn" |
+| 7.3 | **Party loot & inventory** | Shared treasure and items, who carries what, split coins |
+| 7.4 | **XP & milestones** | Award XP or milestone levels to the party or one player, with history |
+| 7.5 | **Player journals** | Each player's own notes between sessions: private, or shared with the table |
+| 7.6 | **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template |
+| 7.7 | **"Since last session"** | A feed of what changed (new quests, NPCs met, loot) to read before playing |
+| 7.8 | **Export & backup** | Export a campaign as JSON (and import it back), and print or PDF parts of it (session log, NPCs, sheets) |
+| 7.9 | **Session zero** | House rules, tone, safety settings (4.13) and expectations in one page the players accept |
+| 7.10 | 💡 Campaign templates | Start from a template (one-shot, sandbox, published-style adventure skeleton) |
+
+## Phase 8: Accounts & community
+
+| # | Feature | Notes |
+|---|---|---|
+| 8.1 | **Password reset by email** | Needs an email service (X.12). Signed, short-lived reset links |
+| 8.2 | **Email verification & change email** | Verify on sign-up and on change; required before sending invites by email |
+| 8.3 | **Sign out everywhere & sessions** | Refresh tokens (X.7) so a password change can end other sessions |
+| 8.4 | **Sign in with Google / Discord** | OAuth on top of username and password |
+| 8.5 | 💡 Two-factor sign-in | Authenticator app codes |
+| 8.6 | **Profile** | Avatar (3.2), pronouns, time zone (used by 7.1) |
+| 8.7 | **Delete my account & download my data** | Required by privacy law in many places; decide what happens to campaigns the user owns (transfer or delete) |
+| 8.8 | **Invite by email or link** | Besides codes; a join link that works after sign-up |
+| 8.9 | **Onboarding** | A first-run guide: create or join a campaign, make a character, try `/roll` |
+| 8.10 | 💡 Looking for group | Public campaign listings players can apply to |
 
 ## Phase X: Platform (ongoing)
 
@@ -80,11 +204,32 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 | X.2 | ~~Delete the leftover character WIP files so `npm run build` passes~~ ✅ done | — |
 | X.3 | ✅ GitHub Actions: `mvn test` (Postgres service container) + `npm ci && npm run lint && npm run build` | High |
 | X.4 | Testcontainers for integration tests (removes the dependency on a hand-run local DB) | High |
-| X.5 | Vitest + Testing Library for the frontend; first tests on AuthContext and the forms | Medium |
+| X.5 | 🟡 Vitest is set up with tests for the tabletop's pure logic. Still to do: Testing Library and tests on AuthContext and the forms | High: the tabletop is the first large frontend feature |
 | X.6 | Dockerfiles for backend and frontend; compose runs the full stack | Medium |
-| X.7 | Refresh tokens / httpOnly cookie; login rate limiting; case-insensitive usernames | Medium |
+| X.7 | Refresh tokens / httpOnly cookie; login rate limiting; case-insensitive usernames | High: a 1-hour token logs players out mid-session |
 | X.8 | Data fetching: adopt TanStack Query once there are more screens (caching, invalidation) | Low |
-| X.9 | Shared UI kit: use `ui/Button`, `ui/Input` and `ui/Card` consistently (many inline-styled inputs today) | Low |
+| X.9 | Shared UI kit: use `ui/Button`, `ui/Input` and `ui/Card` consistently (many inline-styled inputs today) | Medium |
+| X.10 | End-to-end browser tests (Playwright) for sign-in, campaign, live session and tabletop flows | Medium |
+| X.11 | Object storage (S3-compatible) for images, image thumbnails and compression, per-campaign storage quotas | Medium (after M2 of 4.7) |
+| X.12 | Email service (transactional email for 8.1, 8.2, 7.2) | Medium |
+| X.13 | Observability: structured logs, metrics, error tracking for backend and frontend, health dashboard | Medium |
+| X.14 | Deployment: HTTPS, domain, production profile, database backups and a tested restore | High before real users |
+| X.15 | Rate limiting on chat, rolls, pings and uploads | Medium |
+| X.16 | WebSocket scaling: a broker relay (for example RabbitMQ) so more than one backend server can run | Low until needed |
+| X.17 | Accessibility pass (keyboard, contrast, screen readers) and a phone/tablet pass across all pages | Medium |
+| X.18 | Legal pages: terms, privacy policy, cookie notice, SRD attribution (6.1) | High before real users |
+| X.19 | Admin tools: find and disable a user, handle abuse reports, see storage use | Low |
+| X.20 | 💡 Translations (i18n) and an installable app (PWA) | Low |
+
+---
+
+## Open decisions
+
+| Decision | Options | Recommendation | Blocks |
+|---|---|---|---|
+| ~~Game system for sheets~~ | Decided 2026-12-14: **system-agnostic** sheet engine with presets, starting with a 5th Edition fantasy preset; review other systems, then a custom builder with notes comparing it to the 5e preset. The compendium is on hold | — |
+| Hosting model | Self-hosted for your group, or a public service | Decide before X.14: a public service needs 8.x, X.12–X.15 and X.18 first | X.14, Phase 8 |
+| Paid features | Free, or free with paid storage or features | Leave out until there are users; keep quotas (X.11) configurable | X.11 |
 
 ---
 
@@ -99,7 +244,16 @@ Phase 0  Foundation ───► Phase 1  Campaign core ───► Phase 2  Pl
 6. ~~**1.3, 1.4, 1.5**: dashboard stats, page titles, My Characters~~ ✅ done.
 7. ~~**1.7**: Settings~~ ✅ done. **Phase 1 is complete.**
 8. ~~**2.5**: campaign search~~ ✅ done. **Phase 2 is complete.**
-9. ~~**4.1 + 4.6**: dice roller and live session~~ ✅ done. The virtual tabletop waits on maps (3.2 image uploads, 3.3 maps).
+9. ~~**4.1 + 4.6**: dice roller and live session~~ ✅ done.
+10. ✅ **4.7 live tabletop** (with 3.2 uploads and 3.3 maps), on `feature/live-tabletop`, with the first X.5 frontend tests.
+11. **X.7 refresh tokens**: players must not be logged out in the middle of a session.
+12. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
+13. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+14. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
+15. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
+16. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
+17. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
+18. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting**.
 
 ## Conventions for new features
 

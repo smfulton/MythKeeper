@@ -1,0 +1,10 @@
+package com.seanfulton.MythKeeper.campaign.live.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+/**
+ * A ping or the GM's "look here": a point on a map and who sent it. Not stored. zoom is set only
+ * for a view (a multiple of "fit to screen").
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record LiveSignal(Long mapId, double x, double y, Double zoom, String username, String name) {}

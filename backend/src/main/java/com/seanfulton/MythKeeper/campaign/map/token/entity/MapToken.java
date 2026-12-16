@@ -1,0 +1,125 @@
+package com.seanfulton.MythKeeper.campaign.map.token.entity;
+
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+
+import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+
+import jakarta.persistence.*;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * A token on a map. x and y are fractions (0..1) of the map image's width and height, so a grid
+ * or a new scale never moves anything. HP is a plain current / max pair and conditions are free
+ * names, so nothing is tied to one game system.
+ */
+@Entity
+@Table(name = "map_token")
+@Getter
+@Setter
+@NoArgsConstructor
+public class MapToken {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "map_id", nullable = false)
+    private CampaignMap map;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private TokenKind kind;
+
+    @Column(nullable = false)
+    private int number;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "player_character_id")
+    private PlayerCharacter character;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "npc_id")
+    private Npc npc;
+
+    /** Enemies only. */
+    @Column(length = 100)
+    private String name;
+
+    @Column(nullable = false)
+    private double x;
+
+    @Column(nullable = false)
+    private double y;
+
+    @Column(nullable = false)
+    private int size = 1;
+
+    @Column(nullable = false)
+    private int rotation;
+
+    @Column(nullable = false)
+    private boolean hidden;
+
+    @Column(nullable = false)
+    private boolean locked;
+
+    private Integer hp;
+
+    private Integer maxHp;
+
+    /** One condition name per line. */
+    @Column(columnDefinition = "TEXT")
+    private String conditions;
+
+    @Column(nullable = false)
+    private long version;
+
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(nullable = false)
+    private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+
+    public String code() {
+        return kind.letter() + number;
+    }
+
+    public String displayName() {
+        return switch (kind) {
+            case PC -> character.getName();
+            case NPC -> npc.getName();
+            case ENEMY -> name;
+        };
+    }
+
+    public List<String> conditionList() {
+        return conditions == null || conditions.isBlank() ? List.of() : Arrays.asList(conditions.split("\n"));
+    }
+
+    public void setConditionList(List<String> list) {
+        conditions = list == null || list.isEmpty() ? null : String.join("\n", list);
+    }
+
+    public void bumpVersion() {
+        version++;
+    }
+}
