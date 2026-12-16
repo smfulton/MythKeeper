@@ -64,6 +64,16 @@ export interface LiveSessionResponse {
     startedAt: string;
     /** Null while running. */
     endedAt: string | null;
+    /** The map the players see, or null. */
+    activeMap: LiveMapResponse | null;
+}
+
+/** The map shown to the table; its picture is at /maps/{id}/image. */
+export interface LiveMapResponse {
+    id: number;
+    name: string;
+    width: number;
+    height: number;
 }
 
 export interface LiveMessageResponse {
@@ -100,7 +110,8 @@ export interface LiveStateResponse {
 }
 
 export interface LiveEvent {
-    type: "STARTED" | "ENDED" | "MESSAGE";
+    /** MAP_CHANGED carries the session with its new activeMap (which may be null). */
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED";
     campaignId: number;
     session: LiveSessionResponse | null;
     message: LiveMessageResponse | null;

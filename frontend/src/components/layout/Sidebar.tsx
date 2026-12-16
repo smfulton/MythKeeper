@@ -70,8 +70,9 @@ const menuItems: MenuItem[] = [
 
 export default function Sidebar() {
 
+    // Start narrow on phones, so pages (the live tabletop above all) get the width.
     const [collapsed, setCollapsed] =
-        useState(false);
+        useState(() => window.innerWidth < 768);
 
 
     return (

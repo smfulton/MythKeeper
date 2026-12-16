@@ -168,7 +168,23 @@ Built as planned, with these decisions:
   fetched with the login token and shown from a blob URL, since `<img>` can't send the token.
 - Tests: non-image, too large, outsider, a player asking for a map that isn't active.
 
-### M3: The tabletop layout ⬜
+### M3: The tabletop layout ✅
+
+Built as planned, with these decisions:
+- `PUT /live/map {mapId}` shows a map (null puts it away) and writes a chat line ("Gwen showed the map
+  Cragmaw Cave."). Showing the map already shown does nothing. It needs a running session (409).
+- Players may open a map's image and details only while it is the shown map of the running session;
+  they still never list maps. Deleting the shown map takes it down for everyone first.
+- The GM's picker previews a map on their own screen (an amber "Preview: only you see this" banner),
+  and **Show to players** puts it on everyone's.
+- Double-click zooms in (Shift + double-click zooms out). The zoom level shows in the corner.
+- The chat dock has a wide / narrow toggle instead of a drag handle; open or closed, wide or narrow,
+  and the panel groups are remembered in the browser.
+- Rows in the party panel are plain for now: codes, centring on a token and placing come with tokens
+  (M4), and so do enemies. `Esc` closes the commands list; there is nothing to deselect yet.
+- Without a running session the page keeps the "No live session is running" card; the tabletop
+  opening for the GM between sessions comes with tokens (M4).
+- The app sidebar now starts collapsed on screens under 768 px wide, so the tabletop gets the width.
 
 - The live page becomes the screen in section 1: top bar, left panel, map, chat dock.
 - Map viewer built in-house (pointer events and a CSS transform; no library): pan, zoom, pinch, zoom to fit.

@@ -1,37 +1,35 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CircleHelp, Radio, Send, Square } from "lucide-react";
+import { Map as MapIcon, Maximize, Minus, Plus, Radio, Square, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { usePageTitle } from "../../../../contexts/PageTitleContext";
+import { getCharacters } from "../../characters/services/characterApi";
+import type { PlayerCharacterResponse } from "../../characters/types/character";
+import { useMapImage } from "../../maps/hooks/useMapImage";
+import { getMaps } from "../../maps/services/mapApi";
+import type { CampaignMapResponse } from "../../maps/types/map";
+import { getNpcs } from "../../npcs/services/npcApi";
+import type { NpcResponse } from "../../npcs/types/npc";
 import { getCampaign } from "../../services/campaignService";
 import { canManageCampaign, type CampaignResponse } from "../../types/campaign";
 
-import DiceTray from "../components/dice/DiceTray";
-import LiveHelp from "../components/LiveHelp";
-import LiveMessageItem from "../components/LiveMessageItem";
+import ChatDock from "../components/table/ChatDock";
+import MapPicker from "../components/table/MapPicker";
+import MapViewer, { type MapViewerHandle } from "../components/table/MapViewer";
+import TablePanel from "../components/table/TablePanel";
 import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
-import { endLiveSession, getLiveState, getSpeakers, postLiveMessage, startLiveSession } from "../services/liveApi";
+import { endLiveSession, getLiveState, getSpeakers, postLiveMessage, showMap, startLiveSession } from "../services/liveApi";
+import { useStoredFlag } from "../utils/storage";
 import type {
     LiveEvent,
+    LiveMapResponse,
     LiveMessageResponse,
     LiveStateResponse,
-    RollMode,
     SpeakAs,
     SpeakerOption
 } from "../types/live";
-
-/** The "speak as" choice as one string: "USER", "CHARACTER:9" or "NPC:5". */
-function speakerKey(option: { kind: string; id: number | null }): string {
-    return option.id == null ? option.kind : `${option.kind}:${option.id}`;
-}
-
-/** Reads a per-user setting saved in the browser. */
-function stored<T extends string>(key: string, fallback: T, allowed?: readonly T[]): T {
-    const value = localStorage.getItem(key) as T | null;
-    return value != null && (!allowed || allowed.includes(value)) ? value : fallback;
-}
 
 /** Adds messages, skipping ones already shown (a message can arrive both from the POST and the socket). */
 function merge(existing: LiveMessageResponse[], incoming: LiveMessageResponse[]): LiveMessageResponse[] {
@@ -42,12 +40,27 @@ function merge(existing: LiveMessageResponse[], incoming: LiveMessageResponse[])
     return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
+/** Keys typed into a box, a list or a button's own handling are not shortcuts. */
+function isTyping(target: EventTarget | null): boolean {
+    return target instanceof HTMLElement
+        && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+}
+
 const CONNECTION_LABELS: Record<LiveConnection, { label: string; dot: string }> = {
     connecting: { label: "Connecting…", dot: "bg-amber-400" },
     connected: { label: "Live", dot: "bg-emerald-500" },
     disconnected: { label: "Reconnecting…", dot: "bg-red-500" }
 };
 
+const toolButton = `
+    rounded-md border border-zinc-300 p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900
+    dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100
+`;
+
+/**
+ * The tabletop: a top bar, the party on the left, the shared map in the middle and chat
+ * with dice in the bottom-right corner. Shortcuts: F fit, + / - zoom, C chat, [ party panel.
+ */
 export default function LiveSessionPage() {
 
     const { id } = useParams();
@@ -58,40 +71,39 @@ export default function LiveSessionPage() {
     const [state, setState] = useState<LiveStateResponse | null>(null);
     const [loadError, setLoadError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
-
-    const [text, setText] = useState("");
-    const [sendError, setSendError] = useState("");
-    const [showHelp, setShowHelp] = useState(false);
+    const [actionError, setActionError] = useState("");
     const [busy, setBusy] = useState(false);
 
-    // Chat settings, remembered per campaign (speak as) or for everything (roll mode, advantage).
     const [speakers, setSpeakers] = useState<SpeakerOption[]>([]);
-    const [speakKey, setSpeakKey] = useState<string>(() => stored<string>(`mk.live.speakAs.${campaignId}`, "USER"));
-    const [rollMode, setRollMode] = useState<RollMode>(() => stored<RollMode>("mk.live.rollMode", "everyone", ["everyone", "gm", "self"]));
-    const [showAdvantage, setShowAdvantage] = useState(() => stored("mk.live.showAdvantage", "true") === "true");
+    const [characters, setCharacters] = useState<PlayerCharacterResponse[]>([]);
+    const [npcs, setNpcs] = useState<NpcResponse[]>([]);
+    const [maps, setMaps] = useState<CampaignMapResponse[]>([]);
 
-    useEffect(() => {
-        localStorage.setItem(`mk.live.speakAs.${campaignId}`, speakKey);
-        localStorage.setItem("mk.live.rollMode", rollMode);
-        localStorage.setItem("mk.live.showAdvantage", String(showAdvantage));
-    }, [campaignId, speakKey, rollMode, showAdvantage]);
+    /** GM only: a map previewed on this screen; undefined follows what the players see. */
+    const [preview, setPreview] = useState<number | null | undefined>(undefined);
 
-    const sent = useRef<string[]>([]);
-    const historyIndex = useRef(-1);
-    const bottom = useRef<HTMLDivElement>(null);
-    const input = useRef<HTMLInputElement>(null);
+    const [panelCollapsed, setPanelCollapsed] = useStoredFlag("mk.live.panelCollapsed", window.innerWidth < 768);
+    const [chatOpen, setChatOpen] = useStoredFlag("mk.live.chatOpen", true);
+    /** The newest message id seen before the chat was closed, for the unread count. */
+    const [seenId, setSeenId] = useState(0);
+
+    const viewer = useRef<MapViewerHandle>(null);
 
     usePageTitle(campaign ? `${campaign.name} · Live` : undefined);
 
     useEffect(() => {
         let cancelled = false;
 
-        Promise.all([getCampaign(campaignId), getLiveState(campaignId), getSpeakers(campaignId)])
-            .then(([campaignData, liveState, speakerOptions]) => {
+        Promise.all([getCampaign(campaignId), getLiveState(campaignId), getSpeakers(campaignId), getCharacters(campaignId), getNpcs(campaignId)])
+            .then(async ([campaignData, liveState, speakerOptions, characterList, npcList]) => {
+                const mapList = canManageCampaign(campaignData.role) ? await getMaps(campaignId) : [];
                 if (!cancelled) {
                     setCampaign(campaignData);
                     setState(liveState);
                     setSpeakers(speakerOptions);
+                    setCharacters(characterList);
+                    setNpcs(npcList);
+                    setMaps(mapList);
                     setLoadError("");
                 }
             })
@@ -112,6 +124,11 @@ export default function LiveSessionPage() {
             setState(current => current?.session?.id === message.liveSessionId
                 ? { ...current, messages: merge(current.messages, [message]) }
                 : current);
+        } else if (event.type === "MAP_CHANGED" && event.session) {
+            const session = event.session;
+            setState(current => current?.session?.id === session.id ? { ...current, session } : current);
+            // A GM previewing the map that is now shown goes back to following the table.
+            setPreview(current => (current === (session.activeMap?.id ?? null) ? undefined : current));
         } else {
             // Started or ended: reload to pick up the new state.
             setReloadKey(key => key + 1);
@@ -121,81 +138,87 @@ export default function LiveSessionPage() {
     // Reload on every (re)connect, to catch anything missed while offline.
     const connection = useLiveSocket(campaignId, handleEvent, () => setReloadKey(key => key + 1));
 
-    const messageCount = state?.messages.length ?? 0;
-    useEffect(() => {
-        bottom.current?.scrollIntoView({ block: "end" });
-    }, [messageCount]);
-
     const isGm = campaign ? canManageCampaign(campaign.role) : false;
     const session = state?.session ?? null;
+    const messages = state?.messages ?? [];
+    const lastId = messages.length > 0 ? messages[messages.length - 1].id : 0;
+    const unread = chatOpen ? 0 : messages.filter(message => message.id > seenId).length;
 
-    // A saved choice that no longer exists (a deleted character) falls back to yourself.
-    const speaker = speakers.find(option => speakerKey(option) === speakKey) ?? speakers[0];
-    const speakAs: SpeakAs | null = speaker && speaker.kind !== "USER" ? { kind: speaker.kind, id: speaker.id } : null;
+    const activeMap = session?.activeMap ?? null;
+    const previewMap = preview == null ? null : maps.find(map => map.id === preview) ?? null;
+    const viewedMap: LiveMapResponse | null = isGm && preview !== undefined
+        ? (previewMap && { id: previewMap.id, name: previewMap.name, width: previewMap.width, height: previewMap.height })
+        : activeMap;
+    const image = useMapImage(campaignId, viewedMap?.id ?? null);
 
-    /** Posts a line; returns false when it failed (the error is shown). */
-    async function send(value: string): Promise<boolean> {
-        setSendError("");
+    function openChat(open: boolean) {
+        if (!open) {
+            setSeenId(lastId);
+        }
+        setChatOpen(open);
+    }
+
+    // Keyboard shortcuts. Kept in a ref so the listener is added once.
+    const shortcuts = useRef<(event: KeyboardEvent) => void>(() => {});
+    useEffect(() => {
+        shortcuts.current = (event: KeyboardEvent) => {
+            if (isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
+                return;
+            }
+            const key = event.key.toLowerCase();
+            if (key === "f") {
+                viewer.current?.fit();
+            } else if (key === "+" || key === "=") {
+                viewer.current?.zoomBy(1.25);
+            } else if (key === "-" || key === "_") {
+                viewer.current?.zoomBy(0.8);
+            } else if (key === "c") {
+                openChat(!chatOpen);
+            } else if (key === "[") {
+                setPanelCollapsed(collapsed => !collapsed);
+            } else {
+                return;
+            }
+            event.preventDefault();
+        };
+    });
+    useEffect(() => {
+        const listener = (event: KeyboardEvent) => shortcuts.current(event);
+        window.addEventListener("keydown", listener);
+        return () => window.removeEventListener("keydown", listener);
+    }, []);
+
+    async function send(text: string, speakAs: SpeakAs | null): Promise<string | null> {
         try {
-            const message = await postLiveMessage(campaignId, value, speakAs);
+            const message = await postLiveMessage(campaignId, text, speakAs);
             setState(current => current ? { ...current, messages: merge(current.messages, [message]) } : current);
-            return true;
+            return null;
         } catch (err) {
-            setSendError(getErrorMessage(err, "Could not send that."));
-            return false;
+            return getErrorMessage(err, "Could not send that.");
         }
     }
 
-    async function handleSend(event?: FormEvent) {
-        event?.preventDefault();
-        const typed = text;
-        const value = typed.trim();
-        if (!value) {
-            return;
+    async function handleShowMap(mapId: number | null) {
+        setBusy(true);
+        setActionError("");
+        try {
+            const updated = await showMap(campaignId, mapId);
+            setState(current => current ? { ...current, session: updated } : current);
+            setPreview(undefined);
+        } catch (err) {
+            setActionError(getErrorMessage(err, "Could not show that map."));
+        } finally {
+            setBusy(false);
         }
-
-        if (value.toLowerCase() === "/help") {
-            setShowHelp(true);
-            setText("");
-            return;
-        }
-
-        // Clear the box right away so the next line can be typed (and sent) while this one is on its way.
-        setText("");
-        sent.current = [value, ...sent.current.filter(previous => previous !== value)].slice(0, 30);
-        historyIndex.current = -1;
-        const ok = await send(value);
-        if (!ok) {
-            // Give the text back to fix, unless something new was typed meanwhile.
-            setText(current => (current === "" ? typed : current));
-        }
-        input.current?.focus();
-    }
-
-    /** Up and Down walk through what you sent before (handy for rerolling). */
-    function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
-            return;
-        }
-        const history = sent.current;
-        if (history.length === 0) {
-            return;
-        }
-        event.preventDefault();
-        const next = event.key === "ArrowUp"
-            ? Math.min(historyIndex.current + 1, history.length - 1)
-            : historyIndex.current - 1;
-        historyIndex.current = Math.max(next, -1);
-        setText(historyIndex.current === -1 ? "" : history[historyIndex.current]);
     }
 
     async function handleStart() {
         setBusy(true);
-        setSendError("");
+        setActionError("");
         try {
             setState(await startLiveSession(campaignId, null));
         } catch (err) {
-            setSendError(getErrorMessage(err, "Could not start the live session."));
+            setActionError(getErrorMessage(err, "Could not start the live session."));
         } finally {
             setBusy(false);
         }
@@ -210,7 +233,7 @@ export default function LiveSessionPage() {
             await endLiveSession(campaignId);
             setReloadKey(key => key + 1);
         } catch (err) {
-            setSendError(getErrorMessage(err, "Could not end the live session."));
+            setActionError(getErrorMessage(err, "Could not end the live session."));
         } finally {
             setBusy(false);
         }
@@ -218,7 +241,7 @@ export default function LiveSessionPage() {
 
     if (loadError) {
         return (
-            <div className="p-6">
+            <div>
                 <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{loadError}</h1>
                 <Link to="/campaigns" className="mt-4 inline-block text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
                     Return to campaigns
@@ -228,26 +251,18 @@ export default function LiveSessionPage() {
     }
 
     if (!campaign || !state) {
-        return <div className="p-6 text-zinc-500">Loading live session...</div>;
+        return <div className="text-zinc-500">Loading live session...</div>;
     }
 
     const status = CONNECTION_LABELS[connection];
 
-    return (
-        <div className="mx-auto flex h-[calc(100vh-7rem)] w-full max-w-4xl flex-col gap-4 p-6">
-
-            <div className="flex flex-wrap items-center gap-3">
+    if (!session) {
+        return (
+            <div className="mx-auto max-w-xl">
                 <Link to={`/campaigns/${campaignId}`} className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
                     ← {campaign.name}
                 </Link>
-                <span className="ml-auto flex items-center gap-1.5 text-xs text-zinc-500" role="status">
-                    <span className={`h-2 w-2 rounded-full ${status.dot}`} />
-                    {status.label}
-                </span>
-            </div>
-
-            {!session ? (
-                <section className="rounded-xl border border-zinc-200 p-8 text-center dark:border-zinc-800">
+                <section className="mt-4 rounded-xl border border-zinc-200 p-8 text-center dark:border-zinc-800">
                     <Radio className="mx-auto text-zinc-400" />
                     <h2 className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">No live session is running</h2>
                     {isGm ? (
@@ -267,109 +282,137 @@ export default function LiveSessionPage() {
                     ) : (
                         <p className="mt-1 text-sm text-zinc-500">This page updates by itself when your GM starts one.</p>
                     )}
-                    {sendError && <p className="mt-3 text-sm text-red-500">{sendError}</p>}
+                    {actionError && <p className="mt-3 text-sm text-red-500">{actionError}</p>}
+                    <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-zinc-500" role="status">
+                        <span className={`h-2 w-2 rounded-full ${status.dot}`} /> {status.label}
+                    </p>
                 </section>
-            ) : (
-                <>
-                    <section className="flex flex-wrap items-center gap-3">
-                        <div className="min-w-0">
-                            <p className="text-xs font-medium uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
-                                Session {session.sessionNumber} · live
-                            </p>
-                            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{session.sessionTitle}</h2>
-                        </div>
-                        <div className="ml-auto flex gap-2">
-                            <button
-                                onClick={() => setShowHelp(shown => !shown)}
-                                aria-expanded={showHelp}
-                                className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
-                            >
-                                <CircleHelp size={15} /> Commands
-                            </button>
-                            {isGm && (
-                                <button
-                                    onClick={handleEnd}
-                                    disabled={busy}
-                                    className="flex items-center gap-1 rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-500 disabled:opacity-50"
-                                >
-                                    <Square size={13} /> End session
-                                </button>
-                            )}
-                        </div>
-                    </section>
+            </div>
+        );
+    }
 
-                    {showHelp && (
-                        <LiveHelp
-                            isGm={isGm}
-                            onPick={command => { setText(command); input.current?.focus(); }}
-                            showAdvantage={showAdvantage}
-                            onShowAdvantageChange={setShowAdvantage}
+    const viewedId = viewedMap?.id ?? null;
+
+    return (
+        // Fill the whole content area: cancel the layout's padding and stop the page from scrolling.
+        <div className="-m-6 flex h-[calc(100vh-4rem)] flex-col overflow-hidden">
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+                <button
+                    type="button"
+                    onClick={() => setPanelCollapsed(collapsed => !collapsed)}
+                    aria-label="Party panel ( [ )"
+                    title="Party panel ( [ )"
+                    className={`${toolButton} md:hidden`}
+                >
+                    <Users size={16} />
+                </button>
+                <Link to={`/campaigns/${campaignId}`} className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" title={campaign.name}>
+                    ←<span className="hidden sm:inline"> {campaign.name}</span>
+                </Link>
+                <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        <span className="text-indigo-600 dark:text-indigo-400">Session {session.sessionNumber}:</span> {session.sessionTitle}
+                    </p>
+                </div>
+                <span className="flex items-center gap-1.5 text-xs text-zinc-500" role="status">
+                    <span className={`h-2 w-2 rounded-full ${status.dot}`} />
+                    {status.label}
+                </span>
+
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                    {isGm && (
+                        <MapPicker
+                            campaignId={campaignId}
+                            maps={maps}
+                            viewedId={viewedId}
+                            activeId={activeMap?.id ?? null}
+                            busy={busy}
+                            onView={mapId => setPreview(mapId === (activeMap?.id ?? null) ? undefined : mapId)}
+                            onShow={mapId => void handleShowMap(mapId)}
                         />
                     )}
-
-                    <ol
-                        className="min-h-0 flex-1 space-y-2 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950"
-                        aria-label="Live chat"
-                        aria-live="polite"
-                    >
-                        {state.messages.map(message => (
-                            <LiveMessageItem
-                                key={message.id}
-                                message={message}
-                                mine={message.authorUsername === user?.username}
-                                myUsername={user?.username}
-                            />
-                        ))}
-                        <div ref={bottom} />
-                    </ol>
-
-                    <form onSubmit={handleSend} className="space-y-2">
-                        <DiceTray
-                            onRoll={command => void send(command)}
-                            mode={rollMode}
-                            onModeChange={setRollMode}
-                            showAdvantage={showAdvantage}
-                        />
-                        <div className="flex gap-2">
-                            {speakers.length > 1 && (
-                                <select
-                                    value={speaker ? speakerKey(speaker) : "USER"}
-                                    onChange={e => setSpeakKey(e.target.value)}
-                                    aria-label="Speak as"
-                                    title="Speak as"
-                                    className="max-w-40 shrink-0 rounded-md border border-zinc-300 bg-white px-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                >
-                                    {speakers.map(option => (
-                                        <option key={speakerKey(option)} value={speakerKey(option)}>
-                                            {option.kind === "USER" ? `${option.name} (you)` : option.kind === "NPC" ? `${option.name} (NPC)` : option.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            )}
-                            <input
-                                ref={input}
-                                value={text}
-                                maxLength={2000}
-                                onChange={e => { setText(e.target.value); setSendError(""); }}
-                                onKeyDown={handleKeyDown}
-                                placeholder="Chat, [[1d20+5]], or /roll 1d20+5 — /help for commands"
-                                aria-label="Message or command"
-                                autoFocus
-                                className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                            />
-                            <button
-                                type="submit"
-                                disabled={text.trim().length === 0}
-                                aria-label="Send"
-                                className="rounded-md bg-indigo-600 px-4 text-white hover:bg-indigo-500 disabled:opacity-50"
-                            >
-                                <Send size={16} />
+                    {viewedMap && (
+                        <div className="flex gap-1">
+                            <button type="button" onClick={() => viewer.current?.zoomBy(0.8)} aria-label="Zoom out ( - )" title="Zoom out ( - )" className={toolButton}>
+                                <Minus size={16} />
+                            </button>
+                            <button type="button" onClick={() => viewer.current?.zoomBy(1.25)} aria-label="Zoom in ( + )" title="Zoom in ( + )" className={toolButton}>
+                                <Plus size={16} />
+                            </button>
+                            <button type="button" onClick={() => viewer.current?.fit()} aria-label="Zoom to fit ( F )" title="Zoom to fit ( F )" className={toolButton}>
+                                <Maximize size={16} />
                             </button>
                         </div>
-                        {sendError && <p className="text-sm text-red-500">{sendError}</p>}
-                    </form>
-                </>
-            )}
+                    )}
+                    {isGm && (
+                        <button
+                            onClick={handleEnd}
+                            disabled={busy}
+                            className="flex items-center gap-1 rounded-md bg-red-600 px-2.5 py-1 text-sm text-white hover:bg-red-500 disabled:opacity-50"
+                        >
+                            <Square size={13} /> End<span className="hidden sm:inline"> session</span>
+                        </button>
+                    )}
+                </div>
+                {actionError && <p className="w-full text-sm text-red-500">{actionError}</p>}
+            </div>
+
+            <div className="relative flex min-h-0 flex-1">
+
+                {/* On phones the open panel floats over the map as a drawer. */}
+                <div className={panelCollapsed ? "hidden md:block" : "absolute inset-y-0 left-0 z-30 shadow-2xl md:static md:shadow-none"}>
+                    <TablePanel
+                        characters={characters}
+                        npcs={npcs}
+                        isGm={isGm}
+                        myUsername={user?.username}
+                        collapsed={panelCollapsed}
+                        onCollapsedChange={setPanelCollapsed}
+                    />
+                </div>
+
+                <div className="relative min-w-0 flex-1 bg-zinc-200 dark:bg-zinc-900">
+                    {isGm && preview !== undefined && (
+                        <div className="absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-amber-400 px-3 py-1 text-xs font-medium text-amber-950 shadow">
+                            Preview: only you see this. Players see {activeMap ? activeMap.name : "no map"}.
+                        </div>
+                    )}
+
+                    {viewedMap && image ? (
+                        <MapViewer
+                            // A fresh viewer per map, so each opens fitted.
+                            key={viewedMap.id}
+                            ref={viewer}
+                            image={image}
+                            width={viewedMap.width}
+                            height={viewedMap.height}
+                            name={viewedMap.name}
+                        />
+                    ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-zinc-500">
+                            <MapIcon size={28} className="text-zinc-400" />
+                            {isGm
+                                ? maps.length > 0
+                                    ? "No map is shown. Pick one at the top, then Show to players."
+                                    : <span>No maps yet. Upload some in the <Link to={`/campaigns/${campaignId}`} className="underline">campaign's Maps panel</Link>.</span>
+                                : "Your GM hasn't shown a map yet."}
+                        </div>
+                    )}
+
+                    <ChatDock
+                        campaignId={campaignId}
+                        messages={messages}
+                        myUsername={user?.username}
+                        isGm={isGm}
+                        speakers={speakers}
+                        onSend={send}
+                        open={chatOpen}
+                        onOpenChange={openChat}
+                        unread={unread}
+                    />
+                </div>
+            </div>
         </div>
     );
 }

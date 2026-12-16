@@ -26,11 +26,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
 | Live session (`/campaigns/{id}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
-| Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0) and 2 (map uploads: a GM-only Maps panel in the campaign) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
+| Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0), 2 (map uploads: a GM-only Maps panel in the campaign) and 3 (the tabletop screen: party panel, shared map with pan and zoom, chat dock) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 200 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
+| Tests | 🟡 208 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
 
 ---
 
@@ -178,16 +178,17 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/quests/{qid}` | A GM_ONLY quest → 404 for players |
 | PUT | `/campaigns/{id}/quests/{qid}` | OWNER/DM; null status/visibility keeps the value; `giverNpcId`/`locationId` always applied (null clears) |
 | DELETE | `/campaigns/{id}/quests/{qid}` | OWNER/DM → **204** |
-| GET | `/campaigns/{id}/maps` | OWNER/DM: every map, by name. Players get `[]` (they see a map only once it is shown live, from M3) |
+| GET | `/campaigns/{id}/maps` | OWNER/DM: every map, by name. Players get `[]` (they see only the map shown live) |
 | POST | `/campaigns/{id}/maps` | OWNER/DM → **201**; multipart `file` (PNG, JPEG or WebP by its bytes; ≤15 MB → else **413**; ≤8192 × 8192), optional `name` (default: the file name) and `locationId` (same campaign, else 400) |
-| GET | `/campaigns/{id}/maps/{mid}` | OWNER/DM; players 404 |
-| GET | `/campaigns/{id}/maps/{mid}/image` | OWNER/DM; players 404. The picture, `nosniff`, cached privately for 7 days. Fetch it with the token as a blob |
+| GET | `/campaigns/{id}/maps/{mid}` | OWNER/DM; players only while it is the shown map of the running live session, else 404 |
+| GET | `/campaigns/{id}/maps/{mid}/image` | As above. The picture, `nosniff`, cached privately for 7 days. Fetch it with the token as a blob |
 | PUT | `/campaigns/{id}/maps/{mid}` | OWNER/DM; `{name, locationId}` (null clears the location) |
-| DELETE | `/campaigns/{id}/maps/{mid}` | OWNER/DM → **204**; the file is deleted after the commit |
+| DELETE | `/campaigns/{id}/maps/{mid}` | OWNER/DM → **204**; if it is the shown map, it is taken down for everyone first (MAP_CHANGED); the file is deleted after the commit |
 | GET | `/campaigns/{id}/live` | Member. `{session, messages}`: the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
 | POST | `/campaigns/{id}/live` | OWNER/DM → **201**; `{gameSessionId?, title?}`. Continues that session log entry, or creates the next numbered one. Already running → 409; a GM-only entry → 400 |
 | POST | `/campaigns/{id}/live/end` | OWNER/DM → **204** |
 | POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text, speakAs?}` (≤2000). `speakAs` is `{kind: USER\|CHARACTER\|NPC, id}`: your own character, or (OWNER/DM) an NPC; else 403. Not running → 409. See the command table below |
+| PUT | `/campaigns/{id}/live/map` | OWNER/DM; `{mapId}` shows that map to the table, `null` puts it away. Sends MAP_CHANGED and a chat line (not when nothing changes). Not running → 409; a map from elsewhere → 400. The session (in GET `/live` and every session event) carries `activeMap: {id, name, width, height}` |
 | GET | `/campaigns/{id}/live/speakers` | Member. Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC |
 
 ### Live session commands and who reads them
@@ -216,7 +217,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE, campaignId, session, message}` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED, campaignId, session, message}` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 
@@ -236,6 +237,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V11 | `live_session`, `live_message` | live_session: campaign_id, game_session_id (both CASCADE), started_by (SET NULL), started_at, ended_at; at most one running per campaign (partial unique index). live_message: kind, audience (TABLE / GM / AUTHOR), text, roll_expression / roll_total / roll_breakdown, author_id (SET NULL) |
 | V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
 | V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
+| V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it

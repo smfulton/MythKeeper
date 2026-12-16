@@ -1,6 +1,6 @@
 import { api } from "../../../../api/client";
 
-import type { LiveMessageResponse, LiveStateResponse, SpeakAs, SpeakerOption } from "../types/live";
+import type { LiveMessageResponse, LiveSessionResponse, LiveStateResponse, SpeakAs, SpeakerOption } from "../types/live";
 
 const base = (campaignId: number) => `/v1/campaigns/${campaignId}/live`;
 
@@ -35,5 +35,11 @@ export async function postLiveMessage(
 /** Who the current user may speak as: themself, their characters, and (GM) every NPC. */
 export async function getSpeakers(campaignId: number): Promise<SpeakerOption[]> {
     const response = await api.get<SpeakerOption[]>(`${base(campaignId)}/speakers`);
+    return response.data;
+}
+
+/** GM: show a map to the table, or put it away with null. */
+export async function showMap(campaignId: number, mapId: number | null): Promise<LiveSessionResponse> {
+    const response = await api.put<LiveSessionResponse>(`/v1/campaigns/${campaignId}/live/map`, { mapId });
     return response.data;
 }
