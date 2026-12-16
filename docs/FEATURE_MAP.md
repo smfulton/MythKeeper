@@ -1,6 +1,6 @@
 # MythKeeper: Feature Map & Build Plan
 
-_Companion to [CURRENT_STATE.md](CURRENT_STATE.md) and [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md). Updated 2026-12-14._
+_Companion to [CURRENT_STATE.md](CURRENT_STATE.md) and [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md). Updated 2026-12-15._
 
 Legend: ✅ done · 🔨 in progress · ⬜ planned · 💡 stretch
 
@@ -115,6 +115,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 
 | # | Feature | Notes |
 |---|---|---|
+| 5.0 | **Claimable characters** (next) | The GM prepares characters and players who joined claim one. The claimer and the GM can edit and release it; a player acts only through the character they claimed. Doesn't need the sheet engine. See the details below |
 | 5.1 | **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost |
 | 5.2 | **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below) |
 | 5.3 | **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so |
@@ -125,6 +126,77 @@ and rolls of a game system; a character stores its template and its values. Myth
 | 5.8 | **Custom sheet builder** | Copy a preset or start blank; add sections and fields; preview while editing; share a template within a campaign. Built-in help explains each field type by comparing it with the 5e preset ("a *track* is like 5e death saves", "a *resource* is like HP or spell slots") |
 | 5.9 | **Level-up & history** | A change log of the sheet; level-up steps defined by the template where the system has levels |
 | 5.10 | 💡 Sheet sharing, print & export | Read-only share link, print or PDF (with 7.8), export and import templates as JSON |
+
+### 5.0 Claimable characters: details
+
+**Goal.** The GM (OWNER or DM) can build the party ahead of time, for pregenerated one-shots,
+new players or a hand-over between players, and each player picks one. Once claimed, the character
+belongs to that player for play, while the GM keeps control.
+
+**Rules**
+
+| Who | Unclaimed character | Character claimed by me | Character claimed by someone else |
+|---|---|---|---|
+| OWNER / DM | Create, edit, delete, assign to a member | Edit, release, reassign, delete | Edit, release, reassign, delete |
+| PLAYER | View, claim | View, edit, release | View the public view only |
+
+- Only members of the campaign can claim (they joined with an invite). A claim needs no GM approval
+  unless the GM turns on **"GM approves claims"**. Then a claim is a request the GM accepts or declines.
+- **One character per player per campaign** by default. The GM can raise the limit in the campaign
+  settings (for example, for a player running a sidekick).
+- "Remove" a claimed character means **release** it: it goes back to the unclaimed pool with its
+  edits kept. Only the claimer and the GM can release it. **Deleting** it stays with the GM, so a player
+  can't destroy a character the GM prepared. A character a player made themselves can still be
+  deleted by that player, as now.
+- The GM can **reserve** an unclaimed character for one member, so only that player can claim it. The
+  GM can also **assign** it directly, which needs no claim.
+- The GM can **lock claims** for the campaign, so the roster doesn't change in the middle of an arc.
+- When a member leaves or is removed, their claimed characters are released, not deleted.
+- A **"Players may create their own characters"** campaign setting is on by default, which keeps
+  today's behaviour. When it is off, players can only claim characters the GM made.
+- Two players claiming at the same moment: the first wins and the second gets a clear 409 message
+  ("Already claimed by Ana"). The update only succeeds while the character is still unclaimed.
+
+**"Players only interact with the character they claimed"** applies everywhere:
+- **Character pages:** players can edit only their own character. Others show the public view (name,
+  portrait, summary), without GM notes or private fields.
+- **Live tabletop:** a player can move only their own character's token and can only speak as their
+  own character. Rolls from the sheet (5.3) come only from their own sheet. The GM keeps full control.
+- **Party view and initiative** (4.3, 5.5) list every party character. A player controls only their own.
+
+**Data (V17)**
+- `player_character.owner_id` becomes nullable; `NULL` means unclaimed.
+- New columns: `created_by_id` (filled from `owner_id` for existing rows), `claimed_at`,
+  `reserved_for_id` (nullable) and `claim_status` (`UNCLAIMED` / `PENDING` / `CLAIMED`).
+- Campaign settings: `max_characters_per_player` (default 1), `claims_locked`, `claims_need_approval`
+  and `players_create_characters` (default true).
+- Existing characters stay claimed by their current owner, so nothing changes for current campaigns.
+
+**API**
+- `POST /campaigns/{id}/characters`: the GM may leave out the owner, which creates the character unclaimed.
+- `POST /campaigns/{id}/characters/{cid}/claim` returns 200, or 409 if it is taken, locked or over the
+  limit. With approval on, it returns 202 Pending.
+- `POST .../{cid}/release`, for the claimer or the GM.
+- `PUT .../{cid}/owner {username | null}`, for the GM only: assign, reassign or unassign.
+- `PUT .../{cid}/reservation {username | null}`, for the GM only.
+- `POST .../{cid}/claim/approve` and `.../claim/decline`, for the GM.
+- The responses add `claimStatus`, `claimable`, `reservedFor`, `canRelease` and `canDelete` next to `editable`, so
+  the page doesn't repeat the permission rules.
+
+**App**
+- The campaign's Characters tab is split into **Mine**, **Available to claim** and **Party**. Each card
+  has a Claim button (with a confirmation) and an "Unclaimed" or "Reserved for…" badge.
+- The GM gets a "New party character" button and an assign / reassign / release / reserve menu on each card,
+  plus the new campaign settings.
+- My Characters lists claimed characters. The dashboard tells a player "pick your character" when they
+  have none and there are characters to claim.
+- In the live session, claiming or releasing posts a system line in chat ("Ana claimed Thorin").
+
+**Tests:** the permission matrix above as unit tests, a race test with two claims at once, the limit,
+locks and reservations, the release when a member leaves, and the tabletop's token and speak-as
+checks. On the frontend: badges and buttons follow the response flags.
+
+**Size:** M, one branch: `feature/claimable-characters`.
 
 **Systems to review in 5.6** and what each tests in the engine:
 
@@ -247,13 +319,15 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 9. ~~**4.1 + 4.6**: dice roller and live session~~ ✅ done.
 10. ✅ **4.7 live tabletop** (with 3.2 uploads and 3.3 maps), on `feature/live-tabletop`, with the first X.5 frontend tests.
 11. ✅ **X.7 refresh tokens**, on `feature/refresh-tokens`: players stay signed in through a session.
-12. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
-13. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
-14. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
-15. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
-16. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
-17. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
-18. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting**.
+12. **5.0 claimable characters**: the GM prepares the party and players claim their character. Medium-sized and
+    independent of the sheet engine.
+13. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
+14. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+15. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
+16. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
+17. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
+18. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
+19. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting**.
 
 ## Conventions for new features
 
