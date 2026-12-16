@@ -63,8 +63,8 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | # | Feature | Notes |
 |---|---|---|
 | 3.1 | ✅ **Locations & regions** | Self-referencing `location(parent_id)` tree with types; NPCs link to it (quests will too) |
-| 3.2 | 🔨 **Image uploads** | Built in the tabletop branch (M2) behind a `StorageService` interface; local disk first, S3-compatible later (X.11). Then reused for NPC portraits, character portraits, location images and handouts |
-| 3.3 | 🔨 **Maps** | Built in the tabletop branch (M2). A map can link to a location. 💡 Pins on a map linking to child locations, NPCs and notes |
+| 3.2 | ✅ **Image uploads** | Built in the tabletop branch (M2) behind a `StorageService` interface; local disk first, S3-compatible later (X.11). Then reused for NPC portraits, character portraits, location images and handouts |
+| 3.3 | ✅ **Maps** | Built in the tabletop branch (M2): a GM-only Maps panel; a map can link to a location. 💡 Pins on a map linking to child locations, NPCs and notes |
 | 3.4 | **Lore entries & links** | Generic wiki pages with `[[links]]` between entities, and a markdown editor shared by every long text field |
 | 3.5 | **Factions & organisations** | Name, goals, members (NPCs, characters), reputation with the party, GM notes, visibility |
 | 3.6 | **Items & magic items (campaign)** | Unique items in the world: who holds it, where it is, its history. Feeds party loot (7.3) |

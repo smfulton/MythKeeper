@@ -16,6 +16,7 @@ import CampaignCharacters from "../characters/components/CampaignCharacters";
 import CampaignSessions from "../sessions/components/CampaignSessions";
 import CampaignNpcs from "../npcs/components/CampaignNpcs";
 import CampaignLocations from "../locations/components/CampaignLocations";
+import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignQuests from "../quests/components/CampaignQuests";
 import CampaignSearch from "../search/components/CampaignSearch";
 import { searchTargetId, type SearchResultKind } from "../search/types/search";
@@ -374,6 +375,9 @@ export default function CampaignWorkspace() {
                         onChanged={() => setLocationVersion(version => version + 1)}
                         focus={focusFor("LOCATION")}
                     />
+                    {canManage && (
+                        <CampaignMaps campaignId={campaign.id} refreshKey={locationVersion} />
+                    )}
                 </div>
 
                 <div className="space-y-6">

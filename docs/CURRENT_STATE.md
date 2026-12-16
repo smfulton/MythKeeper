@@ -26,11 +26,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
 | Live session (`/campaigns/{id}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
-| Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestone 1 (dice and chat 2.0) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
+| Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0) and 2 (map uploads: a GM-only Maps panel in the campaign) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 180 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
+| Tests | 🟡 200 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
 
 ---
 
@@ -55,7 +55,9 @@ com.seanfulton.MythKeeper
 ├── user/        UserController (/me), UserService, User entity
 ├── campaign/    Campaign, CampaignMember, CampaignInvite + controllers/services
 │   └── character/   PlayerCharacter CRUD (nested under a campaign)
+│   └── map/         Map images (upload, list, image, rename, delete)
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
+    └── storage/     StorageService (local disk under app.storage.dir), ImageInspector, file clean-up after commit
 ```
 
 **Authorization model.** Every campaign-scoped request goes through
@@ -176,6 +178,12 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/quests/{qid}` | A GM_ONLY quest → 404 for players |
 | PUT | `/campaigns/{id}/quests/{qid}` | OWNER/DM; null status/visibility keeps the value; `giverNpcId`/`locationId` always applied (null clears) |
 | DELETE | `/campaigns/{id}/quests/{qid}` | OWNER/DM → **204** |
+| GET | `/campaigns/{id}/maps` | OWNER/DM: every map, by name. Players get `[]` (they see a map only once it is shown live, from M3) |
+| POST | `/campaigns/{id}/maps` | OWNER/DM → **201**; multipart `file` (PNG, JPEG or WebP by its bytes; ≤15 MB → else **413**; ≤8192 × 8192), optional `name` (default: the file name) and `locationId` (same campaign, else 400) |
+| GET | `/campaigns/{id}/maps/{mid}` | OWNER/DM; players 404 |
+| GET | `/campaigns/{id}/maps/{mid}/image` | OWNER/DM; players 404. The picture, `nosniff`, cached privately for 7 days. Fetch it with the token as a blob |
+| PUT | `/campaigns/{id}/maps/{mid}` | OWNER/DM; `{name, locationId}` (null clears the location) |
+| DELETE | `/campaigns/{id}/maps/{mid}` | OWNER/DM → **204**; the file is deleted after the commit |
 | GET | `/campaigns/{id}/live` | Member. `{session, messages}`: the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
 | POST | `/campaigns/{id}/live` | OWNER/DM → **201**; `{gameSessionId?, title?}`. Continues that session log entry, or creates the next numbered one. Already running → 409; a GM-only entry → 400 |
 | POST | `/campaigns/{id}/live/end` | OWNER/DM → **204** |
@@ -227,6 +235,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V10 | `quest` | title, status, reward, description, gm_notes, visibility, giver_npc_id and location_id (both SET NULL), created_by; cascades with the campaign |
 | V11 | `live_session`, `live_message` | live_session: campaign_id, game_session_id (both CASCADE), started_by (SET NULL), started_at, ended_at; at most one running per campaign (partial unique index). live_message: kind, audience (TABLE / GM / AUTHOR), text, roll_expression / roll_total / roll_breakdown, author_id (SET NULL) |
 | V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
+| V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it
@@ -247,7 +256,8 @@ transaction commits. The in-memory broker suits one server; several servers woul
 3. `cd backend && ./mvnw spring-boot:run` → http://localhost:8080/api/health
 4. `cd frontend && npm install && npm run dev` → http://localhost:5173
    (set `VITE_API_URL` in `frontend/.env.local` to point the UI at another API).
-5. Tests: `./mvnw test`. **The context-load test needs the local Postgres running.**
+5. Uploaded map images go to `backend/uploads/` (gitignored; `app.storage.dir` changes it).
+6. Tests: `./mvnw test`. **The context-load test needs the local Postgres running.**
 
 ---
 

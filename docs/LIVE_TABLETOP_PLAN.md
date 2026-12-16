@@ -143,7 +143,18 @@ Built as planned, with these decisions:
 - Service: whisper and selfroll delivery, speak-as rules (a player can't speak as another player's
   character or as an NPC).
 
-### M2: Maps and uploads ⬜
+### M2: Maps and uploads ✅
+
+Built as planned, with these decisions:
+- Until M3 adds the active map, players can't list or open any map (the image and details are 404 for
+  them, as if the map didn't exist), so a GM can prepare maps without spoiling them.
+- Image sizes are read from the file header without decoding the picture, so a hostile file can't use
+  up memory. GIF and SVG are refused (SVG can carry scripts).
+- Files are deleted only after the database change commits: deleting a map, or a whole campaign (its
+  `campaigns/{id}/` folder). An upload whose row fails to save removes its file again.
+- The image is served with `X-Content-Type-Options: nosniff` and a private 7-day cache; a map's picture
+  never changes (a new picture is a new map).
+- Uploaded files live in `backend/uploads/` locally (gitignored).
 
 - `StorageService` interface with a local-disk version (`app.storage.dir`), so S3-compatible storage
   can be added later.
