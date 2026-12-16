@@ -54,6 +54,16 @@ public class CampaignMap {
     @JoinColumn(name = "created_by")
     private User createdBy;
 
+    /** The next token numbers to hand out (P, N, E); reset when the map is cleared. */
+    @Column(nullable = false)
+    private int nextPcNumber = 1;
+
+    @Column(nullable = false)
+    private int nextNpcNumber = 1;
+
+    @Column(nullable = false)
+    private int nextEnemyNumber = 1;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

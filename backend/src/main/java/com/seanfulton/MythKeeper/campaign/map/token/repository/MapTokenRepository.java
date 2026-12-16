@@ -1,0 +1,32 @@
+package com.seanfulton.MythKeeper.campaign.map.token.repository;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+import com.seanfulton.MythKeeper.campaign.map.token.entity.MapToken;
+import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
+import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+
+public interface MapTokenRepository extends JpaRepository<MapToken, Long> {
+
+    @EntityGraph(attributePaths = {"character", "character.owner", "npc"})
+    List<MapToken> findByMapOrderByKindAscNumberAsc(CampaignMap map);
+
+    @EntityGraph(attributePaths = {"character", "character.owner", "npc"})
+    Optional<MapToken> findByIdAndMap(Long id, CampaignMap map);
+
+    @EntityGraph(attributePaths = {"character", "character.owner", "npc"})
+    List<MapToken> findByMapAndIdIn(CampaignMap map, Collection<Long> ids);
+
+    boolean existsByMapAndCharacter(CampaignMap map, PlayerCharacter character);
+
+    boolean existsByMapAndNpc(CampaignMap map, Npc npc);
+
+    boolean existsByMapAndKindAndNumber(CampaignMap map, TokenKind kind, int number);
+}

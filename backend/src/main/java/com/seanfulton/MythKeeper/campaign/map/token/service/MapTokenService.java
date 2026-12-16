@@ -1,0 +1,544 @@
+package com.seanfulton.MythKeeper.campaign.map.token.service;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
+import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
+import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
+import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
+import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.AddTokensRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse.Health;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.MoveTokensRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.RestoreTokenRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.UpdateTokenRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.entity.MapToken;
+import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
+import com.seanfulton.MythKeeper.campaign.map.token.repository.MapTokenRepository;
+import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
+import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
+import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.common.exception.BadRequestException;
+import com.seanfulton.MythKeeper.common.exception.ConflictException;
+import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
+import com.seanfulton.MythKeeper.common.exception.NotFoundException;
+import com.seanfulton.MythKeeper.user.entity.User;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Tokens on a map. The GM places, hides, locks and removes them and may move any unlocked token;
+ * a player may move only their own character's unlocked token, and set its conditions.
+ *
+ * Who sees what: the GM sees every token with its HP. Players see a map's tokens only while that
+ * map is shown in the running live session; hidden tokens are never sent to them, and HP numbers
+ * only for their own character's token (everyone gets "bloodied" / "down"). Every change is pushed
+ * to each reader in the version they may see: a token hidden from players arrives as removed, and
+ * one revealed arrives as added.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class MapTokenService {
+
+    public static final int MAX_ENEMIES_PER_ADD = 20;
+    public static final int MAX_CONDITIONS = 12;
+    public static final int MAX_CONDITION_LENGTH = 30;
+    public static final int MAX_HP = 100_000;
+
+    /** How far apart (as a fraction of the map's width) extra enemies are laid out. */
+    private static final double ENEMY_SPACING = 0.04;
+
+    private final MapTokenRepository tokenRepository;
+    private final CampaignMapRepository mapRepository;
+    private final PlayerCharacterRepository characterRepository;
+    private final NpcRepository npcRepository;
+    private final CampaignMemberRepository memberRepository;
+    private final LiveSessionService liveSessionService;
+    private final ApplicationEventPublisher events;
+
+    public List<MapTokenResponse> list(Long mapId, CampaignAccess access, User user) {
+        CampaignMap map = requireMap(mapId, access.campaign());
+        boolean gm = access.isOwnerOrDm();
+        if (!gm && !liveSessionService.isShownToTable(access.campaign(), map.getId())) {
+            throw new NotFoundException("Map not found");
+        }
+        return tokenRepository.findByMapOrderByKindAscNumberAsc(map).stream()
+                .filter(token -> gm || !token.isHidden())
+                .map(token -> toResponse(token, gm, user.getUsername()))
+                .toList();
+    }
+
+    @Transactional
+    public List<MapTokenResponse> add(Long mapId, AddTokensRequest request, CampaignAccess access, User user) {
+        access.requireOwnerOrDm();
+        Campaign campaign = access.campaign();
+        CampaignMap map = requireMap(mapId, campaign);
+        checkHp(request.hp(), request.maxHp());
+        boolean hidden = Boolean.TRUE.equals(request.hidden());
+        double x = clamp(request.x());
+        double y = clamp(request.y());
+
+        List<MapToken> created = new ArrayList<>();
+        switch (request.kind()) {
+            case PC -> {
+                if (request.characterId() == null) {
+                    throw new BadRequestException("Pick a character to place");
+                }
+                PlayerCharacter character = characterRepository.findByIdAndCampaign(request.characterId(), campaign)
+                        .orElseThrow(() -> new BadRequestException("Character not found in this campaign: " + request.characterId()));
+                if (tokenRepository.existsByMapAndCharacter(map, character)) {
+                    throw new ConflictException(character.getName() + " is already on this map");
+                }
+                MapToken token = newToken(map, TokenKind.PC, x, y, hidden, request.hp(), request.maxHp());
+                token.setCharacter(character);
+                created.add(token);
+            }
+            case NPC -> {
+                if (request.npcId() == null) {
+                    throw new BadRequestException("Pick an NPC to place");
+                }
+                Npc npc = npcRepository.findByIdAndCampaign(request.npcId(), campaign)
+                        .orElseThrow(() -> new BadRequestException("NPC not found in this campaign: " + request.npcId()));
+                if (tokenRepository.existsByMapAndNpc(map, npc)) {
+                    throw new ConflictException(npc.getName() + " is already on this map");
+                }
+                // A GM-only NPC starts hidden, so placing it never spoils it by accident.
+                MapToken token = newToken(map, TokenKind.NPC, x, y, hidden || npc.getVisibility() == Visibility.GM_ONLY,
+                        request.hp(), request.maxHp());
+                token.setNpc(npc);
+                created.add(token);
+            }
+            case ENEMY -> {
+                String name = request.name() == null ? "" : request.name().strip();
+                if (name.isEmpty()) {
+                    throw new BadRequestException("Give the enemy a name");
+                }
+                int count = request.count() == null ? 1 : request.count();
+                if (count < 1 || count > MAX_ENEMIES_PER_ADD) {
+                    throw new BadRequestException("Add between 1 and " + MAX_ENEMIES_PER_ADD + " enemies at a time");
+                }
+                String suffix = count > 1 ? " " + count : "";
+                if (name.length() + suffix.length() > 100) {
+                    throw new BadRequestException("Name must be 100 characters or fewer");
+                }
+                for (int i = 0; i < count; i++) {
+                    // Lay them out in rows of five beside the first one.
+                    double ex = clamp(x + (i % 5) * ENEMY_SPACING);
+                    double ey = clamp(y + (i / 5) * ENEMY_SPACING * map.getWidth() / map.getHeight());
+                    MapToken token = newToken(map, TokenKind.ENEMY, ex, ey, hidden, request.hp(), request.maxHp());
+                    token.setName(count > 1 ? name + " " + (i + 1) : name);
+                    created.add(token);
+                }
+            }
+        }
+
+        List<MapToken> saved = tokenRepository.saveAll(created);
+        mapRepository.save(map); // the number counters
+        publish(map, LiveEvent.Type.TOKEN_ADDED, saved, Set.of());
+        return saved.stream().map(token -> toResponse(token, true, user.getUsername())).toList();
+    }
+
+    @Transactional
+    public List<MapTokenResponse> move(Long mapId, MoveTokensRequest request, CampaignAccess access, User user) {
+        CampaignMap map = requireMap(mapId, access.campaign());
+        boolean gm = access.isOwnerOrDm();
+        if (!gm && !liveSessionService.isShownToTable(access.campaign(), map.getId())) {
+            throw new NotFoundException("Map not found");
+        }
+
+        Map<Long, MoveTokensRequest.Move> moves = new HashMap<>();
+        for (MoveTokensRequest.Move move : request.moves()) {
+            moves.put(move.id(), move);
+        }
+        List<MapToken> tokens = tokenRepository.findByMapAndIdIn(map, moves.keySet());
+        if (tokens.size() != moves.size()) {
+            throw new NotFoundException("Token not found on this map");
+        }
+
+        for (MapToken token : tokens) {
+            if (!gm && (token.isHidden() || !ownedBy(token, user))) {
+                throw new ForbiddenException("You can only move your own character's token");
+            }
+            if (token.isLocked()) {
+                throw new ConflictException(token.code() + " is locked");
+            }
+        }
+        for (MapToken token : tokens) {
+            MoveTokensRequest.Move move = moves.get(token.getId());
+            if (move.version() != null && move.version() != token.getVersion()) {
+                // Two people dropped the same token; the later drop wins.
+                log.info("Stale move of token {} on map {}: sent version {}, current {}",
+                        token.getId(), map.getId(), move.version(), token.getVersion());
+            }
+            token.setX(clamp(move.x()));
+            token.setY(clamp(move.y()));
+            token.bumpVersion();
+        }
+
+        List<MapToken> saved = tokenRepository.saveAll(tokens);
+        publish(map, LiveEvent.Type.TOKEN_MOVED, saved, Set.of());
+        return saved.stream().map(token -> toResponse(token, gm, user.getUsername())).toList();
+    }
+
+    @Transactional
+    public MapTokenResponse update(Long mapId, Long tokenId, UpdateTokenRequest request, CampaignAccess access, User user) {
+        CampaignMap map = requireMap(mapId, access.campaign());
+        boolean gm = access.isOwnerOrDm();
+        MapToken token = tokenRepository.findByIdAndMap(tokenId, map)
+                .orElseThrow(() -> new NotFoundException("Token not found on this map"));
+
+        if (!gm) {
+            if (!liveSessionService.isShownToTable(access.campaign(), map.getId()) || token.isHidden()) {
+                throw new NotFoundException("Token not found on this map");
+            }
+            if (!ownedBy(token, user)) {
+                throw new ForbiddenException("You can only change your own character's token");
+            }
+            boolean onlyConditions = request.name() == null && request.hidden() == null && request.locked() == null
+                    && request.size() == null && request.rotation() == null && request.hp() == null
+                    && request.maxHp() == null && request.clearHp() == null;
+            if (!onlyConditions) {
+                throw new ForbiddenException("Players can only change their token's conditions");
+            }
+        }
+
+        boolean wasHidden = token.isHidden();
+
+        if (request.name() != null) {
+            if (token.getKind() != TokenKind.ENEMY) {
+                throw new BadRequestException("Rename the character or NPC itself");
+            }
+            String name = request.name().strip();
+            if (name.isEmpty() || name.length() > 100) {
+                throw new BadRequestException("Name must be 1 to 100 characters");
+            }
+            token.setName(name);
+        }
+        if (request.hidden() != null) {
+            token.setHidden(request.hidden());
+        }
+        if (request.locked() != null) {
+            token.setLocked(request.locked());
+        }
+        if (request.size() != null) {
+            if (request.size() < 1 || request.size() > 6) {
+                throw new BadRequestException("Size must be 1 to 6");
+            }
+            token.setSize(request.size());
+        }
+        if (request.rotation() != null) {
+            token.setRotation(Math.floorMod(request.rotation(), 360));
+        }
+        if (Boolean.TRUE.equals(request.clearHp())) {
+            token.setHp(null);
+            token.setMaxHp(null);
+        } else if (request.hp() != null || request.maxHp() != null) {
+            Integer maxHp = request.maxHp() != null ? request.maxHp() : token.getMaxHp();
+            Integer hp = request.hp() != null ? request.hp() : (token.getHp() != null ? token.getHp() : maxHp);
+            checkHp(hp, maxHp);
+            token.setHp(hp);
+            token.setMaxHp(maxHp);
+        }
+        if (request.conditions() != null) {
+            token.setConditionList(cleanConditions(request.conditions()));
+        }
+        token.bumpVersion();
+
+        MapToken saved = tokenRepository.save(token);
+        publish(map, LiveEvent.Type.TOKEN_UPDATED, List.of(saved), wasHidden ? Set.of(saved.getId()) : Set.of());
+        return toResponse(saved, gm, user.getUsername());
+    }
+
+    @Transactional
+    public void remove(Long mapId, Long tokenId, CampaignAccess access) {
+        access.requireOwnerOrDm();
+        CampaignMap map = requireMap(mapId, access.campaign());
+        MapToken token = tokenRepository.findByIdAndMap(tokenId, map)
+                .orElseThrow(() -> new NotFoundException("Token not found on this map"));
+        tokenRepository.delete(token);
+        publish(map, LiveEvent.Type.TOKEN_REMOVED, List.of(token), Set.of());
+    }
+
+    /** Removes every token and starts the numbers again at 1. */
+    @Transactional
+    public void clear(Long mapId, CampaignAccess access) {
+        access.requireOwnerOrDm();
+        CampaignMap map = requireMap(mapId, access.campaign());
+        List<MapToken> tokens = tokenRepository.findByMapOrderByKindAscNumberAsc(map);
+        tokenRepository.deleteAll(tokens);
+        map.setNextPcNumber(1);
+        map.setNextNpcNumber(1);
+        map.setNextEnemyNumber(1);
+        mapRepository.save(map);
+        publish(map, LiveEvent.Type.TOKEN_REMOVED, tokens, Set.of());
+    }
+
+    /** The GM's undo of a removal: the token comes back with its old number. */
+    @Transactional
+    public MapTokenResponse restore(Long mapId, RestoreTokenRequest request, CampaignAccess access, User user) {
+        access.requireOwnerOrDm();
+        Campaign campaign = access.campaign();
+        CampaignMap map = requireMap(mapId, campaign);
+        if (request.number() < 1 || request.number() >= nextNumber(map, request.kind())
+                || tokenRepository.existsByMapAndKindAndNumber(map, request.kind(), request.number())) {
+            throw new ConflictException("That token can't be put back (its number is in use or was reset)");
+        }
+        checkHp(request.hp(), request.maxHp());
+        if (request.size() < 1 || request.size() > 6) {
+            throw new BadRequestException("Size must be 1 to 6");
+        }
+
+        MapToken token = new MapToken();
+        token.setMap(map);
+        token.setKind(request.kind());
+        token.setNumber(request.number());
+        switch (request.kind()) {
+            case PC -> {
+                PlayerCharacter character = characterRepository.findByIdAndCampaign(request.characterId(), campaign)
+                        .orElseThrow(() -> new ConflictException("That character no longer exists"));
+                if (tokenRepository.existsByMapAndCharacter(map, character)) {
+                    throw new ConflictException(character.getName() + " is already on this map");
+                }
+                token.setCharacter(character);
+            }
+            case NPC -> {
+                Npc npc = npcRepository.findByIdAndCampaign(request.npcId(), campaign)
+                        .orElseThrow(() -> new ConflictException("That NPC no longer exists"));
+                if (tokenRepository.existsByMapAndNpc(map, npc)) {
+                    throw new ConflictException(npc.getName() + " is already on this map");
+                }
+                token.setNpc(npc);
+            }
+            case ENEMY -> {
+                String name = request.name() == null ? "" : request.name().strip();
+                if (name.isEmpty() || name.length() > 100) {
+                    throw new BadRequestException("Name must be 1 to 100 characters");
+                }
+                token.setName(name);
+            }
+        }
+        token.setX(clamp(request.x()));
+        token.setY(clamp(request.y()));
+        token.setSize(request.size());
+        token.setRotation(Math.floorMod(request.rotation(), 360));
+        token.setHidden(request.hidden());
+        token.setLocked(request.locked());
+        token.setHp(request.hp());
+        token.setMaxHp(request.maxHp());
+        token.setConditionList(request.conditions() == null ? List.of() : cleanConditions(request.conditions()));
+
+        MapToken saved = tokenRepository.save(token);
+        publish(map, LiveEvent.Type.TOKEN_ADDED, List.of(saved), Set.of());
+        return toResponse(saved, true, user.getUsername());
+    }
+
+    // --- Who gets told what ---
+
+    /**
+     * Sends a change to every GM (in full) and, if the map is shown live, to each player in the
+     * version they may see. {@code previouslyHidden}: tokens of an update that were hidden before it.
+     */
+    private void publish(CampaignMap map, LiveEvent.Type type, List<MapToken> tokens, Set<Long> previouslyHidden) {
+        if (tokens.isEmpty()) {
+            return;
+        }
+        Campaign campaign = map.getCampaign();
+        Long campaignId = campaign.getId();
+        boolean shown = liveSessionService.isShownToTable(campaign, map.getId());
+
+        Set<String> gms = new LinkedHashSet<>();
+        Set<String> players = new LinkedHashSet<>();
+        for (CampaignMember member : memberRepository.findByCampaignOrderByJoinedAtAsc(campaign)) {
+            (Visibility.isGameMaster(member.getRole()) ? gms : players).add(member.getUser().getUsername());
+        }
+
+        if (!gms.isEmpty()) {
+            LiveEvent event = type == LiveEvent.Type.TOKEN_REMOVED
+                    ? LiveEvent.removed(campaignId, map.getId(), ids(tokens))
+                    : LiveEvent.tokens(type, campaignId, map.getId(),
+                            tokens.stream().map(token -> toResponse(token, true, null)).toList());
+            events.publishEvent(LiveDelivery.toUsers(event, gms));
+        }
+        if (!shown) {
+            return; // players can't see this map right now
+        }
+
+        for (String player : players) {
+            List<MapToken> upserts = new ArrayList<>();
+            List<MapToken> added = new ArrayList<>();
+            List<MapToken> gone = new ArrayList<>();
+            for (MapToken token : tokens) {
+                boolean visibleBefore = type == LiveEvent.Type.TOKEN_UPDATED ? !previouslyHidden.contains(token.getId()) : !token.isHidden();
+                boolean visibleNow = !token.isHidden();
+                if (type == LiveEvent.Type.TOKEN_REMOVED) {
+                    if (visibleNow) {
+                        gone.add(token);
+                    }
+                } else if (visibleNow && !visibleBefore) {
+                    added.add(token); // revealed
+                } else if (visibleNow) {
+                    upserts.add(token);
+                } else if (visibleBefore) {
+                    gone.add(token); // just hidden
+                }
+            }
+            Function<List<MapToken>, List<MapTokenResponse>> view =
+                    list -> list.stream().map(token -> toResponse(token, false, player)).toList();
+            if (!upserts.isEmpty()) {
+                events.publishEvent(LiveDelivery.toUsers(LiveEvent.tokens(type, campaignId, map.getId(), view.apply(upserts)), Set.of(player)));
+            }
+            if (!added.isEmpty()) {
+                events.publishEvent(LiveDelivery.toUsers(LiveEvent.tokens(LiveEvent.Type.TOKEN_ADDED, campaignId, map.getId(), view.apply(added)), Set.of(player)));
+            }
+            if (!gone.isEmpty()) {
+                events.publishEvent(LiveDelivery.toUsers(LiveEvent.removed(campaignId, map.getId(), ids(gone)), Set.of(player)));
+            }
+        }
+    }
+
+    // --- Helpers ---
+
+    private CampaignMap requireMap(Long mapId, Campaign campaign) {
+        return mapRepository.findByIdAndCampaign(mapId, campaign)
+                .orElseThrow(() -> new NotFoundException("Map not found"));
+    }
+
+    private MapToken newToken(CampaignMap map, TokenKind kind, double x, double y, boolean hidden, Integer hp, Integer maxHp) {
+        MapToken token = new MapToken();
+        token.setMap(map);
+        token.setKind(kind);
+        token.setNumber(takeNumber(map, kind));
+        token.setX(x);
+        token.setY(y);
+        token.setHidden(hidden);
+        token.setMaxHp(maxHp);
+        token.setHp(hp != null ? hp : maxHp);
+        return token;
+    }
+
+    private static int nextNumber(CampaignMap map, TokenKind kind) {
+        return switch (kind) {
+            case PC -> map.getNextPcNumber();
+            case NPC -> map.getNextNpcNumber();
+            case ENEMY -> map.getNextEnemyNumber();
+        };
+    }
+
+    private static int takeNumber(CampaignMap map, TokenKind kind) {
+        int number = nextNumber(map, kind);
+        switch (kind) {
+            case PC -> map.setNextPcNumber(number + 1);
+            case NPC -> map.setNextNpcNumber(number + 1);
+            case ENEMY -> map.setNextEnemyNumber(number + 1);
+        }
+        return number;
+    }
+
+    private static boolean ownedBy(MapToken token, User user) {
+        return token.getKind() == TokenKind.PC && token.getCharacter().getOwner() != null
+                && Objects.equals(token.getCharacter().getOwner().getId(), user.getId());
+    }
+
+    private static void checkHp(Integer hp, Integer maxHp) {
+        if (maxHp != null && (maxHp < 1 || maxHp > MAX_HP)) {
+            throw new BadRequestException("Max HP must be 1 to " + MAX_HP);
+        }
+        if (hp != null && (hp < -MAX_HP || hp > MAX_HP)) {
+            throw new BadRequestException("HP must be between -" + MAX_HP + " and " + MAX_HP);
+        }
+        if (hp != null && maxHp == null) {
+            throw new BadRequestException("Set max HP as well");
+        }
+    }
+
+    static List<String> cleanConditions(List<String> conditions) {
+        Set<String> clean = new LinkedHashSet<>();
+        for (String condition : conditions) {
+            String name = condition == null ? "" : condition.strip().replaceAll("\\s+", " ");
+            if (name.isEmpty()) {
+                continue;
+            }
+            if (name.length() > MAX_CONDITION_LENGTH) {
+                throw new BadRequestException("Conditions must be " + MAX_CONDITION_LENGTH + " characters or fewer");
+            }
+            clean.add(name);
+        }
+        if (clean.size() > MAX_CONDITIONS) {
+            throw new BadRequestException("At most " + MAX_CONDITIONS + " conditions per token");
+        }
+        return List.copyOf(clean);
+    }
+
+    private static double clamp(double value) {
+        if (Double.isNaN(value)) {
+            return 0.5;
+        }
+        return Math.max(0, Math.min(1, value));
+    }
+
+    private static List<Long> ids(List<MapToken> tokens) {
+        return tokens.stream().map(MapToken::getId).toList();
+    }
+
+    /** A token for one reader: the GM sees everything; a player sees HP numbers only on their own character. */
+    static MapTokenResponse toResponse(MapToken token, boolean gm, String viewerUsername) {
+        String owner = token.getKind() == TokenKind.PC && token.getCharacter().getOwner() != null
+                ? token.getCharacter().getOwner().getUsername() : null;
+        boolean showHp = gm || (owner != null && owner.equals(viewerUsername));
+        return new MapTokenResponse(
+                token.getId(),
+                token.getMap().getId(),
+                token.getKind(),
+                token.getNumber(),
+                token.code(),
+                token.displayName(),
+                token.getCharacter() == null ? null : token.getCharacter().getId(),
+                token.getNpc() == null ? null : token.getNpc().getId(),
+                owner,
+                token.getX(),
+                token.getY(),
+                token.getSize(),
+                token.getRotation(),
+                token.isHidden(),
+                token.isLocked(),
+                showHp ? token.getHp() : null,
+                showHp ? token.getMaxHp() : null,
+                health(token),
+                token.conditionList(),
+                token.getVersion()
+        );
+    }
+
+    static Health health(MapToken token) {
+        Integer hp = token.getHp();
+        Integer max = token.getMaxHp();
+        if (hp == null || max == null || max <= 0) {
+            return null;
+        }
+        if (hp <= 0) {
+            return Health.DOWN;
+        }
+        return hp * 2 <= max ? Health.BLOODIED : null;
+    }
+}
