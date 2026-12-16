@@ -24,6 +24,12 @@ public interface MapTokenRepository extends JpaRepository<MapToken, Long> {
     @EntityGraph(attributePaths = {"character", "character.owner", "npc"})
     List<MapToken> findByMapAndIdIn(CampaignMap map, Collection<Long> ids);
 
+    @EntityGraph(attributePaths = {"map", "map.campaign", "character", "character.owner"})
+    List<MapToken> findByCharacter(PlayerCharacter character);
+
+    @EntityGraph(attributePaths = {"map", "map.campaign", "npc"})
+    List<MapToken> findByNpc(Npc npc);
+
     boolean existsByMapAndCharacter(CampaignMap map, PlayerCharacter character);
 
     boolean existsByMapAndNpc(CampaignMap map, Npc npc);

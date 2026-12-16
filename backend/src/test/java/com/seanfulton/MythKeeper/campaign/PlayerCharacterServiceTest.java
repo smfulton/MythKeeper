@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -41,6 +42,9 @@ class PlayerCharacterServiceTest {
 
     @Mock
     private CampaignMemberRepository memberRepository;
+
+    @Mock
+    private MapTokenService tokenService;
 
     @InjectMocks
     private PlayerCharacterService service;
@@ -160,6 +164,7 @@ class PlayerCharacterServiceTest {
 
         service.deleteCharacter(5L, campaign, bob, CampaignRole.OWNER);
 
+        verify(tokenService).characterDeleted(character);
         verify(repository).delete(character);
     }
 

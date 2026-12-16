@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -47,6 +48,9 @@ class NpcServiceTest {
 
     @Mock
     private LocationRepository locationRepository;
+
+    @Mock
+    private MapTokenService tokenService;
 
     @InjectMocks
     private NpcService service;
@@ -156,6 +160,8 @@ class NpcServiceTest {
 
         service.deleteNpc(5L, asDm);
 
+        // Its tokens are taken off the table (with events) before the database cascades.
+        verify(tokenService).npcDeleted(npc);
         verify(repository).delete(npc);
     }
 

@@ -93,7 +93,7 @@ public class MapTokenService {
     public List<MapTokenResponse> add(Long mapId, AddTokensRequest request, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
         Campaign campaign = access.campaign();
-        CampaignMap map = requireMap(mapId, campaign);
+        CampaignMap map = lockMap(mapId, campaign);
         checkHp(request.hp(), request.maxHp());
         boolean hidden = Boolean.TRUE.equals(request.hidden());
         double x = clamp(request.x());
@@ -284,7 +284,7 @@ public class MapTokenService {
     @Transactional
     public void clear(Long mapId, CampaignAccess access) {
         access.requireOwnerOrDm();
-        CampaignMap map = requireMap(mapId, access.campaign());
+        CampaignMap map = lockMap(mapId, access.campaign());
         List<MapToken> tokens = tokenRepository.findByMapOrderByKindAscNumberAsc(map);
         tokenRepository.deleteAll(tokens);
         map.setNextPcNumber(1);
@@ -299,7 +299,7 @@ public class MapTokenService {
     public MapTokenResponse restore(Long mapId, RestoreTokenRequest request, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
         Campaign campaign = access.campaign();
-        CampaignMap map = requireMap(mapId, campaign);
+        CampaignMap map = lockMap(mapId, campaign);
         if (request.number() < 1 || request.number() >= nextNumber(map, request.kind())
                 || tokenRepository.existsByMapAndKindAndNumber(map, request.kind(), request.number())) {
             throw new ConflictException("That token can't be put back (its number is in use or was reset)");
@@ -351,6 +351,32 @@ public class MapTokenService {
         MapToken saved = tokenRepository.save(token);
         publish(map, LiveEvent.Type.TOKEN_ADDED, List.of(saved), Set.of());
         return toResponse(saved, true, user.getUsername());
+    }
+
+    /**
+     * Called before a character is deleted: the database removes its tokens with it, so tell
+     * everyone looking at those maps first.
+     */
+    @Transactional
+    public void characterDeleted(PlayerCharacter character) {
+        removeAll(tokenRepository.findByCharacter(character));
+    }
+
+    /** Called before an NPC is deleted, for the same reason. */
+    @Transactional
+    public void npcDeleted(Npc npc) {
+        removeAll(tokenRepository.findByNpc(npc));
+    }
+
+    private void removeAll(List<MapToken> tokens) {
+        Map<Long, List<MapToken>> byMap = new HashMap<>();
+        Map<Long, CampaignMap> maps = new HashMap<>();
+        for (MapToken token : tokens) {
+            byMap.computeIfAbsent(token.getMap().getId(), id -> new ArrayList<>()).add(token);
+            maps.putIfAbsent(token.getMap().getId(), token.getMap());
+        }
+        tokenRepository.deleteAll(tokens);
+        byMap.forEach((mapId, list) -> publish(maps.get(mapId), LiveEvent.Type.TOKEN_REMOVED, list, Set.of()));
     }
 
     // --- Who gets told what ---
@@ -418,6 +444,12 @@ public class MapTokenService {
     }
 
     // --- Helpers ---
+
+    /** Like requireMap, but holds the map row until the transaction ends (for numbering). */
+    private CampaignMap lockMap(Long mapId, Campaign campaign) {
+        return mapRepository.lockByIdAndCampaign(mapId, campaign)
+                .orElseThrow(() -> new NotFoundException("Map not found"));
+    }
 
     private CampaignMap requireMap(Long mapId, Campaign campaign) {
         return mapRepository.findByIdAndCampaign(mapId, campaign)

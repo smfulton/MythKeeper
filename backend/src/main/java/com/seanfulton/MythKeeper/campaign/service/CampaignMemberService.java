@@ -2,6 +2,7 @@ package com.seanfulton.MythKeeper.campaign.service;
 
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,8 @@ import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
+
+import com.seanfulton.MythKeeper.campaign.event.MemberRemovedEvent;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,6 +40,8 @@ public class CampaignMemberService {
     private final CampaignMemberRepository campaignMemberRepository;
 
     private final CampaignService campaignService;
+
+    private final ApplicationEventPublisher events;
 
     public List<CampaignMemberResponse> getMembers(Long campaignId, User user) {
         CampaignAccess access = campaignService.getAccess(campaignId, user);
@@ -98,6 +103,8 @@ public class CampaignMemberService {
         }
 
         campaignMemberRepository.delete(member);
+        // Their open live connections are closed once this commits (see LiveConnections).
+        events.publishEvent(new MemberRemovedEvent(access.campaign().getId(), username));
     }
 
     private CampaignMember findMember(CampaignAccess access, String username) {

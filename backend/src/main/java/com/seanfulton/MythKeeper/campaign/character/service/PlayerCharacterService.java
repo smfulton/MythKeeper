@@ -21,6 +21,8 @@ import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -37,6 +39,8 @@ import lombok.RequiredArgsConstructor;
 public class PlayerCharacterService {
 
     private final PlayerCharacterRepository repository;
+
+    private final MapTokenService tokenService;
 
     private final CampaignMemberRepository memberRepository;
 
@@ -128,6 +132,7 @@ public class PlayerCharacterService {
     ) {
         PlayerCharacter character = find(characterId, campaign);
         requireCanEdit(character, user, role);
+        tokenService.characterDeleted(character);
         repository.delete(character);
     }
 

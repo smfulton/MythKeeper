@@ -99,6 +99,7 @@ class MapTokenServiceTest {
         wrensCharacter = character(21L, "Wren the Bold", wren);
 
         lenient().when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(map));
+        lenient().when(mapRepository.lockByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(map));
         lenient().doAnswer(inv -> deliveries.add(inv.getArgument(0))).when(events).publishEvent(any(Object.class));
         lenient().when(tokenRepository.saveAll(anyList())).thenAnswer(inv -> {
             List<MapToken> list = inv.getArgument(0);
@@ -149,7 +150,7 @@ class MapTokenServiceTest {
         when(characterRepository.findByIdAndCampaign(20L, campaign)).thenReturn(Optional.of(pipsCharacter));
         when(tokenRepository.existsByMapAndCharacter(map, pipsCharacter)).thenReturn(true);
         assertThrows(ConflictException.class, () -> service.add(5L, pc(20L), gmAccess(), gm));
-        when(mapRepository.findByIdAndCampaign(99L, campaign)).thenReturn(Optional.empty());
+        when(mapRepository.lockByIdAndCampaign(99L, campaign)).thenReturn(Optional.empty());
         assertThrows(NotFoundException.class, () -> service.add(99L, enemies("Goblin", 1, null), gmAccess(), gm));
         assertTrue(deliveries.isEmpty());
     }
@@ -441,6 +442,29 @@ class MapTokenServiceTest {
         character.setOwner(owner);
         character.setCampaign(campaign);
         return character;
+    }
+
+    // --- Deleting a character or NPC ---
+
+    @Test
+    void characterDeleted_removesItsTokens_andTellsTheTable() {
+        when(liveSessionService.isShownToTable(campaign, 5L)).thenReturn(true);
+        MapToken pipToken = pcToken(pipsCharacter, 1);
+        when(tokenRepository.findByCharacter(pipsCharacter)).thenReturn(List.of(pipToken));
+
+        service.characterDeleted(pipsCharacter);
+
+        verify(tokenRepository).deleteAll(List.of(pipToken));
+        assertTrue(deliveries.stream().allMatch(d -> d.event().type() == LiveEvent.Type.TOKEN_REMOVED));
+        assertTrue(deliveries.stream().anyMatch(d -> d.usernames().contains("wren")
+                && d.event().removedTokenIds().contains(pipToken.getId())), "players see it go");
+    }
+
+    @Test
+    void characterDeleted_withNoTokens_sendsNothing() {
+        when(tokenRepository.findByCharacter(pipsCharacter)).thenReturn(List.of());
+        service.characterDeleted(pipsCharacter);
+        assertTrue(deliveries.isEmpty());
     }
 
     private CampaignAccess gmAccess() {

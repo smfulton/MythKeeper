@@ -19,6 +19,8 @@ import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -35,6 +37,8 @@ import lombok.RequiredArgsConstructor;
 public class NpcService {
 
     private final NpcRepository repository;
+
+    private final MapTokenService tokenService;
 
     private final LocationRepository locationRepository;
 
@@ -84,7 +88,9 @@ public class NpcService {
     @Transactional
     public void deleteNpc(Long npcId, CampaignAccess access) {
         access.requireOwnerOrDm();
-        repository.delete(findVisible(npcId, access));
+        Npc npc = findVisible(npcId, access);
+        tokenService.npcDeleted(npc);
+        repository.delete(npc);
     }
 
     private void applyContent(Npc npc, NpcRequest request, Campaign campaign) {
