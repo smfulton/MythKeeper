@@ -1,3 +1,5 @@
+import type { MapTokenResponse } from "../../maps/tokens/token";
+
 export type LiveMessageKind = "CHAT" | "EMOTE" | "ROLL" | "PRIVATE_NOTE" | "PUBLIC_NOTE" | "DM_NOTE" | "SYSTEM";
 
 /**
@@ -110,11 +112,18 @@ export interface LiveStateResponse {
 }
 
 export interface LiveEvent {
-    /** MAP_CHANGED carries the session with its new activeMap (which may be null). */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED";
+    /**
+     * MAP_CHANGED carries the session with its new activeMap (which may be null). Token events
+     * carry mapId and the tokens as this user may see them; TOKEN_REMOVED carries removedTokenIds
+     * (deleted, or just hidden from players).
+     */
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED";
     campaignId: number;
-    session: LiveSessionResponse | null;
-    message: LiveMessageResponse | null;
+    session?: LiveSessionResponse | null;
+    message?: LiveMessageResponse | null;
+    mapId?: number;
+    tokens?: MapTokenResponse[];
+    removedTokenIds?: number[];
 }
 
 export interface LiveCommandHelp {

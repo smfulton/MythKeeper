@@ -194,7 +194,26 @@ Built as planned, with these decisions:
 - Keyboard shortcuts: `F` fit, `+` / `-` zoom, `C` toggle chat, `[` toggle the left panel, `Esc` deselect.
 - Phone and tablet drawers.
 
-### M4: Tokens ⬜
+### M4: Tokens ✅
+
+Built as planned, with these decisions:
+- Colour per token was left out: the group sets the colour (players blue, NPCs amber, enemies red),
+  and the code letter means colour is never the only cue. Custom colours and images come with 4.11.
+- Players load tokens only for the map shown in the running session; between sessions and for other
+  maps they get 404, and no token events. Hidden tokens are left out of loads and events; hiding one
+  sends players `TOKEN_REMOVED`, revealing it sends `TOKEN_ADDED`.
+- HP numbers go only to the GM and to a character's owner. Everyone else gets `health`: `BLOODIED`
+  (at or under half) or `DOWN` (0 or less).
+- Players may move their own unhidden, unlocked character token, and set its conditions; nothing else.
+- A GM-only NPC starts hidden when placed. Placing the same character or NPC twice on one map is 409.
+- Undo (GM, up to 20 steps, this page only): moves go back to where they were; removals are put back
+  through `POST /tokens/restore`, which keeps the token's number.
+- Between sessions the GM gets the tabletop ("Table setup · not live") with the map picker, tokens and
+  a Start button; chat waits for the session. Players still get the waiting card.
+- Shortcuts added: arrows nudge the selection (Shift for bigger steps), `Tab` / `Shift+Tab` cycle
+  tokens, `Esc` deselects, `Delete` removes (GM), `Ctrl+Z` undoes (GM). Clicking a row centres the map
+  on its token and flashes it.
+
 
 - `map_token`: map, kind (PC / NPC / ENEMY), `player_character_id` or `npc_id` (both CASCADE) or an
   enemy name, number, x and y (stored as fractions of the image's width and height, so a grid and

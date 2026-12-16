@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ImageOff, Loader2 } from "lucide-react";
 
 import type { MapImageState } from "../../../maps/hooks/useMapImage";
@@ -6,6 +6,18 @@ import type { MapImageState } from "../../../maps/hooks/useMapImage";
 export interface MapViewerHandle {
     fit: () => void;
     zoomBy: (factor: number) => void;
+    /** Pans so the point (fractions of the map) is in the middle of the screen. */
+    centerOn: (fx: number, fy: number) => void;
+    /** The middle of the screen, as fractions of the map (kept on the map). */
+    screenCenter: () => { fx: number; fy: number };
+}
+
+/** A rectangle in fractions of the map (0..1). */
+export interface MapBox {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
 }
 
 interface Props {
@@ -14,6 +26,16 @@ interface Props {
     width: number;
     height: number;
     name: string;
+    /** Drawn on top of the picture, in map pixels (tokens). Gets the current zoom. */
+    overlay?: (scale: number) => ReactNode;
+    /** A click on the map that wasn't a drag. */
+    onBackgroundClick?: () => void;
+    /** Shift + drag on the map draws a selection box. */
+    onBoxSelect?: (box: MapBox, additive: boolean) => void;
+    /** Something dragged from the party panel was dropped at (fx, fy). */
+    onDropData?: (data: string, fx: number, fy: number) => void;
+    /** The drag-and-drop type to accept for onDropData. */
+    dropType?: string;
     ref?: Ref<MapViewerHandle>;
 }
 
@@ -26,44 +48,52 @@ interface View {
 const MAX_SCALE = 8;
 /** How far past "fit" you may zoom out. */
 const MIN_FIT_FRACTION = 0.25;
+/** Movement (px) under which a press counts as a click, not a drag. */
+const CLICK_SLOP = 4;
 
 /**
  * Pan and zoom a map picture: drag to pan, wheel or pinch to zoom (around the pointer),
  * and fit to the screen. Built on pointer events and a CSS transform, so it works with a
  * mouse, a pen and touch, and scales to big images without redrawing.
  */
-export default function MapViewer({ image, width, height, name, ref }: Props) {
+export default function MapViewer({ image, width, height, name, overlay, onBackgroundClick, onBoxSelect, onDropData, dropType, ref }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
+    const viewRef = useRef(view);
+    useEffect(() => {
+        viewRef.current = view;
+    }, [view]);
     const pointers = useRef(new Map<number, { x: number; y: number }>());
+    const press = useRef<{ x: number; y: number; moved: boolean; box: boolean; additive: boolean } | null>(null);
+    const [box, setBox] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
     const fitted = useRef(false);
 
     const fitScale = useCallback(() => {
-        const box = frame.current?.getBoundingClientRect();
-        if (!box || box.width === 0 || box.height === 0) {
+        const rect = frame.current?.getBoundingClientRect();
+        if (!rect || rect.width === 0 || rect.height === 0) {
             return 1;
         }
-        return Math.min(box.width / width, box.height / height) * 0.95;
+        return Math.min(rect.width / width, rect.height / height) * 0.95;
     }, [width, height]);
 
     const fit = useCallback(() => {
-        const box = frame.current?.getBoundingClientRect();
-        if (!box) {
+        const rect = frame.current?.getBoundingClientRect();
+        if (!rect) {
             return;
         }
         const scale = fitScale();
-        setView({ scale, x: (box.width - width * scale) / 2, y: (box.height - height * scale) / 2 });
+        setView({ scale, x: (rect.width - width * scale) / 2, y: (rect.height - height * scale) / 2 });
     }, [fitScale, width, height]);
 
     /** Zooms by a factor, keeping the screen point (px, py) still. */
     const zoomAt = useCallback((factor: number, px?: number, py?: number) => {
-        const box = frame.current?.getBoundingClientRect();
-        if (!box) {
+        const rect = frame.current?.getBoundingClientRect();
+        if (!rect) {
             return;
         }
         const minScale = fitScale() * MIN_FIT_FRACTION;
-        const cx = px ?? box.width / 2;
-        const cy = py ?? box.height / 2;
+        const cx = px ?? rect.width / 2;
+        const cy = py ?? rect.height / 2;
         setView(current => {
             const scale = Math.min(MAX_SCALE, Math.max(minScale, current.scale * factor));
             const applied = scale / current.scale;
@@ -71,7 +101,41 @@ export default function MapViewer({ image, width, height, name, ref }: Props) {
         });
     }, [fitScale]);
 
-    useImperativeHandle(ref, () => ({ fit, zoomBy: factor => zoomAt(factor) }), [fit, zoomAt]);
+    const centerOn = useCallback((fx: number, fy: number) => {
+        const rect = frame.current?.getBoundingClientRect();
+        if (!rect) {
+            return;
+        }
+        setView(current => ({
+            ...current,
+            x: rect.width / 2 - fx * width * current.scale,
+            y: rect.height / 2 - fy * height * current.scale
+        }));
+    }, [width, height]);
+
+    /** A screen point as fractions of the map. */
+    const toMap = useCallback((clientX: number, clientY: number) => {
+        const rect = frame.current?.getBoundingClientRect();
+        const current = viewRef.current;
+        if (!rect) {
+            return { fx: 0.5, fy: 0.5 };
+        }
+        return {
+            fx: (clientX - rect.left - current.x) / (width * current.scale),
+            fy: (clientY - rect.top - current.y) / (height * current.scale)
+        };
+    }, [width, height]);
+
+    const screenCenter = useCallback(() => {
+        const rect = frame.current?.getBoundingClientRect();
+        if (!rect) {
+            return { fx: 0.5, fy: 0.5 };
+        }
+        const { fx, fy } = toMap(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return { fx: Math.min(0.95, Math.max(0.05, fx)), fy: Math.min(0.95, Math.max(0.05, fy)) };
+    }, [toMap]);
+
+    useImperativeHandle(ref, () => ({ fit, zoomBy: factor => zoomAt(factor), centerOn, screenCenter }), [fit, zoomAt, centerOn, screenCenter]);
 
     // Fit when a map opens; keep the view when the window is resized (refit only if never fitted).
     useEffect(() => {
@@ -98,10 +162,10 @@ export default function MapViewer({ image, width, height, name, ref }: Props) {
         }
         const onWheel = (event: WheelEvent) => {
             event.preventDefault();
-            const box = element.getBoundingClientRect();
+            const rect = element.getBoundingClientRect();
             // Trackpad pinches arrive as ctrl+wheel with small deltas.
             const step = event.ctrlKey ? 0.01 : 0.0015;
-            zoomAt(Math.exp(-event.deltaY * step), event.clientX - box.left, event.clientY - box.top);
+            zoomAt(Math.exp(-event.deltaY * step), event.clientX - rect.left, event.clientY - rect.top);
         };
         element.addEventListener("wheel", onWheel, { passive: false });
         return () => element.removeEventListener("wheel", onWheel);
@@ -113,6 +177,18 @@ export default function MapViewer({ image, width, height, name, ref }: Props) {
         }
         event.currentTarget.setPointerCapture(event.pointerId);
         pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (pointers.current.size === 1) {
+            press.current = {
+                x: event.clientX,
+                y: event.clientY,
+                moved: false,
+                box: event.shiftKey && !!onBoxSelect,
+                additive: event.shiftKey
+            };
+        } else {
+            press.current = null; // a second finger: pinch, not a click or a box
+            setBox(null);
+        }
     }
 
     function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
@@ -121,18 +197,25 @@ export default function MapViewer({ image, width, height, name, ref }: Props) {
             return;
         }
         const next = { x: event.clientX, y: event.clientY };
+        const start = press.current;
+        if (start && Math.hypot(next.x - start.x, next.y - start.y) > CLICK_SLOP) {
+            start.moved = true;
+        }
 
-        if (pointers.current.size === 1) {
+        if (start?.box) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            setBox({ x1: start.x - rect.left, y1: start.y - rect.top, x2: next.x - rect.left, y2: next.y - rect.top });
+        } else if (pointers.current.size === 1) {
             setView(current => ({ ...current, x: current.x + next.x - previous.x, y: current.y + next.y - previous.y }));
         } else if (pointers.current.size === 2) {
             // Pinch: zoom by the change in finger distance, around their midpoint, and pan with it.
             const other = [...pointers.current.entries()].find(([id]) => id !== event.pointerId)?.[1];
             if (other) {
-                const box = event.currentTarget.getBoundingClientRect();
+                const rect = event.currentTarget.getBoundingClientRect();
                 const before = Math.hypot(previous.x - other.x, previous.y - other.y);
                 const after = Math.hypot(next.x - other.x, next.y - other.y);
                 if (before > 0) {
-                    zoomAt(after / before, (next.x + other.x) / 2 - box.left, (next.y + other.y) / 2 - box.top);
+                    zoomAt(after / before, (next.x + other.x) / 2 - rect.left, (next.y + other.y) / 2 - rect.top);
                 }
                 setView(current => ({ ...current, x: current.x + (next.x - previous.x) / 2, y: current.y + (next.y - previous.y) / 2 }));
             }
@@ -142,6 +225,23 @@ export default function MapViewer({ image, width, height, name, ref }: Props) {
 
     function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
         pointers.current.delete(event.pointerId);
+        const start = press.current;
+        press.current = null;
+        if (!start || event.type === "pointercancel") {
+            setBox(null);
+            return;
+        }
+        if (start.box && start.moved && onBoxSelect) {
+            const a = toMap(start.x, start.y);
+            const b = toMap(event.clientX, event.clientY);
+            onBoxSelect({
+                x1: Math.min(a.fx, b.fx), y1: Math.min(a.fy, b.fy),
+                x2: Math.max(a.fx, b.fx), y2: Math.max(a.fy, b.fy)
+            }, start.additive);
+        } else if (!start.moved) {
+            onBackgroundClick?.();
+        }
+        setBox(null);
     }
 
     return (
@@ -152,11 +252,31 @@ export default function MapViewer({ image, width, height, name, ref }: Props) {
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
             onDoubleClick={event => {
-                const box = event.currentTarget.getBoundingClientRect();
-                zoomAt(event.shiftKey ? 0.5 : 2, event.clientX - box.left, event.clientY - box.top);
+                if (event.target !== event.currentTarget && (event.target as HTMLElement).closest("[data-token]")) {
+                    return;
+                }
+                const rect = event.currentTarget.getBoundingClientRect();
+                zoomAt(event.shiftKey ? 0.5 : 2, event.clientX - rect.left, event.clientY - rect.top);
+            }}
+            onDragOver={event => {
+                if (onDropData && dropType && event.dataTransfer.types.includes(dropType)) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "copy";
+                }
+            }}
+            onDrop={event => {
+                if (!onDropData || !dropType) {
+                    return;
+                }
+                const data = event.dataTransfer.getData(dropType);
+                if (data) {
+                    event.preventDefault();
+                    const { fx, fy } = toMap(event.clientX, event.clientY);
+                    onDropData(data, fx, fy);
+                }
             }}
             className="relative h-full w-full cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
-            role="img"
+            role="application"
             aria-label={`Map: ${name}. Drag to pan, scroll or pinch to zoom, F to fit.`}
         >
             <div
@@ -174,10 +294,23 @@ export default function MapViewer({ image, width, height, name, ref }: Props) {
                         width={width}
                         height={height}
                         draggable={false}
-                        className="block h-full w-full max-w-none shadow-2xl"
+                        className="pointer-events-none block h-full w-full max-w-none shadow-2xl"
                     />
                 )}
+                {image.status === "ready" && overlay?.(view.scale)}
             </div>
+
+            {box && (
+                <div
+                    className="pointer-events-none absolute border border-indigo-400 bg-indigo-400/15"
+                    style={{
+                        left: Math.min(box.x1, box.x2),
+                        top: Math.min(box.y1, box.y2),
+                        width: Math.abs(box.x2 - box.x1),
+                        height: Math.abs(box.y2 - box.y1)
+                    }}
+                />
+            )}
 
             {image.status === "loading" && (
                 <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-zinc-400">

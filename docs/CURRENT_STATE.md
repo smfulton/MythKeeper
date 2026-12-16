@@ -30,7 +30,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 208 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
+| Tests | 🟡 223 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
 
 ---
 
@@ -188,6 +188,13 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | POST | `/campaigns/{id}/live` | OWNER/DM → **201**; `{gameSessionId?, title?}`. Continues that session log entry, or creates the next numbered one. Already running → 409; a GM-only entry → 400 |
 | POST | `/campaigns/{id}/live/end` | OWNER/DM → **204** |
 | POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text, speakAs?}` (≤2000). `speakAs` is `{kind: USER\|CHARACTER\|NPC, id}`: your own character, or (OWNER/DM) an NPC; else 403. Not running → 409. See the command table below |
+| GET | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM: all. Players: only for the shown map of the running session (else 404), without hidden tokens; HP only on their own character |
+| POST | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **201**; `{kind, characterId \| npcId \| name, count (enemies, 1–20), x, y, maxHp, hp, hidden}`. Numbers P1, N1, E1… per map; a character or NPC already on the map → 409 |
+| PUT | `/campaigns/{id}/maps/{mid}/tokens/positions` | `{moves: [{id, x, y, version}]}` (≤100). GM: any unlocked token; player: own unhidden character token on the shown map. Locked → 409 |
+| PATCH | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | GM: `{name (enemies), hidden, locked, size, rotation, hp, maxHp, clearHp, conditions}`; a player: `conditions` on their own token only |
+| DELETE | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | OWNER/DM → **204** |
+| DELETE | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **204**; clears the map and restarts numbering |
+| POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo); a number in use or never given out → 409 |
 | PUT | `/campaigns/{id}/live/map` | OWNER/DM; `{mapId}` shows that map to the table, `null` puts it away. Sends MAP_CHANGED and a chat line (not when nothing changes). Not running → 409; a map from elsewhere → 400. The session (in GET `/live` and every session event) carries `activeMap: {id, name, width, height}` |
 | GET | `/campaigns/{id}/live/speakers` | Member. Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC |
 
@@ -217,7 +224,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED, campaignId, session, message}` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?}` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 
@@ -238,6 +245,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
 | V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
 | V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
+| V15 | `map_token` (+ `campaign_map.next_*_number`) | map_id, kind (PC / NPC / ENEMY), number (unique per map and kind), player_character_id or npc_id (CASCADE; each at most once per map), name (enemies), x / y (fractions 0..1), size 1..6, rotation, hidden, locked, hp, max_hp, conditions (newline-separated), version; cascades with the map |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it

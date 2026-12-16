@@ -11,6 +11,8 @@ interface Props {
     /** The map the players see. */
     activeId: number | null;
     busy: boolean;
+    /** False between sessions: the GM can set maps up, but not show them yet. */
+    canShow: boolean;
     onView: (mapId: number | null) => void;
     onShow: (mapId: number | null) => void;
 }
@@ -19,7 +21,7 @@ interface Props {
  * GM only. Picking a map previews it on your own screen; "Show to players" puts it on
  * everyone's. So you can look ahead without moving the table.
  */
-export default function MapPicker({ campaignId, maps, viewedId, activeId, busy, onView, onShow }: Props) {
+export default function MapPicker({ campaignId, maps, viewedId, activeId, busy, canShow, onView, onShow }: Props) {
     if (maps.length === 0) {
         return (
             <Link
@@ -52,7 +54,7 @@ export default function MapPicker({ campaignId, maps, viewedId, activeId, busy, 
                 </select>
             </label>
 
-            {previewing ? (
+            {!canShow ? null : previewing ? (
                 <button
                     type="button"
                     onClick={() => onShow(viewedId)}

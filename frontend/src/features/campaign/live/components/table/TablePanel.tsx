@@ -1,17 +1,29 @@
-import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Shield, Skull, User, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, EyeOff, Lock, MapPinPlus, Plus, Shield, Skull, User, Users } from "lucide-react";
 
 import type { PlayerCharacterResponse } from "../../../characters/types/character";
+import { TOKEN_COLORS, TOKEN_DRAG_TYPE, type MapTokenResponse, type TokenDragData, type TokenKind, type UpdateTokenRequest } from "../../../maps/tokens/token";
 import type { NpcResponse } from "../../../npcs/types/npc";
 import { useStoredFlag } from "../../utils/storage";
+import TokenEditor from "./TokenEditor";
 
 interface Props {
     characters: PlayerCharacterResponse[];
     npcs: NpcResponse[];
+    /** Tokens on the map on screen; null when no map is shown. */
+    tokens: MapTokenResponse[] | null;
     isGm: boolean;
     myUsername?: string;
     collapsed: boolean;
     onCollapsedChange: (collapsed: boolean) => void;
+    selected: Set<number>;
+    /** Select a token, centre the map on it and flash it. */
+    onPick: (tokenId: number) => void;
+    /** GM: place a character or NPC in the middle of the screen. */
+    onPlace: (data: TokenDragData) => void;
+    onAddEnemies: (name: string, count: number, maxHp: number | null, hidden: boolean) => Promise<string | null>;
+    onUpdate: (tokenId: number, request: UpdateTokenRequest) => void;
+    onRemove: (tokenId: number) => void;
 }
 
 interface GroupProps {
@@ -44,14 +56,111 @@ function Group({ id, title, icon, count, tone, children }: GroupProps) {
     );
 }
 
-function Row({ name, detail, badge }: { name: string; detail?: string | null; badge?: ReactNode }) {
+function Code({ token, kind }: { token?: MapTokenResponse; kind: TokenKind }) {
+    if (!token) {
+        return <span className="w-8 shrink-0 text-center text-xs text-zinc-400" aria-hidden>—</span>;
+    }
+    const colors = TOKEN_COLORS[kind];
     return (
-        <li className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-900">
-            <div className="min-w-0 flex-1">
-                <p className="truncate text-zinc-900 dark:text-zinc-100" title={name}>{name}</p>
-                {detail && <p className="truncate text-xs text-zinc-500" title={detail}>{detail}</p>}
+        <span
+            className="flex h-6 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+            style={{ background: token.health === "DOWN" ? "#52525b" : colors.fill, color: colors.text, opacity: token.hidden ? 0.6 : 1 }}
+        >
+            {token.code}
+        </span>
+    );
+}
+
+function Status({ token, isGm }: { token?: MapTokenResponse; isGm: boolean }) {
+    if (!token) {
+        return null;
+    }
+    return (
+        <span className="flex shrink-0 items-center gap-1 text-[11px] text-zinc-500">
+            {token.hidden && <EyeOff size={12} aria-label="Hidden from players" />}
+            {token.locked && <Lock size={12} aria-label="Locked" />}
+            {token.hp != null && token.maxHp != null && (isGm || token.kind === "PC") ? (
+                <span className={token.health === "DOWN" ? "text-zinc-400 line-through" : token.health === "BLOODIED" ? "text-red-600" : ""}>
+                    {token.hp}/{token.maxHp}
+                </span>
+            ) : token.health ? (
+                <span className={token.health === "DOWN" ? "text-zinc-400" : "text-red-600"}>
+                    {token.health === "DOWN" ? "down" : "bloodied"}
+                </span>
+            ) : null}
+        </span>
+    );
+}
+
+interface RowProps {
+    kind: TokenKind;
+    name: string;
+    detail?: string | null;
+    token?: MapTokenResponse;
+    badge?: ReactNode;
+    isGm: boolean;
+    isOwn: boolean;
+    selected: boolean;
+    /** GM, with a map on screen and this one not on it yet. */
+    placeable?: TokenDragData;
+    onPick: (tokenId: number) => void;
+    onPlace: (data: TokenDragData) => void;
+    onUpdate: (tokenId: number, request: UpdateTokenRequest) => void;
+    onRemove: (tokenId: number) => void;
+}
+
+function Row({ kind, name, detail, token, badge, isGm, isOwn, selected, placeable, onPick, onPlace, onUpdate, onRemove }: RowProps) {
+    const conditions = token?.conditions ?? [];
+    return (
+        <li>
+            <div
+                draggable={!!placeable}
+                onDragStart={event => {
+                    if (placeable) {
+                        event.dataTransfer.setData(TOKEN_DRAG_TYPE, JSON.stringify(placeable));
+                        event.dataTransfer.effectAllowed = "copy";
+                    }
+                }}
+                onClick={() => token && onPick(token.id)}
+                className={`flex items-center gap-2 rounded px-2 py-1.5 text-sm
+                    ${token ? "cursor-pointer" : ""} ${placeable ? "cursor-grab" : ""}
+                    ${selected ? "bg-indigo-50 ring-1 ring-indigo-300 dark:bg-indigo-950/50 dark:ring-indigo-800" : "hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}
+                title={placeable ? "Drag onto the map, or press Place" : token ? "Show on the map" : undefined}
+            >
+                <Code token={token} kind={kind} />
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-zinc-900 dark:text-zinc-100" title={name}>{name}</p>
+                    {(detail || conditions.length > 0) && (
+                        <p className="truncate text-xs text-zinc-500" title={[detail, ...conditions].filter(Boolean).join(" · ")}>
+                            {conditions.length > 0 ? conditions.join(", ") : detail}
+                        </p>
+                    )}
+                </div>
+                <Status token={token} isGm={isGm} />
+                {badge}
+                {placeable && (
+                    <button
+                        type="button"
+                        onClick={event => { event.stopPropagation(); onPlace(placeable); }}
+                        aria-label={`Place ${name} on the map`}
+                        title="Place in the middle of the screen"
+                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    >
+                        <MapPinPlus size={15} />
+                    </button>
+                )}
             </div>
-            {badge}
+            {selected && token && (isGm || isOwn || conditions.length > 0) && (
+                <TokenEditor
+                    // Fresh HP fields whenever the token changes.
+                    key={`${token.id}-${token.version}`}
+                    token={token}
+                    isGm={isGm}
+                    isOwn={isOwn}
+                    onUpdate={request => onUpdate(token.id, request)}
+                    onRemove={() => onRemove(token.id)}
+                />
+            )}
         </li>
     );
 }
@@ -60,11 +169,76 @@ function Empty({ children }: { children: ReactNode }) {
     return <li className="px-2 py-1 text-xs text-zinc-500">{children}</li>;
 }
 
+/** GM: add enemies by name and count ("Goblin" × 3 → E1 Goblin 1, E2 Goblin 2, E3 Goblin 3). */
+function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
+    const [open, setOpen] = useState(false);
+    const [name, setName] = useState("");
+    const [count, setCount] = useState("1");
+    const [maxHp, setMaxHp] = useState("");
+    const [hidden, setHidden] = useState(false);
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
+
+    if (!open) {
+        return (
+            <li>
+                <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    className="flex w-full items-center gap-1 rounded px-2 py-1 text-xs text-indigo-600 hover:bg-zinc-100 dark:text-indigo-400 dark:hover:bg-zinc-900"
+                >
+                    <Plus size={13} /> Add enemies
+                </button>
+            </li>
+        );
+    }
+
+    const input = "rounded border border-zinc-300 bg-white px-1.5 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+
+    async function submit(event: React.FormEvent) {
+        event.preventDefault();
+        setBusy(true);
+        const problem = await onAdd(name, Number(count) || 1, maxHp.trim() === "" ? null : Number(maxHp), hidden);
+        setBusy(false);
+        if (problem) {
+            setError(problem);
+        } else {
+            setName("");
+            setError("");
+        }
+    }
+
+    return (
+        <li>
+            <form onSubmit={submit} className="mx-2 space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
+                <input value={name} onChange={e => setName(e.target.value)} placeholder="Goblin" maxLength={95} aria-label="Enemy name" className={`${input} w-full`} autoFocus />
+                <div className="flex items-center gap-1 text-xs text-zinc-500">
+                    ×<input value={count} onChange={e => setCount(e.target.value)} inputMode="numeric" aria-label="How many" className={`${input} w-10`} />
+                    HP<input value={maxHp} onChange={e => setMaxHp(e.target.value)} inputMode="numeric" placeholder="max" aria-label="Max HP" className={`${input} w-14`} />
+                    <label className="flex items-center gap-1" title="Players don't see hidden tokens">
+                        <input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} /> hidden
+                    </label>
+                </div>
+                {error && <p className="text-xs text-red-500">{error}</p>}
+                <div className="flex justify-end gap-1">
+                    <button type="button" onClick={() => setOpen(false)} className="rounded px-2 py-0.5 text-xs text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800">Done</button>
+                    <button type="submit" disabled={!name.trim() || busy} className="rounded bg-indigo-600 px-2 py-0.5 text-xs text-white hover:bg-indigo-500 disabled:opacity-50">
+                        Add
+                    </button>
+                </div>
+            </form>
+        </li>
+    );
+}
+
 /**
- * The left side of the tabletop: the party, NPCs and enemies. Collapses to a thin strip.
- * Tokens (map numbers, HP, placing) join these rows in the next milestone.
+ * The left side of the tabletop: the party, NPCs and enemies, with their token codes on the
+ * map on screen. Clicking a row finds its token; the GM drags rows onto the map (or presses
+ * Place) and edits the selected token here. Collapses to a thin strip.
  */
-export default function TablePanel({ characters, npcs, isGm, myUsername, collapsed, onCollapsedChange }: Props) {
+export default function TablePanel(props: Props) {
+    const { characters, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, onPick, onPlace, onAddEnemies, onUpdate, onRemove } = props;
+
     if (collapsed) {
         return (
             <div className="flex h-full w-10 flex-col items-center gap-3 border-r border-zinc-200 bg-white py-2 dark:border-zinc-800 dark:bg-zinc-950">
@@ -84,12 +258,21 @@ export default function TablePanel({ characters, npcs, isGm, myUsername, collaps
         );
     }
 
+    const onMap = tokens ?? [];
+    const byCharacter = new Map(onMap.filter(t => t.characterId != null).map(t => [t.characterId!, t]));
+    const byNpc = new Map(onMap.filter(t => t.npcId != null).map(t => [t.npcId!, t]));
+    const enemies = onMap.filter(t => t.kind === "ENEMY");
+    // Players also see NPC tokens of NPCs they don't have in their list (a GM-only NPC revealed on the map).
+    const npcIds = new Set(npcs.map(npc => npc.id));
+    const extraNpcTokens = onMap.filter(t => t.kind === "NPC" && t.npcId != null && !npcIds.has(t.npcId));
+    const canPlace = isGm && tokens != null;
     const npcDetail = (npc: NpcResponse) => [npc.title, npc.locationName].filter(Boolean).join(" · ") || null;
+    const shared = { isGm, onPick, onPlace, onUpdate, onRemove };
 
     return (
         <aside
             aria-label="Party, NPCs and enemies"
-            className="flex h-full w-64 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+            className="flex h-full w-72 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
         >
             <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
                 <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">At the table</span>
@@ -107,38 +290,65 @@ export default function TablePanel({ characters, npcs, isGm, myUsername, collaps
             <div className="min-h-0 flex-1 overflow-y-auto p-2">
                 <Group id="players" title="Players" icon={<Users size={14} />} count={characters.length} tone="text-sky-500">
                     {characters.length === 0 && <Empty>No characters in this campaign yet.</Empty>}
-                    {characters.map(character => (
-                        <Row
-                            key={character.id}
-                            name={character.name}
-                            detail={[
-                                character.ownerDisplayName,
-                                [character.race, character.className].filter(Boolean).join(" "),
-                                `Level ${character.level}`
-                            ].filter(Boolean).join(" · ")}
-                            badge={character.ownerUsername === myUsername
-                                ? <span title="Your character"><User size={14} className="text-sky-500" aria-label="Your character" /></span>
-                                : undefined}
-                        />
+                    {characters.map(character => {
+                        const token = byCharacter.get(character.id);
+                        const isOwn = character.ownerUsername === myUsername;
+                        return (
+                            <Row
+                                key={character.id}
+                                {...shared}
+                                kind="PC"
+                                name={character.name}
+                                detail={[character.ownerDisplayName, [character.race, character.className].filter(Boolean).join(" "), `Level ${character.level}`]
+                                    .filter(Boolean).join(" · ")}
+                                token={token}
+                                isOwn={isOwn}
+                                selected={!!token && selected.has(token.id)}
+                                placeable={canPlace && !token ? { kind: "PC", characterId: character.id } : undefined}
+                                badge={isOwn
+                                    ? <span title="Your character"><User size={14} className="text-sky-500" aria-label="Your character" /></span>
+                                    : undefined}
+                            />
+                        );
+                    })}
+                </Group>
+
+                <Group id="npcs" title="NPCs" icon={<Shield size={14} />} count={npcs.length + extraNpcTokens.length} tone="text-amber-500">
+                    {npcs.length + extraNpcTokens.length === 0 && <Empty>{isGm ? "No NPCs yet." : "No NPCs have been shared yet."}</Empty>}
+                    {npcs.map(npc => {
+                        const token = byNpc.get(npc.id);
+                        return (
+                            <Row
+                                key={npc.id}
+                                {...shared}
+                                kind="NPC"
+                                name={npc.name}
+                                detail={npcDetail(npc)}
+                                token={token}
+                                isOwn={false}
+                                selected={!!token && selected.has(token.id)}
+                                placeable={canPlace && !token ? { kind: "NPC", npcId: npc.id } : undefined}
+                                badge={isGm && npc.visibility === "GM_ONLY"
+                                    ? <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-800 dark:bg-amber-950 dark:text-amber-300" title="GM only">GM</span>
+                                    : undefined}
+                            />
+                        );
+                    })}
+                    {extraNpcTokens.map(token => (
+                        <Row key={`t${token.id}`} {...shared} kind="NPC" name={token.name} token={token} isOwn={false} selected={selected.has(token.id)} />
                     ))}
                 </Group>
 
-                <Group id="npcs" title="NPCs" icon={<Shield size={14} />} count={npcs.length} tone="text-amber-500">
-                    {npcs.length === 0 && <Empty>{isGm ? "No NPCs yet." : "No NPCs have been shared yet."}</Empty>}
-                    {npcs.map(npc => (
-                        <Row
-                            key={npc.id}
-                            name={npc.name}
-                            detail={npcDetail(npc)}
-                            badge={isGm && npc.visibility === "GM_ONLY"
-                                ? <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-800 dark:bg-amber-950 dark:text-amber-300">GM</span>
-                                : undefined}
-                        />
+                <Group id="enemies" title="Enemies" icon={<Skull size={14} />} count={enemies.length} tone="text-red-500">
+                    {tokens == null ? (
+                        <Empty>{isGm ? "Pick a map to add enemies." : "No enemies in sight."}</Empty>
+                    ) : enemies.length === 0 && !isGm ? (
+                        <Empty>No enemies in sight.</Empty>
+                    ) : null}
+                    {enemies.map(token => (
+                        <Row key={token.id} {...shared} kind="ENEMY" name={token.name} token={token} isOwn={false} selected={selected.has(token.id)} />
                     ))}
-                </Group>
-
-                <Group id="enemies" title="Enemies" icon={<Skull size={14} />} count={0} tone="text-red-500">
-                    <Empty>{isGm ? "No enemies yet. Enemies are added as map tokens." : "No enemies in sight."}</Empty>
+                    {canPlace && <AddEnemyForm onAdd={onAddEnemies} />}
                 </Group>
             </div>
         </aside>
