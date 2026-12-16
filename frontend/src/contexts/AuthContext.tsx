@@ -34,9 +34,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         () => localStorage.getItem(TOKEN_STORAGE_KEY)
     );
 
-    // Always "loading" at first: even without a stored token, the refresh cookie may still hold
-    // a live sign-in, and that takes one request to find out.
-    const [loading, setLoading] = useState<boolean>(true);
+    // Only "loading" when there is a stored token to restore on first render. (Signing out clears
+    // it, so without one there is no sign-in for the refresh cookie to restore either.)
+    const [loading, setLoading] = useState<boolean>(() => token !== null);
 
     /** Forget the sign-in in this tab only (the server side is handled by logout). */
     const clearSession = useCallback(() => {
@@ -53,9 +53,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         clearSession();
     }, [clearSession]);
 
-    // Restore the session on page load: from the stored token, or else from the refresh cookie.
+    // Restore the session on page load. An expired stored token is renewed from the refresh cookie.
     useEffect(() => {
-        if (user) {
+        if (user || !token) {
             return;
         }
 
