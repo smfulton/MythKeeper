@@ -87,7 +87,18 @@ Legend: ⬜ planned · 🔨 in progress · ✅ done
 
 Each milestone is committed and tested on its own before the next starts.
 
-### M1: Dice and chat 2.0 ⬜
+### M1: Dice and chat 2.0 ✅
+
+Built as planned, with these decisions:
+- Inline rolls go to whoever the message goes to (the table, or a whisper's two people); the roll-mode
+  setting applies to the dice tray.
+- `/w gm` (or `/w dm`) whispers to every GM at once. A whisper finds the person by username, display
+  name, the first word of the display name, or the name of a character they play; an unclear name is a 400.
+- `/selfroll` is `/sr` for short; `/me` is also `/emote`.
+- Hiding the advantage buttons is a per-user setting in the Commands panel for now; it becomes a
+  campaign setting with sheet presets (Phase 5).
+- A label after the rolls may start with a number (`/roll 1d20 3 goblins`), because every roll must
+  contain dice.
 
 **Dice**
 - Several rolls in one command: `/roll 1d20+5 1d20+5` shows each result. A label after the last

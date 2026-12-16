@@ -75,7 +75,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 
 | # | Feature | Notes |
 |---|---|---|
-| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`). Version 2 in the tabletop branch: several rolls per command, `3x`, inline `[[ ]]`, d2 and d12, visual dice, tray, advantage toggles. Version 3 with the presets that need it: success counting, roll-under, exploding dice, Fate dice, result bands (see Phase 5) |
+| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`). Version 2 ✅ (tabletop M1): several rolls per command, `3x`, inline `[[ ]]`, d2 and d12, drawn dice, tray, advantage toggles. Version 3 with the presets that need it: success counting, roll-under, exploding dice, Fate dice, result bands (see Phase 5) |
 | 4.6 | ✅ **Live session** | Started from a session log entry. Real-time chat over STOMP/WebSocket, `/roll`, `/gmroll`, `/note` (private), `/pubnote` (summary), `/dmnote` (GM notes) |
 | 4.7 | 🔨 **Live tabletop** | Shared map with numbered tokens (P1 / N1 / E1), collapsible Players / NPCs / Enemies panel, chat dock, hidden tokens, enemy HP and conditions, pings, "look here", whispers, emotes, speak-as. See [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | 4.3 | **Initiative tracker** | In the tabletop's left panel: roll initiative for tokens (using the sheet's `initiative` role once Phase 5 exists, a typed roll before that), sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players. Some systems have no initiative order, so the tracker can be switched off per campaign |

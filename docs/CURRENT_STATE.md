@@ -25,11 +25,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
-| Live session (`/campaigns/{id}/live`: real-time chat over WebSocket, `/roll` and `/gmroll` dice, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
+| Live session (`/campaigns/{id}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
+| Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestone 1 (dice and chat 2.0) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 157 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
+| Tests | 🟡 180 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
 
 ---
 
@@ -178,22 +179,30 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | GET | `/campaigns/{id}/live` | Member. `{session, messages}`: the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
 | POST | `/campaigns/{id}/live` | OWNER/DM → **201**; `{gameSessionId?, title?}`. Continues that session log entry, or creates the next numbered one. Already running → 409; a GM-only entry → 400 |
 | POST | `/campaigns/{id}/live/end` | OWNER/DM → **204** |
-| POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text}` (≤2000). Not running → 409. See the command table below |
+| POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text, speakAs?}` (≤2000). `speakAs` is `{kind: USER\|CHARACTER\|NPC, id}`: your own character, or (OWNER/DM) an NPC; else 403. Not running → 409. See the command table below |
+| GET | `/campaigns/{id}/live/speakers` | Member. Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC |
 
 ### Live session commands and who reads them
 
 | Typed | Stored as | Who can read it | Side effect |
 |---|---|---|---|
-| plain text | CHAT | everyone | |
-| `/roll 1d20+5 Perception` (`/r`) | ROLL | everyone | rolled on the server |
+| plain text (may hold `[[1d20+5]]` inline rolls) | CHAT | everyone | inline rolls rolled on the server |
+| `/me draws a sword` (`/emote`) | EMOTE | everyone | |
+| `/roll 1d20+5 1d20+5 Attack` (`/r`) | ROLL | everyone | rolled on the server; several rolls and `3x1d20+5` repeats, at most 10 |
 | `/gmroll …` (`/gr`) | ROLL, audience GM | OWNER, DMs and the roller | |
+| `/selfroll …` (`/sr`) | ROLL, audience AUTHOR | **the roller only** | |
+| `/w Pip …`, `/w "Two Words" …` (`/whisper`) | CHAT, audience WHISPER | **the sender and the recipient only**: not the DM | name = username, display name or its first word, or a character they play; unclear → 400 |
+| `/w gm …` | CHAT, audience GM | OWNER, DMs and the sender | |
 | `/note …` | PRIVATE_NOTE | **the author only**: not even the DM | |
 | `/pubnote …` | PUBLIC_NOTE | everyone | appended to the entry's summary as "Name: text" |
 | `/dmnote …` | DM_NOTE (OWNER/DM only, else 403) | OWNER and DMs | appended to the entry's GM notes |
 
 Dice: `NdS` terms joined by `+`/`-`, plus numbers; `d%` = d100; `khK`/`klK` keep the highest/lowest K
-(`2d20kh1` advantage, `4d6kh3`). At most 100 dice per term, 200 in all, 1000 sides, 20 terms. Text after
-the expression is the label; with no expression it rolls 1d20. Bad dice → 400 with an example.
+(`2d20kh1` advantage, `4d6kh3`). At most 100 dice per term, 200 in all, 1000 sides, 20 terms, 10 rolls
+per command or message. Text after the rolls is the label (it may start with a number, since every roll
+must contain dice); with no roll it rolls 1d20. Bad dice → 400 with an example. Every die is stored in
+`rollDetail` (`{rolls: [{expression, total, breakdown, terms: [{type, sign, count, sides, keep, value,
+dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is exactly one roll.
 
 **WebSocket.** STOMP over a plain WebSocket at `ws://<host>:8080/ws` (`VITE_WS_URL` overrides the
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
@@ -217,6 +226,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V9 | `location` (+ `npc.location_id`) | parent_id (self-reference), name, type, description, gm_notes, visibility, created_by; `npc.location_id` is SET NULL when its location is deleted |
 | V10 | `quest` | title, status, reward, description, gm_notes, visibility, giver_npc_id and location_id (both SET NULL), created_by; cascades with the campaign |
 | V11 | `live_session`, `live_message` | live_session: campaign_id, game_session_id (both CASCADE), started_by (SET NULL), started_at, ended_at; at most one running per campaign (partial unique index). live_message: kind, audience (TABLE / GM / AUTHOR), text, roll_expression / roll_total / roll_breakdown, author_id (SET NULL) |
+| V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it

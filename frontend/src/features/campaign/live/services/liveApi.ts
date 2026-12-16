@@ -1,6 +1,6 @@
 import { api } from "../../../../api/client";
 
-import type { LiveMessageResponse, LiveStateResponse } from "../types/live";
+import type { LiveMessageResponse, LiveStateResponse, SpeakAs, SpeakerOption } from "../types/live";
 
 const base = (campaignId: number) => `/v1/campaigns/${campaignId}/live`;
 
@@ -23,7 +23,17 @@ export async function endLiveSession(campaignId: number): Promise<void> {
     await api.post(`${base(campaignId)}/end`);
 }
 
-export async function postLiveMessage(campaignId: number, text: string): Promise<LiveMessageResponse> {
-    const response = await api.post<LiveMessageResponse>(`${base(campaignId)}/messages`, { text });
+export async function postLiveMessage(
+    campaignId: number,
+    text: string,
+    speakAs?: SpeakAs | null
+): Promise<LiveMessageResponse> {
+    const response = await api.post<LiveMessageResponse>(`${base(campaignId)}/messages`, { text, speakAs: speakAs ?? null });
+    return response.data;
+}
+
+/** Who the current user may speak as: themself, their characters, and (GM) every NPC. */
+export async function getSpeakers(campaignId: number): Promise<SpeakerOption[]> {
+    const response = await api.get<SpeakerOption[]>(`${base(campaignId)}/speakers`);
     return response.data;
 }

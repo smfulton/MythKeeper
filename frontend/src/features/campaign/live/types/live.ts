@@ -1,7 +1,58 @@
-export type LiveMessageKind = "CHAT" | "ROLL" | "PRIVATE_NOTE" | "PUBLIC_NOTE" | "DM_NOTE" | "SYSTEM";
+export type LiveMessageKind = "CHAT" | "EMOTE" | "ROLL" | "PRIVATE_NOTE" | "PUBLIC_NOTE" | "DM_NOTE" | "SYSTEM";
 
-/** TABLE: everyone; GM: owner, DMs and the author; AUTHOR: only the author (not even the DM). */
-export type LiveAudience = "TABLE" | "GM" | "AUTHOR";
+/**
+ * TABLE: everyone; GM: owner, DMs and the author; AUTHOR: only the author (not even the DM);
+ * WHISPER: the author and one recipient.
+ */
+export type LiveAudience = "TABLE" | "GM" | "AUTHOR" | "WHISPER";
+
+export type SpeakerKind = "USER" | "CHARACTER" | "NPC";
+
+export interface Die {
+    value: number;
+    kept: boolean;
+    /** Reserved for other game systems. */
+    exploded?: boolean;
+    success?: boolean;
+}
+
+export interface RollTerm {
+    type: "dice" | "number";
+    /** 1 or -1. */
+    sign: number;
+    count?: number;
+    sides?: number;
+    /** e.g. "kh1". */
+    keep?: string;
+    /** The term's value: the sum of its kept dice, or the number. */
+    value?: number;
+    dice?: Die[];
+}
+
+export interface DiceRoll {
+    expression: string;
+    total: number;
+    breakdown: string;
+    terms: RollTerm[];
+    /** Reserved for other game systems (successes, result bands). */
+    outcome?: string;
+}
+
+export interface RollDetail {
+    rolls: DiceRoll[];
+}
+
+export interface SpeakerOption {
+    kind: SpeakerKind;
+    /** Null for USER. */
+    id: number | null;
+    name: string;
+}
+
+export interface SpeakAs {
+    kind: SpeakerKind;
+    id: number | null;
+}
 
 export interface LiveSessionResponse {
     id: number;
@@ -23,12 +74,21 @@ export interface LiveMessageResponse {
     /** Null for system messages. */
     authorUsername: string | null;
     authorName: string | null;
-    /** Chat or note text; for a roll, its label (may be null). */
+    /** Shown instead of authorName when set: a character or NPC. */
+    speakerName: string | null;
+    speakerKind: SpeakerKind | null;
+    /** Whispers only. */
+    recipientUsername: string | null;
+    recipientName: string | null;
+    /** Chat or note text; for a roll, its label (may be null). Chat may hold [[inline rolls]]. */
     text: string | null;
     rollExpression: string | null;
+    /** The total when the message holds exactly one roll. */
     rollTotal: number | null;
     /** e.g. "2d20kh1 [~3~, 17] + 5"; a die wrapped in ~ was dropped. */
     rollBreakdown: string | null;
+    /** Every die of every roll; null for older messages and plain chat. */
+    rollDetail: RollDetail | null;
     createdAt: string;
 }
 
@@ -54,12 +114,29 @@ export interface LiveCommandHelp {
 }
 
 export const LIVE_COMMANDS: LiveCommandHelp[] = [
-    { command: "/roll", example: "/roll 1d20+5 Perception", description: "Roll dice for the whole table. /r works too." },
+    { command: "/roll", example: "/roll 1d20+5 1d20+5 Attack", description: "Roll for the whole table; several rolls and 3x1d20+5 work. /r works too." },
     { command: "/gmroll", example: "/gmroll 1d20 Stealth", description: "Roll where only the GM (and you) can see it. /gr works too." },
+    { command: "/selfroll", example: "/selfroll 1d20", description: "Roll only you can see. /sr works too." },
+    { command: "/w", example: "/w Pip meet me outside", description: "Whisper to one person (name, or \"Two Words\" in quotes). /w gm whispers to the GMs." },
+    { command: "/me", example: "/me draws a sword", description: "Describe an action." },
     { command: "/note", example: "/note I don't trust Halia", description: "A private note only you can ever read." },
     { command: "/pubnote", example: "/pubnote We bought 50 ft of rope", description: "A note for the table, added to the session summary." },
     { command: "/dmnote", example: "/dmnote Glasstaff knows they're coming", description: "GM only: added to this session's GM notes.", gmOnly: true },
     { command: "/help", example: "/help", description: "Show this list." }
 ];
 
-export const DICE_HELP = "Dice: 1d20+5, 2d6+1d4-1, d% (d100), 2d20kh1 (advantage), 2d20kl1 (disadvantage), 4d6kh3.";
+export const DICE_HELP =
+    "Dice: 1d20+5, 2d6+1d4-1, d% (d100), 2d20kh1 (advantage), 2d20kl1 (disadvantage), 4d6kh3. " +
+    "Inline rolls in chat: I swing [[1d20+5]] for [[1d8+3]].";
+
+/** The dice in the tray. */
+export const TRAY_DICE = [2, 4, 6, 8, 10, 12, 20, 100] as const;
+
+/** Who a tray roll goes to. */
+export type RollMode = "everyone" | "gm" | "self";
+
+export const ROLL_MODE_COMMANDS: Record<RollMode, string> = {
+    everyone: "/roll",
+    gm: "/gmroll",
+    self: "/selfroll"
+};
