@@ -291,6 +291,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | X.17 | Accessibility pass (keyboard, contrast, screen readers) and a phone/tablet pass across all pages | Medium |
 | X.18 | Legal pages: terms, privacy policy, cookie notice, SRD attribution (6.1) | High before real users |
 | X.19 | Admin tools: find and disable a user, handle abuse reports, see storage use | Low |
+| X.21 | **Public IDs & anti-enumeration**: random 12-character IDs in every URL, API path, topic and image link instead of database numbers; readable campaign links (`/c/k3x9QvT2mbZp/curse-of-the-hollow-king`); 404 for "not yours" as well as "missing"; login timing, Swagger off in prod, security headers. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md) | High before real users |
 | X.20 | 💡 Translations (i18n) and an installable app (PWA) | Low |
 
 ---
@@ -321,13 +322,14 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 11. ✅ **X.7 refresh tokens**, on `feature/refresh-tokens`: players stay signed in through a session.
 12. **5.0 claimable characters**: the GM prepares the party and players claim their character. Medium-sized and
     independent of the sheet engine.
-13. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
-14. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
-15. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
-16. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
-17. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
-18. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
-19. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting**.
+13. **X.21 public IDs**: before more features are built on numeric IDs. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md).
+14. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
+15. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+16. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
+17. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
+18. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
+19. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
+20. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features
 
