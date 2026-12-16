@@ -1,4 +1,5 @@
 import type { LivePing } from "../../types/live";
+import { pingColor } from "../../utils/tabletop";
 
 interface Props {
     pings: LivePing[];
@@ -8,24 +9,13 @@ interface Props {
     scale: number;
 }
 
-/** A steady colour per person, so a table can tell whose ping is whose. */
-const PING_COLORS = ["#f59e0b", "#22c55e", "#3b82f6", "#ec4899", "#a855f7", "#14b8a6", "#f97316", "#eab308"];
-
-function colorFor(username: string): string {
-    let hash = 0;
-    for (const char of username) {
-        hash = (hash * 31 + char.charCodeAt(0)) | 0;
-    }
-    return PING_COLORS[Math.abs(hash) % PING_COLORS.length];
-}
-
 /** Ripples where someone pinged, with their name; each fades by itself. */
 export default function PingLayer({ pings, width, height, scale }: Props) {
     const size = 64 / scale;
     return (
         <>
             {pings.map(ping => {
-                const color = colorFor(ping.username);
+                const color = pingColor(ping.username);
                 return (
                     <div
                         key={ping.key}

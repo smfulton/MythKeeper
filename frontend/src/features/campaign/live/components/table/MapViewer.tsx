@@ -16,13 +16,8 @@ export interface MapViewerHandle {
     goTo: (fx: number, fy: number, zoom: number) => void;
 }
 
-/** A rectangle in fractions of the map (0..1). */
-export interface MapBox {
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
-}
+export type { MapBox } from "../../utils/tabletop";
+import type { MapBox } from "../../utils/tabletop";
 
 interface Props {
     image: MapImageState;

@@ -26,38 +26,15 @@ import TokenLayer from "../components/table/TokenLayer";
 import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
 import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareView, showMap, startLiveSession } from "../services/liveApi";
 import { useStoredFlag } from "../utils/storage";
+import { mergeMessages as merge, nextTokenId, nudge, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
 import type {
     LiveEvent,
     LiveMapResponse,
     LivePing,
-    LiveMessageResponse,
     LiveStateResponse,
     SpeakAs,
     SpeakerOption
 } from "../types/live";
-
-/** Adds messages, skipping ones already shown (a message can arrive both from the POST and the socket). */
-function merge(existing: LiveMessageResponse[], incoming: LiveMessageResponse[]): LiveMessageResponse[] {
-    const byId = new Map(existing.map(message => [message.id, message]));
-    for (const message of incoming) {
-        byId.set(message.id, message);
-    }
-    return [...byId.values()].sort((a, b) => a.id - b.id);
-}
-
-const KIND_ORDER = { PC: 0, NPC: 1, ENEMY: 2 } as const;
-
-/** Adds or replaces tokens; an older copy (lower version) never overwrites a newer one. */
-function upsert(existing: MapTokenResponse[], incoming: MapTokenResponse[]): MapTokenResponse[] {
-    const byId = new Map(existing.map(token => [token.id, token]));
-    for (const token of incoming) {
-        const current = byId.get(token.id);
-        if (!current || token.version >= current.version) {
-            byId.set(token.id, token);
-        }
-    }
-    return [...byId.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.number - b.number);
-}
 
 /** Keys typed into a box, a list or a button's own handling are not shortcuts. */
 function isTyping(target: EventTarget | null): boolean {
@@ -442,23 +419,12 @@ export default function LiveSessionPage() {
     }
 
     function handleSelect(tokenId: number, additive: boolean) {
-        setSelected(current => {
-            if (!additive) {
-                return new Set([tokenId]);
-            }
-            const next = new Set(current);
-            if (next.has(tokenId)) {
-                next.delete(tokenId);
-            } else {
-                next.add(tokenId);
-            }
-            return next;
-        });
+        setSelected(current => toggleSelection(current, tokenId, additive));
     }
 
     function handleBoxSelect(box: MapBox, additive: boolean) {
-        const inside = (tokens ?? []).filter(token => token.x >= box.x1 && token.x <= box.x2 && token.y >= box.y1 && token.y <= box.y2);
-        setSelected(current => new Set([...(additive ? current : []), ...inside.map(token => token.id)]));
+        const inside = tokensInBox(tokens ?? [], box);
+        setSelected(current => new Set([...(additive ? current : []), ...inside]));
     }
 
     function handleDrop(data: string, fx: number, fy: number) {
@@ -506,22 +472,14 @@ export default function LiveSessionPage() {
             } else if (key === "escape") {
                 setSelected(new Set());
             } else if (key === "tab" && list.length > 0) {
-                const index = chosen.length > 0 ? list.findIndex(token => token.id === chosen[chosen.length - 1].id) : -1;
-                const step = event.shiftKey ? -1 : 1;
-                pick(list[(index + step + list.length) % list.length].id);
+                const next = nextTokenId(list, chosen.length > 0 ? chosen[chosen.length - 1].id : null, event.shiftKey);
+                if (next != null) {
+                    pick(next);
+                }
             } else if ((key === "delete" || key === "backspace") && isGm && chosen.length > 0) {
                 void handleRemove(chosen.map(token => token.id));
             } else if (key.startsWith("arrow") && chosen.length > 0) {
-                const step = event.shiftKey ? 0.025 : 0.005;
-                const dx = key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
-                const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
-                const moves = chosen.filter(canMove).map(token => ({
-                    id: token.id,
-                    x: Math.min(1, Math.max(0, token.x + dx)),
-                    y: Math.min(1, Math.max(0, token.y + dy)),
-                    version: token.version
-                }));
-                void handleMoveEnd(moves);
+                void handleMoveEnd(nudge(chosen.filter(canMove), key, event.shiftKey));
             } else {
                 return;
             }

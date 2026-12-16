@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import type { MapTokenResponse } from "../../maps/tokens/token";
+import type { LiveMessageResponse } from "../types/live";
+import { PING_COLORS, mergeMessages, nextTokenId, nudge, pingColor, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
+
+function token(id: number, overrides: Partial<MapTokenResponse> = {}): MapTokenResponse {
+    return {
+        id, mapId: 1, kind: "ENEMY", number: id, code: `E${id}`, name: `Goblin ${id}`,
+        characterId: null, npcId: null, ownerUsername: null, x: 0.5, y: 0.5, size: 1, rotation: 0,
+        hidden: false, locked: false, hp: null, maxHp: null, health: null, conditions: [], version: 0,
+        ...overrides
+    };
+}
+
+const message = (id: number, text = `m${id}`) => ({ id, text }) as LiveMessageResponse;
+
+describe("mergeMessages", () => {
+    it("adds new messages in id order and skips ones already shown", () => {
+        const merged = mergeMessages([message(1), message(3)], [message(2), message(3, "again")]);
+        expect(merged.map(m => m.id)).toEqual([1, 2, 3]);
+        expect(merged[2].text).toBe("again");
+    });
+});
+
+describe("upsertTokens", () => {
+    it("adds and replaces, sorted players, then NPCs, then enemies by number", () => {
+        const list = upsertTokens(
+            [token(1, { kind: "ENEMY", number: 2 }), token(2, { kind: "PC", number: 1 })],
+            [token(3, { kind: "NPC", number: 1 }), token(4, { kind: "ENEMY", number: 1 })]
+        );
+        expect(list.map(t => t.id)).toEqual([2, 3, 4, 1]);
+    });
+
+    it("never lets an older copy overwrite a newer one", () => {
+        const current = [token(1, { x: 0.9, version: 5 })];
+        expect(upsertTokens(current, [token(1, { x: 0.1, version: 4 })])[0].x).toBe(0.9);
+        expect(upsertTokens(current, [token(1, { x: 0.1, version: 5 })])[0].x).toBe(0.1);
+        expect(upsertTokens(current, [token(1, { x: 0.2, version: 6 })])[0].x).toBe(0.2);
+    });
+});
+
+describe("tokensInBox", () => {
+    it("picks tokens whose centre is inside, edges included", () => {
+        const tokens = [token(1, { x: 0.2, y: 0.2 }), token(2, { x: 0.5, y: 0.5 }), token(3, { x: 0.8, y: 0.3 })];
+        expect(tokensInBox(tokens, { x1: 0.1, y1: 0.1, x2: 0.5, y2: 0.5 })).toEqual([1, 2]);
+        expect(tokensInBox(tokens, { x1: 0.6, y1: 0.6, x2: 0.9, y2: 0.9 })).toEqual([]);
+    });
+});
+
+describe("toggleSelection", () => {
+    it("selects just one on a plain click", () => {
+        expect([...toggleSelection(new Set([1, 2]), 3, false)]).toEqual([3]);
+    });
+
+    it("adds and removes with Shift", () => {
+        expect([...toggleSelection(new Set([1]), 2, true)].sort()).toEqual([1, 2]);
+        expect([...toggleSelection(new Set([1, 2]), 2, true)]).toEqual([1]);
+    });
+});
+
+describe("nudge", () => {
+    it("moves by a small step, or a big one with Shift", () => {
+        const [move] = nudge([token(1, { x: 0.5, y: 0.5, version: 3 })], "arrowright", false);
+        expect(move).toEqual({ id: 1, x: 0.505, y: 0.5, version: 3 });
+        expect(nudge([token(1)], "arrowup", true)[0].y).toBeCloseTo(0.475);
+    });
+
+    it("keeps tokens on the map", () => {
+        expect(nudge([token(1, { x: 0.001 })], "arrowleft", true)[0].x).toBe(0);
+        expect(nudge([token(1, { y: 0.999 })], "arrowdown", true)[0].y).toBe(1);
+    });
+});
+
+describe("nextTokenId", () => {
+    const tokens = [token(10), token(20), token(30)];
+
+    it("starts at the first (or last, going back) when nothing is selected", () => {
+        expect(nextTokenId(tokens, null, false)).toBe(10);
+        expect(nextTokenId(tokens, null, true)).toBe(30);
+    });
+
+    it("steps and wraps round", () => {
+        expect(nextTokenId(tokens, 10, false)).toBe(20);
+        expect(nextTokenId(tokens, 30, false)).toBe(10);
+        expect(nextTokenId(tokens, 10, true)).toBe(30);
+    });
+
+    it("has nothing to pick on an empty map", () => {
+        expect(nextTokenId([], null, false)).toBeNull();
+    });
+});
+
+describe("pingColor", () => {
+    it("gives each person the same colour every time", () => {
+        expect(pingColor("pip")).toBe(pingColor("pip"));
+        expect(PING_COLORS).toContain(pingColor("gwen"));
+    });
+});

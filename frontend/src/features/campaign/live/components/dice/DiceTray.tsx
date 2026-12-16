@@ -1,7 +1,8 @@
 import { useState, type MouseEvent } from "react";
 
 import DieGlyph from "./DieGlyph";
-import { ROLL_MODE_COMMANDS, TRAY_DICE, type RollMode } from "../../types/live";
+import { TRAY_DICE, type RollMode } from "../../types/live";
+import { trayCommand, type Edge } from "./trayCommand";
 
 interface Props {
     /** Sends a command such as "/roll 2d20kh1+3". */
@@ -10,19 +11,6 @@ interface Props {
     onModeChange: (mode: RollMode) => void;
     /** Advantage and disadvantage buttons; not every game system has them. */
     showAdvantage: boolean;
-}
-
-type Edge = "none" | "adv" | "dis";
-
-/** Builds the dice for a tray click: advantage and disadvantage only change a d20. */
-function diceFor(sides: number, edge: Edge): string {
-    if (sides === 20 && edge === "adv") {
-        return "2d20kh1";
-    }
-    if (sides === 20 && edge === "dis") {
-        return "2d20kl1";
-    }
-    return `1d${sides}`;
 }
 
 const MODE_LABELS: Record<RollMode, string> = { everyone: "Everyone", gm: "GM only", self: "Only me" };
@@ -34,10 +22,7 @@ export default function DiceTray({ onRoll, mode, onModeChange, showAdvantage }: 
     const [edge, setEdge] = useState<Edge>("none");
 
     function roll(sides: number, event: MouseEvent) {
-        const value = Number.parseInt(modifier, 10);
-        const bonus = Number.isFinite(value) && value !== 0 ? (value > 0 ? `+${value}` : `${value}`) : "";
-        const command = event.shiftKey ? ROLL_MODE_COMMANDS.gm : ROLL_MODE_COMMANDS[mode];
-        onRoll(`${command} ${diceFor(sides, edge)}${bonus}`);
+        onRoll(trayCommand(sides, edge, modifier, mode, event.shiftKey));
         // Advantage is for one roll; the modifier stays for repeated rolls.
         setEdge("none");
     }
