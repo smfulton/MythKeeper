@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.live.entity;
 
+import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+
 import java.time.LocalDateTime;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
@@ -39,6 +41,11 @@ public class LiveSession {
 
     @Column(nullable = false)
     private LocalDateTime startedAt;
+
+    /** The map the players see; null when none is shown. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "active_map_id")
+    private CampaignMap activeMap;
 
     /** Null while running. */
     private LocalDateTime endedAt;

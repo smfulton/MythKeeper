@@ -82,6 +82,9 @@ class LiveSessionServiceTest {
     private NpcRepository npcRepository;
 
     @Mock
+    private com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository mapRepository;
+
+    @Mock
     private ApplicationEventPublisher events;
 
     private LiveSessionService service;
@@ -106,7 +109,7 @@ class LiveSessionServiceTest {
             }
         });
         service = new LiveSessionService(sessionRepository, messageRepository, gameSessionRepository,
-                memberRepository, characterRepository, npcRepository, maxRoller, JsonMapper.builder().build(), events);
+                memberRepository, characterRepository, npcRepository, mapRepository, maxRoller, JsonMapper.builder().build(), events);
 
         gm = user(1L, "gwen");
         dm = user(2L, "dorian");
@@ -510,6 +513,107 @@ class LiveSessionServiceTest {
         List<LiveMessageResponse> messages = service.getState(access(CampaignRole.PLAYER), pip).messages();
 
         assertEquals(List.of(1L, 2L), messages.stream().map(LiveMessageResponse::id).toList());
+    }
+
+    // --- The map shown to the table ---
+
+    @Test
+    void showMap_byGm_setsIt_tellsTheTable_andWritesAChatLine() {
+        running();
+        com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap cave = map(5L, "Cragmaw Cave");
+        when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(cave));
+
+        var response = service.showMap(5L, access(CampaignRole.DM), dm);
+
+        assertEquals(5L, response.activeMap().id());
+        assertEquals(1400, response.activeMap().width());
+        assertEquals(cave, live.getActiveMap());
+        LiveDelivery event = lastDelivery();
+        assertTrue(event.toTable());
+        assertEquals(LiveEvent.Type.MAP_CHANGED, event.event().type());
+        assertEquals("Cragmaw Cave", event.event().session().activeMap().name());
+        assertTrue(deliveries.stream().anyMatch(d -> d.event().message() != null
+                && d.event().message().text().contains("showed the map Cragmaw Cave")));
+    }
+
+    @Test
+    void showMap_sameMapAgain_sendsNothing() {
+        running();
+        com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap cave = map(5L, "Cragmaw Cave");
+        live.setActiveMap(cave);
+        when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(cave));
+
+        service.showMap(5L, access(CampaignRole.OWNER), gm);
+
+        assertTrue(deliveries.isEmpty());
+    }
+
+    @Test
+    void showMap_null_putsItAway() {
+        running();
+        live.setActiveMap(map(5L, "Cragmaw Cave"));
+
+        var response = service.showMap(null, access(CampaignRole.OWNER), gm);
+
+        assertNull(response.activeMap());
+        assertNull(live.getActiveMap());
+        assertEquals(LiveEvent.Type.MAP_CHANGED, lastDelivery().event().type());
+    }
+
+    @Test
+    void showMap_problems() {
+        assertThrows(ForbiddenException.class, () -> service.showMap(5L, access(CampaignRole.PLAYER), pip));
+        when(sessionRepository.findByCampaignAndEndedAtIsNull(campaign)).thenReturn(Optional.empty());
+        assertThrows(ConflictException.class, () -> service.showMap(5L, access(CampaignRole.OWNER), gm));
+        running();
+        when(mapRepository.findByIdAndCampaign(99L, campaign)).thenReturn(Optional.empty());
+        assertThrows(BadRequestException.class, () -> service.showMap(99L, access(CampaignRole.OWNER), gm));
+        assertTrue(deliveries.isEmpty());
+    }
+
+    @Test
+    void isShownToTable_onlyTheActiveMap_ofARunningSession() {
+        when(sessionRepository.findByCampaignAndEndedAtIsNull(campaign)).thenReturn(Optional.empty());
+        assertFalse(service.isShownToTable(campaign, 5L));
+        running();
+        assertFalse(service.isShownToTable(campaign, 5L)); // nothing shown
+        live.setActiveMap(map(5L, "Cave"));
+        assertTrue(service.isShownToTable(campaign, 5L));
+        assertFalse(service.isShownToTable(campaign, 6L));
+    }
+
+    @Test
+    void mapDeleted_whileShown_clearsIt_andTellsTheTable() {
+        running();
+        com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap cave = map(5L, "Cave");
+        live.setActiveMap(cave);
+
+        service.mapDeleted(cave, gm);
+
+        assertNull(live.getActiveMap());
+        assertEquals(LiveEvent.Type.MAP_CHANGED, lastDelivery().event().type());
+        assertNull(lastDelivery().event().session().activeMap());
+    }
+
+    @Test
+    void mapDeleted_notShown_sendsNothing() {
+        running();
+        live.setActiveMap(map(6L, "Town"));
+
+        service.mapDeleted(map(5L, "Cave"), gm);
+
+        assertEquals(6L, live.getActiveMap().getId());
+        assertTrue(deliveries.isEmpty());
+    }
+
+    private com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap map(Long id, String name) {
+        var map = new com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap();
+        map.setId(id);
+        map.setCampaign(campaign);
+        map.setName(name);
+        map.setWidth(1400);
+        map.setHeight(900);
+        return map;
     }
 
     private void running() {

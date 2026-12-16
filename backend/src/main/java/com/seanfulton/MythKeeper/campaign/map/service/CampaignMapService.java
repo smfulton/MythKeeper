@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
 import com.seanfulton.MythKeeper.campaign.map.dto.CampaignMapResponse;
@@ -27,9 +28,9 @@ import com.seanfulton.MythKeeper.user.entity.User;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Map images for the tabletop. Only the owner and DMs manage them. Players never list or
- * open a map here: they see a map only while it is shown in a live session (milestone 3),
- * so a GM can prepare maps without spoiling them.
+ * Map images for the tabletop. Only the owner and DMs manage them. Players never list maps;
+ * they may open one only while it is shown in the running live session, so a GM can
+ * prepare maps without spoiling them.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,6 +50,8 @@ public class CampaignMapService {
     private final StorageService storage;
 
     private final ApplicationEventPublisher events;
+
+    private final LiveSessionService liveSessionService;
 
     public List<CampaignMapResponse> list(CampaignAccess access) {
         if (!access.isOwnerOrDm()) {
@@ -116,9 +119,10 @@ public class CampaignMapService {
     }
 
     @Transactional
-    public void delete(Long mapId, CampaignAccess access) {
+    public void delete(Long mapId, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
         CampaignMap map = find(mapId, access.campaign());
+        liveSessionService.mapDeleted(map, user);
         mapRepository.delete(map);
         events.publishEvent(StoredFileCleanup.afterCommit(map.getStorageKey()));
     }
@@ -130,9 +134,8 @@ public class CampaignMapService {
 
     private CampaignMap requireVisible(Long mapId, CampaignAccess access) {
         CampaignMap map = find(mapId, access.campaign());
-        if (!access.isOwnerOrDm()) {
-            // Players see maps through a live session only (milestone 3). Same answer as a
-            // missing map, so players can't probe which maps exist.
+        if (!access.isOwnerOrDm() && !liveSessionService.isShownToTable(access.campaign(), map.getId())) {
+            // Same answer as a missing map, so players can't probe which maps exist.
             throw new NotFoundException("Map not found");
         }
         return map;

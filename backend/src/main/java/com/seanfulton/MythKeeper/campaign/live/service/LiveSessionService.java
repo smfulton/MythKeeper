@@ -23,6 +23,9 @@ import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRe
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.live.dto.LiveMapResponse;
+import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveSessionResponse;
@@ -88,6 +91,8 @@ public class LiveSessionService {
     private final PlayerCharacterRepository characterRepository;
 
     private final NpcRepository npcRepository;
+
+    private final CampaignMapRepository mapRepository;
 
     private final DiceRoller diceRoller;
 
@@ -167,6 +172,58 @@ public class LiveSessionService {
         sessionRepository.save(session);
 
         publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.ENDED, access.campaign().getId(), toResponse(session), null)));
+    }
+
+    /**
+     * Shows a map to the table (or, with null, puts it away). Only the GM; the GM can preview
+     * other maps in their own page without moving the players.
+     */
+    @Transactional
+    public LiveSessionResponse showMap(Long mapId, CampaignAccess access, User user) {
+        access.requireOwnerOrDm();
+        Campaign campaign = access.campaign();
+        LiveSession session = requireRunning(campaign);
+
+        CampaignMap map = mapId == null ? null : mapRepository.findByIdAndCampaign(mapId, campaign)
+                .orElseThrow(() -> new BadRequestException("Map not found in this campaign: " + mapId));
+        CampaignMap current = session.getActiveMap();
+        if (map == null ? current == null : current != null && current.getId().equals(map.getId())) {
+            return toResponse(session); // already showing it: no event, no chat line
+        }
+
+        session.setActiveMap(map);
+        sessionRepository.save(session);
+        system(session, map == null
+                ? name(user) + " put the map away."
+                : name(user) + " showed the map " + map.getName() + ".");
+        LiveSessionResponse response = toResponse(session);
+        publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED, campaign.getId(), response, null)));
+        return response;
+    }
+
+    /** True when the map is shown in the campaign's running live session (players may then see it). */
+    public boolean isShownToTable(Campaign campaign, Long mapId) {
+        return sessionRepository.findByCampaignAndEndedAtIsNull(campaign)
+                .map(LiveSession::getActiveMap)
+                .map(map -> map.getId().equals(mapId))
+                .orElse(false);
+    }
+
+    /**
+     * Called before a map is deleted: if the table is looking at it, take it down first so
+     * everyone's page clears (the database would only null the column).
+     */
+    @Transactional
+    public void mapDeleted(CampaignMap map, User user) {
+        sessionRepository.findByCampaignAndEndedAtIsNull(map.getCampaign())
+                .filter(session -> session.getActiveMap() != null && session.getActiveMap().getId().equals(map.getId()))
+                .ifPresent(session -> {
+                    session.setActiveMap(null);
+                    sessionRepository.save(session);
+                    system(session, name(user) + " deleted the map " + map.getName() + ".");
+                    publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED,
+                            map.getCampaign().getId(), toResponse(session), null)));
+                });
     }
 
     /** A chat line without speaking as anyone. */
@@ -460,6 +517,7 @@ public class LiveSessionService {
     static LiveSessionResponse toResponse(LiveSession session) {
         GameSession log = session.getGameSession();
         User startedBy = session.getStartedBy();
+        CampaignMap map = session.getActiveMap();
         return new LiveSessionResponse(
                 session.getId(),
                 session.getCampaign().getId(),
@@ -468,7 +526,8 @@ public class LiveSessionService {
                 log.getTitle(),
                 startedBy == null ? null : name(startedBy),
                 session.getStartedAt(),
-                session.getEndedAt()
+                session.getEndedAt(),
+                map == null ? null : new LiveMapResponse(map.getId(), map.getName(), map.getWidth(), map.getHeight())
         );
     }
 

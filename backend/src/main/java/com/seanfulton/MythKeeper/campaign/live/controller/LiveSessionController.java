@@ -7,11 +7,14 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.live.dto.LiveSessionResponse;
+import com.seanfulton.MythKeeper.campaign.live.dto.ShowMapRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveStateResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.PostLiveMessageRequest;
@@ -66,6 +69,17 @@ public class LiveSessionController {
     public void end(@PathVariable Long campaignId, Authentication authentication) {
         User user = currentUser(authentication);
         liveService.end(access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Show a map to the table, or put it away with mapId null (OWNER/DM). Needs a running session")
+    @PutMapping("/map")
+    public LiveSessionResponse showMap(
+            @PathVariable Long campaignId,
+            @RequestBody ShowMapRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return liveService.showMap(request.mapId(), access(campaignId, user), user);
     }
 
     @Operation(summary = "Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC")

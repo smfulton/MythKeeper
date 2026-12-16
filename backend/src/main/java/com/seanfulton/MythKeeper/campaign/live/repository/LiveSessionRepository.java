@@ -11,6 +11,6 @@ import com.seanfulton.MythKeeper.campaign.live.entity.LiveSession;
 public interface LiveSessionRepository extends JpaRepository<LiveSession, Long> {
 
     /** The running live session of a campaign, if any. */
-    @EntityGraph(attributePaths = {"gameSession", "startedBy"})
+    @EntityGraph(attributePaths = {"gameSession", "startedBy", "activeMap"})
     Optional<LiveSession> findByCampaignAndEndedAtIsNull(Campaign campaign);
 }

@@ -59,6 +59,9 @@ class CampaignMapServiceTest {
     @Mock
     private ApplicationEventPublisher events;
 
+    @Mock
+    private com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService liveSessionService;
+
     private CampaignMapService service;
 
     private Campaign campaign;
@@ -67,7 +70,7 @@ class CampaignMapServiceTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        service = new CampaignMapService(mapRepository, locationRepository, storage, events);
+        service = new CampaignMapService(mapRepository, locationRepository, storage, events, liveSessionService);
         campaign = new Campaign();
         campaign.setId(3L);
         gm = new User();
@@ -142,6 +145,17 @@ class CampaignMapServiceTest {
     }
 
     @Test
+    void players_seeTheMapShownLive_only() {
+        when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(map(5L)));
+        when(liveSessionService.isShownToTable(campaign, 5L)).thenReturn(true);
+
+        assertEquals("image/png", service.image(5L, access(CampaignRole.PLAYER)).contentType());
+        assertEquals(5L, service.get(5L, access(CampaignRole.PLAYER)).id());
+        // ...but still never the list of every map.
+        assertEquals(List.of(), service.list(access(CampaignRole.PLAYER)));
+    }
+
+    @Test
     void gm_getsTheImage() {
         when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(map(5L)));
 
@@ -156,7 +170,7 @@ class CampaignMapServiceTest {
         when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> service.image(5L, access(CampaignRole.OWNER)));
-        assertThrows(NotFoundException.class, () -> service.delete(5L, access(CampaignRole.OWNER)));
+        assertThrows(NotFoundException.class, () -> service.delete(5L, access(CampaignRole.OWNER), gm));
     }
 
     @Test
@@ -179,12 +193,15 @@ class CampaignMapServiceTest {
         CampaignMap existing = map(5L);
         when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(existing));
 
-        service.delete(5L, access(CampaignRole.OWNER));
+        service.delete(5L, access(CampaignRole.OWNER), gm);
 
-        verify(mapRepository).delete(existing);
+        // The table is told first, if it was looking at this map.
+        var order = org.mockito.Mockito.inOrder(liveSessionService, mapRepository);
+        order.verify(liveSessionService).mapDeleted(existing, gm);
+        order.verify(mapRepository).delete(existing);
         verify(events).publishEvent(StoredFileCleanup.afterCommit("campaigns/3/maps/m5.png"));
         verify(storage, never()).delete(anyString()); // not straight away
-        assertThrows(ForbiddenException.class, () -> service.delete(5L, access(CampaignRole.PLAYER)));
+        assertThrows(ForbiddenException.class, () -> service.delete(5L, access(CampaignRole.PLAYER), gm));
     }
 
     @Test

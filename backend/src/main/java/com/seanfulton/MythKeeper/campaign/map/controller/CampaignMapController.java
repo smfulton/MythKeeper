@@ -49,7 +49,7 @@ public class CampaignMapController {
 
     private final UserService userService;
 
-    @Operation(summary = "List maps (OWNER/DM; players get an empty list)")
+    @Operation(summary = "List maps (OWNER/DM; players get an empty list and see only the map shown live)")
     @GetMapping
     public List<CampaignMapResponse> list(@PathVariable Long campaignId, Authentication authentication) {
         return mapService.list(access(campaignId, authentication));
@@ -108,7 +108,8 @@ public class CampaignMapController {
     @DeleteMapping("/{mapId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long campaignId, @PathVariable Long mapId, Authentication authentication) {
-        mapService.delete(mapId, access(campaignId, authentication));
+        User user = currentUser(authentication);
+        mapService.delete(mapId, campaignService.getAccess(campaignId, user), user);
     }
 
     private CampaignAccess access(Long campaignId, Authentication authentication) {
