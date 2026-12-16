@@ -77,7 +77,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 |---|---|---|
 | 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`). Version 2 ✅ (tabletop M1): several rolls per command, `3x`, inline `[[ ]]`, d2 and d12, drawn dice, tray, advantage toggles. Version 3 with the presets that need it: success counting, roll-under, exploding dice, Fate dice, result bands (see Phase 5) |
 | 4.6 | ✅ **Live session** | Started from a session log entry. Real-time chat over STOMP/WebSocket, `/roll`, `/gmroll`, `/note` (private), `/pubnote` (summary), `/dmnote` (GM notes) |
-| 4.7 | 🔨 **Live tabletop** | Shared map with numbered tokens (P1 / N1 / E1), collapsible Players / NPCs / Enemies panel, chat dock, hidden tokens, enemy HP and conditions, pings, "look here", whispers, emotes, speak-as. Built so far: dice and chat, maps, the tabletop screen, tokens, pings and "look here" (M1–M5); hardening (M6) next. See [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
+| 4.7 | ✅ **Live tabletop** | Shared map with numbered tokens (P1 / N1 / E1), collapsible Players / NPCs / Enemies panel, chat dock, hidden tokens, enemy HP and conditions, pings, "look here", whispers, emotes, speak-as. Built on `feature/live-tabletop` (M1–M6). See [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | 4.3 | **Initiative tracker** | In the tabletop's left panel: roll initiative for tokens (using the sheet's `initiative` role once Phase 5 exists, a typed roll before that), sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players. Some systems have no initiative order, so the tracker can be switched off per campaign |
 | 4.8 | **Grid & measuring** | Square grid (hex later), cell size and offset fitted to the map, snapping, scale (5 ft per square), ruler, area shapes (cone, circle, line, cube), token sizes (the size column exists from 4.7) |
 | 4.9 | **Fog of war** | The GM reveals and hides areas by hand; players see only revealed areas |
@@ -204,7 +204,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | X.2 | ~~Delete the leftover character WIP files so `npm run build` passes~~ ✅ done | — |
 | X.3 | ✅ GitHub Actions: `mvn test` (Postgres service container) + `npm ci && npm run lint && npm run build` | High |
 | X.4 | Testcontainers for integration tests (removes the dependency on a hand-run local DB) | High |
-| X.5 | Vitest + Testing Library for the frontend; first tests on AuthContext, the forms, and the tabletop's pure logic (coordinates, dice parsing for display) | High: the tabletop is the first large frontend feature |
+| X.5 | 🟡 Vitest is set up with tests for the tabletop's pure logic. Still to do: Testing Library and tests on AuthContext and the forms | High: the tabletop is the first large frontend feature |
 | X.6 | Dockerfiles for backend and frontend; compose runs the full stack | Medium |
 | X.7 | Refresh tokens / httpOnly cookie; login rate limiting; case-insensitive usernames | High: a 1-hour token logs players out mid-session |
 | X.8 | Data fetching: adopt TanStack Query once there are more screens (caching, invalidation) | Low |
@@ -245,7 +245,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 7. ~~**1.7**: Settings~~ ✅ done. **Phase 1 is complete.**
 8. ~~**2.5**: campaign search~~ ✅ done. **Phase 2 is complete.**
 9. ~~**4.1 + 4.6**: dice roller and live session~~ ✅ done.
-10. 🔨 **4.7 live tabletop** (with 3.2 uploads and 3.3 maps), on `feature/live-tabletop`. Add X.5 frontend tests as part of it.
+10. ✅ **4.7 live tabletop** (with 3.2 uploads and 3.3 maps), on `feature/live-tabletop`, with the first X.5 frontend tests.
 11. **X.7 refresh tokens**: players must not be logged out in the middle of a session.
 12. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
 13. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.

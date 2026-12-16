@@ -260,12 +260,29 @@ Built as planned, with these decisions:
 - "Look here" (GM): moves everyone's view to the GM's current view.
 - New events: `PING`, `VIEW`.
 
-### M6: Hardening and docs ⬜
+### M6: Hardening and docs ✅
 
-- End-to-end WebSocket check with a GM, a player and an outsider (like `smoke10` for the live session):
-  maps, tokens, hidden tokens, HP, whispers, pings.
-- Performance check: a large map image and 100 tokens stay smooth.
-- CURRENT_STATE and FEATURE_MAP updated; PR text.
+- Fixes found in review:
+  - A member removed from a campaign (or leaving it) had any open live connection kept open, and
+    went on hearing the table until they reloaded. Their connections are now closed once the removal
+    commits; their page reconnects and the campaign's topic is refused.
+  - Deleting a character or NPC removed its tokens in the database without telling anyone; now
+    everyone gets `TOKEN_REMOVED` first.
+  - Two token adds at the same moment could collide on a number (409). The map row is now locked
+    while numbers are handed out.
+- Frontend tests (Vitest, `npm test`, run in CI): the tabletop's pure logic was moved into small
+  modules and tested: merging chat and token updates, box and Shift selection, arrow nudges, Tab
+  order, ping colours, the dice tray's commands and crit / fumble highlighting.
+- End-to-end WebSocket checks with a GM, a player, a member being removed and an outsider, run
+  against one build: live session and chat, whispers and speak-as, map uploads, showing maps,
+  tokens (hidden, HP, who may move what), pings and "look here", and the fixes above. All 190 checks
+  passed. The outsider got 403 from every endpoint and could not subscribe.
+- Performance: a 6000 × 4000 map with 100 tokens. Panning fitted and at 800 %, and dragging all
+  100 selected tokens together, all stayed at the display's frame rate (about 11 ms a frame, none
+  over 13 ms) in Chrome; the 100-token drop saves in one request.
+- Still open, not in this branch: the npm audit warnings in existing dependencies (see
+  CURRENT_STATE); NPC visibility changes don't hide or reveal that NPC's tokens (the GM hides the
+  token); rate limits are per server.
 
 ---
 

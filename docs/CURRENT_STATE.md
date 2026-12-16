@@ -30,7 +30,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 233 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
+| Tests | 🟡 235 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); 17 frontend unit tests (Vitest) for the tabletop's logic. No component tests yet |
 
 ---
 
@@ -148,7 +148,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | DELETE | `/campaigns/{id}` | OWNER; cascades members, invites, characters |
 | GET | `/campaigns/{id}/members` | Member only |
 | PATCH | `/campaigns/{id}/members/{username}` | OWNER; `{role: DM\|PLAYER}`; the owner's role is fixed |
-| DELETE | `/campaigns/{id}/members/{username}` | Remove a member, or your own username to leave → **204**. Their characters stay. |
+| DELETE | `/campaigns/{id}/members/{username}` | Remove a member, or your own username to leave → **204**. Their characters stay. Their open live connections are closed, so they stop hearing the table at once. |
 | GET | `/campaigns/{id}/invites` | OWNER/DM; active (unexpired) invites |
 | POST | `/campaigns/{id}/invites` | OWNER/DM; optional `{role, expiresInDays(1–30)}`, defaults PLAYER / 7 days; DM invites owner only |
 | DELETE | `/campaigns/{id}/invites/{inviteId}` | OWNER/DM (DM invites: owner only) → **204** |
@@ -324,5 +324,6 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | 7 | ~~The header always says "Dashboard"; dashboard counts hard-coded to 0~~ ✅ Resolved: per-route titles and `/users/me/summary`. | — |
 | 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
 | 9 | README previously advertised Swagger, TanStack Query, Material UI and Spring Boot 3, none of which are in the project. | README corrected. Swagger is now installed. |
-| 10 | Frontend tests: the `src/tests/` folder is empty, and there is no test runner. | Add Vitest + Testing Library. |
+| 10 | ~~Frontend tests: no test runner~~ 🟡 Vitest is set up (`npm test`, in CI) with tests for the tabletop's logic. Still no component tests, and the empty `src/tests/` folder is unused. | Add Testing Library and component tests (X.5). |
+| 12 | `npm audit` reports 20 advisories in existing dependencies (including axios, react-router and vite; one critical). They predate the tabletop branch. | Run `npm audit fix` on its own branch and retest. |
 | 11 | Local data: the review smoke test created `smoke_*` and `ui_tester_1214` users, three leftover "Smoke Campaign" rows, and a "Lost Mines Test" campaign in the local DB. | Ignore, or reset the DB. |
