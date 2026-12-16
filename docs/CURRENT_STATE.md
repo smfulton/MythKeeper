@@ -30,7 +30,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 223 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
+| Tests | 🟡 233 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); no frontend tests |
 
 ---
 
@@ -195,6 +195,8 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | OWNER/DM → **204** |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **204**; clears the map and restarts numbering |
 | POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo); a number in use or never given out → 409 |
+| POST | `/campaigns/{id}/live/ping` | Members → **204**; `{mapId, x, y}` (fractions 0..1). The shown map pings the table (PING); a GM's other map pings GMs only; a player on any other map → 404. 5 per 3 s per user, then **429**. Not stored |
+| POST | `/campaigns/{id}/live/view` | OWNER/DM → **204**; `{mapId, x, y, zoom}` ("look here"; zoom 0.25–32 × fit). Only for the shown map (else 409). Sends VIEW to the table. 2 per second. Not stored |
 | PUT | `/campaigns/{id}/live/map` | OWNER/DM; `{mapId}` shows that map to the table, `null` puts it away. Sends MAP_CHANGED and a chat line (not when nothing changes). Not running → 409; a map from elsewhere → 400. The session (in GET `/live` and every session event) carries `activeMap: {id, name, width, height}` |
 | GET | `/campaigns/{id}/live/speakers` | Member. Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC |
 
@@ -224,7 +226,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?}` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|PING|VIEW, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 

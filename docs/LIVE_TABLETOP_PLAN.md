@@ -239,7 +239,21 @@ Built as planned, with these decisions:
 - Tests: hidden tokens never appear in a player's page load or events; HP numbers never reach
   players; players can move only their own unlocked token.
 
-### M5: Pings and "look here" ⬜
+### M5: Pings and "look here" ✅
+
+Built as planned, with these decisions:
+- Hold still on the map for half a second (mouse, pen or finger) to ping. Holding on a token doesn't
+  ping. Each person's pings have their own colour, with their name, and fade after about two seconds.
+- A ping on the map the table sees goes to everyone. A GM's ping on a map only GMs are looking at
+  (a preview, or setting up between sessions) goes to GMs only. Players may ping only the shown map
+  of the running session (anything else is 404, as if it didn't exist).
+- At most 5 pings in 3 seconds per person (429 after that), and 2 "look here"s a second. The limit is
+  kept in memory, which suits one server.
+- "Look here" (GM, the eye button or `L`) needs the shown map on the GM's screen. It sends the point
+  in the middle of the GM's screen and the zoom as a multiple of "fit to screen", so it means the
+  same on a phone and on a big monitor. Everyone's view glides there, with "Gwen moved your view".
+- Neither is stored or written to chat.
+
 
 - Ping: hold a click (or long-press) on the map for a ripple everyone sees, with the pinger's name.
   Not stored. At most a few per second per user.

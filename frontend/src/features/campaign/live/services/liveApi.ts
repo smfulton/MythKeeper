@@ -43,3 +43,13 @@ export async function showMap(campaignId: number, mapId: number | null): Promise
     const response = await api.put<LiveSessionResponse>(`/v1/campaigns/${campaignId}/live/map`, { mapId });
     return response.data;
 }
+
+/** Pings a point (fractions 0..1) on a map. Answered with 429 when too often. */
+export async function ping(campaignId: number, mapId: number, x: number, y: number): Promise<void> {
+    await api.post(`/v1/campaigns/${campaignId}/live/ping`, { mapId, x, y });
+}
+
+/** GM: moves everyone's view of the shown map to this point and zoom (a multiple of "fit"). */
+export async function shareView(campaignId: number, mapId: number, x: number, y: number, zoom: number): Promise<void> {
+    await api.post(`/v1/campaigns/${campaignId}/live/view`, { mapId, x, y, zoom });
+}

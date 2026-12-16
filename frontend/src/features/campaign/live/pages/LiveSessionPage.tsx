@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Square, Undo2, Users } from "lucide-react";
+import { Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, ScanEye, Square, Undo2, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
@@ -20,14 +20,16 @@ import { canManageCampaign, type CampaignResponse } from "../../types/campaign";
 import ChatDock from "../components/table/ChatDock";
 import MapPicker from "../components/table/MapPicker";
 import MapViewer, { type MapBox, type MapViewerHandle } from "../components/table/MapViewer";
+import PingLayer from "../components/table/PingLayer";
 import TablePanel from "../components/table/TablePanel";
 import TokenLayer from "../components/table/TokenLayer";
 import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
-import { endLiveSession, getLiveState, getSpeakers, postLiveMessage, showMap, startLiveSession } from "../services/liveApi";
+import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareView, showMap, startLiveSession } from "../services/liveApi";
 import { useStoredFlag } from "../utils/storage";
 import type {
     LiveEvent,
     LiveMapResponse,
+    LivePing,
     LiveMessageResponse,
     LiveStateResponse,
     SpeakAs,
@@ -70,6 +72,9 @@ type UndoStep =
 
 const UNDO_LIMIT = 20;
 
+/** How long a ping stays on screen (its animation is a little shorter). */
+const PING_MS = 2_500;
+
 const CONNECTION_LABELS: Record<LiveConnection, { label: string; dot: string }> = {
     connecting: { label: "Connecting…", dot: "bg-amber-400" },
     connected: { label: "Live", dot: "bg-emerald-500" },
@@ -85,7 +90,8 @@ const toolButton = `
  * The tabletop: a top bar, the party on the left, the shared map with tokens in the middle and
  * chat with dice in the bottom-right corner. The GM can open it between sessions to set maps and
  * tokens up. Shortcuts: F fit, + / - zoom, C chat, [ party panel, arrows move the selection,
- * Tab next token, Esc deselect, Delete remove (GM), Ctrl+Z undo (GM).
+ * Tab next token, Esc deselect, Delete remove (GM), Ctrl+Z undo (GM). Hold still on the map to ping;
+ * the GM's L ("look here") moves everyone's view to theirs.
  */
 export default function LiveSessionPage() {
 
@@ -123,6 +129,14 @@ export default function LiveSessionPage() {
     const [seenId, setSeenId] = useState(0);
 
     const viewer = useRef<MapViewerHandle>(null);
+
+    const [pings, setPings] = useState<LivePing[]>([]);
+    const pingKey = useRef(0);
+    const lastPing = useRef(0);
+    /** "Gwen moved your view", shown for a moment. */
+    const [viewNotice, setViewNotice] = useState("");
+    const noticeTimer = useRef<number | undefined>(undefined);
+    useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
     usePageTitle(campaign ? `${campaign.name} · Live` : undefined);
 
@@ -190,6 +204,13 @@ export default function LiveSessionPage() {
     }, [campaignId, viewedId, tokenReload, reloadKey]);
 
     const tokens = viewedId != null && tokenState?.mapId === viewedId ? tokenState.tokens : null;
+    // The socket handler is created per render, but events can arrive between renders.
+    const viewedIdRef = useRef(viewedId);
+    useEffect(() => {
+        viewedIdRef.current = viewedId;
+    }, [viewedId]);
+    const canShareView = isGm && !!session && !!activeMap && viewedId === activeMap.id;
+    const visiblePings = pings.filter(p => p.mapId === viewedId);
     const visibleSelection = new Set((tokens ?? []).filter(token => selected.has(token.id)).map(token => token.id));
 
     function applyTokens(mapId: number, change: (tokens: MapTokenResponse[]) => MapTokenResponse[]) {
@@ -207,6 +228,12 @@ export default function LiveSessionPage() {
             setState(current => current?.session?.id === changed.id ? { ...current, session: changed } : current);
             // A GM previewing the map that is now shown goes back to following the table.
             setPreview(current => (current === (changed.activeMap?.id ?? null) ? undefined : current));
+        } else if (event.type === "PING" && event.signal) {
+            const shown: LivePing = { ...event.signal, key: ++pingKey.current };
+            setPings(current => [...current.slice(-19), shown]);
+            window.setTimeout(() => setPings(current => current.filter(p => p.key !== shown.key)), PING_MS);
+        } else if (event.type === "VIEW" && event.signal) {
+            followView(event.signal.mapId, event.signal.x, event.signal.y, event.signal.zoom ?? 1, event.signal.username, event.signal.name);
         } else if (event.type === "TOKEN_REMOVED" && event.mapId != null) {
             const gone = new Set(event.removedTokenIds ?? []);
             applyTokens(event.mapId, list => list.filter(token => !gone.has(token.id)));
@@ -220,6 +247,45 @@ export default function LiveSessionPage() {
 
     // Reload on every (re)connect, to catch anything missed while offline.
     const connection = useLiveSocket(campaignId, handleEvent, () => setReloadKey(key => key + 1));
+
+    /** Follows the GM's "look here", when it's for the map on this screen and from someone else. */
+    function followView(mapId: number, x: number, y: number, zoom: number, username: string, name: string) {
+        if (mapId !== viewedIdRef.current || username === myUsername) {
+            return;
+        }
+        viewer.current?.goTo(x, y, zoom);
+        setViewNotice(`${name} moved your view`);
+        window.clearTimeout(noticeTimer.current);
+        noticeTimer.current = window.setTimeout(() => setViewNotice(""), 2_500);
+    }
+
+    async function handlePing(fx: number, fy: number) {
+        const now = Date.now();
+        if (viewedId == null || now - lastPing.current < 300) {
+            return;
+        }
+        lastPing.current = now;
+        try {
+            await ping(campaignId, viewedId, fx, fy);
+        } catch (err) {
+            fail(err, "Could not ping.");
+        }
+    }
+
+    async function handleShareView() {
+        const current = viewer.current?.getView();
+        if (!current || !activeMap || viewedId !== activeMap.id) {
+            return;
+        }
+        try {
+            await shareView(campaignId, activeMap.id, current.fx, current.fy, current.zoom);
+            setViewNotice("Everyone now sees what you see");
+            window.clearTimeout(noticeTimer.current);
+            noticeTimer.current = window.setTimeout(() => setViewNotice(""), 2_000);
+        } catch (err) {
+            fail(err, "Could not move everyone's view.");
+        }
+    }
 
     function openChat(open: boolean) {
         if (!open) {
@@ -433,6 +499,8 @@ export default function LiveSessionPage() {
                 viewer.current?.zoomBy(0.8);
             } else if (key === "c" && session) {
                 openChat(!chatOpen);
+            } else if (key === "l" && canShareView) {
+                void handleShareView();
             } else if (key === "[") {
                 setPanelCollapsed(collapsed => !collapsed);
             } else if (key === "escape") {
@@ -608,6 +676,17 @@ export default function LiveSessionPage() {
                                     <Undo2 size={16} />
                                 </button>
                             )}
+                            {canShareView && (
+                                <button
+                                    type="button"
+                                    onClick={() => void handleShareView()}
+                                    aria-label="Look here: move everyone's view to yours ( L )"
+                                    title="Look here: move everyone's view to yours ( L )"
+                                    className={toolButton}
+                                >
+                                    <ScanEye size={16} />
+                                </button>
+                            )}
                             <button type="button" onClick={() => viewer.current?.zoomBy(0.8)} aria-label="Zoom out ( - )" title="Zoom out ( - )" className={toolButton}>
                                 <Minus size={16} />
                             </button>
@@ -675,6 +754,12 @@ export default function LiveSessionPage() {
                         </div>
                     )}
 
+                    {viewNotice && (
+                        <div className="pointer-events-none absolute left-1/2 top-10 z-10 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-1 text-xs font-medium text-white shadow" role="status">
+                            {viewNotice}
+                        </div>
+                    )}
+
                     {viewedMap && image ? (
                         <MapViewer
                             // A fresh viewer per map, so each opens fitted.
@@ -687,8 +772,10 @@ export default function LiveSessionPage() {
                             onBackgroundClick={() => setSelected(new Set())}
                             onBoxSelect={handleBoxSelect}
                             onDropData={isGm ? handleDrop : undefined}
+                            onLongPress={session || isGm ? (fx, fy) => void handlePing(fx, fy) : undefined}
                             dropType={TOKEN_DRAG_TYPE}
                             overlay={scale => tokens && (
+                                <>
                                 <TokenLayer
                                     tokens={tokens}
                                     width={viewedMap.width}
@@ -700,6 +787,8 @@ export default function LiveSessionPage() {
                                     onMoveEnd={moves => void handleMoveEnd(moves)}
                                     pulse={pulse}
                                 />
+                                <PingLayer pings={visiblePings} width={viewedMap.width} height={viewedMap.height} scale={scale} />
+                                </>
                             )}
                         />
                     ) : (

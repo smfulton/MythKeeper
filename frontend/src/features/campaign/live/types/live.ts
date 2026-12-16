@@ -117,13 +117,29 @@ export interface LiveEvent {
      * carry mapId and the tokens as this user may see them; TOKEN_REMOVED carries removedTokenIds
      * (deleted, or just hidden from players).
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "PING" | "VIEW";
     campaignId: number;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
     mapId?: number;
     tokens?: MapTokenResponse[];
     removedTokenIds?: number[];
+    /** PING and VIEW: a point on a map (fractions 0..1); VIEW also has zoom (a multiple of "fit"). */
+    signal?: LiveSignal;
+}
+
+export interface LiveSignal {
+    mapId: number;
+    x: number;
+    y: number;
+    zoom?: number;
+    username: string;
+    name: string;
+}
+
+/** A ping on screen: a signal plus a key to tell repeats apart. */
+export interface LivePing extends LiveSignal {
+    key: number;
 }
 
 export interface LiveCommandHelp {

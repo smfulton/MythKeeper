@@ -10,6 +10,10 @@ export interface MapViewerHandle {
     centerOn: (fx: number, fy: number) => void;
     /** The middle of the screen, as fractions of the map (kept on the map). */
     screenCenter: () => { fx: number; fy: number };
+    /** The point in the middle of the screen and the zoom as a multiple of "fit". */
+    getView: () => { fx: number; fy: number; zoom: number };
+    /** Glides to a point and zoom (as from getView, perhaps on another screen). */
+    goTo: (fx: number, fy: number, zoom: number) => void;
 }
 
 /** A rectangle in fractions of the map (0..1). */
@@ -34,6 +38,8 @@ interface Props {
     onBoxSelect?: (box: MapBox, additive: boolean) => void;
     /** Something dragged from the party panel was dropped at (fx, fy). */
     onDropData?: (data: string, fx: number, fy: number) => void;
+    /** Holding still on the map (a ping). */
+    onLongPress?: (fx: number, fy: number) => void;
     /** The drag-and-drop type to accept for onDropData. */
     dropType?: string;
     ref?: Ref<MapViewerHandle>;
@@ -50,13 +56,17 @@ const MAX_SCALE = 8;
 const MIN_FIT_FRACTION = 0.25;
 /** Movement (px) under which a press counts as a click, not a drag. */
 const CLICK_SLOP = 4;
+/** How long to hold still for a ping. */
+const LONG_PRESS_MS = 500;
+/** How long a "look here" glide takes. */
+const GLIDE_MS = 450;
 
 /**
  * Pan and zoom a map picture: drag to pan, wheel or pinch to zoom (around the pointer),
  * and fit to the screen. Built on pointer events and a CSS transform, so it works with a
  * mouse, a pen and touch, and scales to big images without redrawing.
  */
-export default function MapViewer({ image, width, height, name, overlay, onBackgroundClick, onBoxSelect, onDropData, dropType, ref }: Props) {
+export default function MapViewer({ image, width, height, name, overlay, onBackgroundClick, onBoxSelect, onDropData, onLongPress, dropType, ref }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
     const viewRef = useRef(view);
@@ -67,6 +77,19 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
     const press = useRef<{ x: number; y: number; moved: boolean; box: boolean; additive: boolean } | null>(null);
     const [box, setBox] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
     const fitted = useRef(false);
+    const holdTimer = useRef<number | undefined>(undefined);
+    const [gliding, setGliding] = useState(false);
+    const glideTimer = useRef<number | undefined>(undefined);
+
+    useEffect(() => () => {
+        window.clearTimeout(holdTimer.current);
+        window.clearTimeout(glideTimer.current);
+    }, []);
+
+    function cancelHold() {
+        window.clearTimeout(holdTimer.current);
+        holdTimer.current = undefined;
+    }
 
     const fitScale = useCallback(() => {
         const rect = frame.current?.getBoundingClientRect();
@@ -135,7 +158,32 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
         return { fx: Math.min(0.95, Math.max(0.05, fx)), fy: Math.min(0.95, Math.max(0.05, fy)) };
     }, [toMap]);
 
-    useImperativeHandle(ref, () => ({ fit, zoomBy: factor => zoomAt(factor), centerOn, screenCenter }), [fit, zoomAt, centerOn, screenCenter]);
+    const getView = useCallback(() => {
+        const rect = frame.current?.getBoundingClientRect();
+        const { fx, fy } = rect ? toMap(rect.left + rect.width / 2, rect.top + rect.height / 2) : { fx: 0.5, fy: 0.5 };
+        return {
+            fx: Math.min(1, Math.max(0, fx)),
+            fy: Math.min(1, Math.max(0, fy)),
+            zoom: viewRef.current.scale / fitScale()
+        };
+    }, [toMap, fitScale]);
+
+    const goTo = useCallback((fx: number, fy: number, zoom: number) => {
+        const rect = frame.current?.getBoundingClientRect();
+        if (!rect) {
+            return;
+        }
+        const fitAt = fitScale();
+        const scale = Math.min(MAX_SCALE, Math.max(fitAt * MIN_FIT_FRACTION, fitAt * zoom));
+        fitted.current = true;
+        setGliding(true);
+        window.clearTimeout(glideTimer.current);
+        glideTimer.current = window.setTimeout(() => setGliding(false), GLIDE_MS);
+        setView({ scale, x: rect.width / 2 - fx * width * scale, y: rect.height / 2 - fy * height * scale });
+    }, [fitScale, width, height]);
+
+    useImperativeHandle(ref, () => ({ fit, zoomBy: factor => zoomAt(factor), centerOn, screenCenter, getView, goTo }),
+        [fit, zoomAt, centerOn, screenCenter, getView, goTo]);
 
     // Fit when a map opens; keep the view when the window is resized (refit only if never fitted).
     useEffect(() => {
@@ -177,7 +225,23 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
         }
         event.currentTarget.setPointerCapture(event.pointerId);
         pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        setGliding(false);
+        cancelHold();
         if (pointers.current.size === 1) {
+            if (onLongPress && !event.shiftKey) {
+                const { clientX, clientY } = event;
+                holdTimer.current = window.setTimeout(() => {
+                    holdTimer.current = undefined;
+                    const start = press.current;
+                    if (start && !start.moved) {
+                        start.moved = true; // not a click any more
+                        const { fx, fy } = toMap(clientX, clientY);
+                        if (fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1) {
+                            onLongPress(fx, fy);
+                        }
+                    }
+                }, LONG_PRESS_MS);
+            }
             press.current = {
                 x: event.clientX,
                 y: event.clientY,
@@ -200,6 +264,7 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
         const start = press.current;
         if (start && Math.hypot(next.x - start.x, next.y - start.y) > CLICK_SLOP) {
             start.moved = true;
+            cancelHold();
         }
 
         if (start?.box) {
@@ -225,6 +290,7 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
 
     function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
         pointers.current.delete(event.pointerId);
+        cancelHold();
         const start = press.current;
         press.current = null;
         if (!start || event.type === "pointercancel") {
@@ -251,6 +317,8 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
+            // A long press on touch would open the browser's menu instead of pinging.
+            onContextMenu={event => onLongPress && event.preventDefault()}
             onDoubleClick={event => {
                 if (event.target !== event.currentTarget && (event.target as HTMLElement).closest("[data-token]")) {
                     return;
@@ -277,14 +345,15 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
             }}
             className="relative h-full w-full cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
             role="application"
-            aria-label={`Map: ${name}. Drag to pan, scroll or pinch to zoom, F to fit.`}
+            aria-label={`Map: ${name}. Drag to pan, scroll or pinch to zoom, F to fit, hold still to ping.`}
         >
             <div
                 className="absolute left-0 top-0 origin-top-left"
                 style={{
                     width,
                     height,
-                    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
+                    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+                    transition: gliding ? `transform ${GLIDE_MS}ms ease-in-out` : undefined
                 }}
             >
                 {image.status === "ready" && (
