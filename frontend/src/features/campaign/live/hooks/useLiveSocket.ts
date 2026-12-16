@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Client } from "@stomp/stompjs";
 
-import { TOKEN_STORAGE_KEY, WS_URL } from "../../../../api/client";
+import { getFreshToken, WS_URL } from "../../../../api/client";
 
 import type { LiveEvent } from "../types/live";
 
@@ -30,8 +30,9 @@ export function useLiveSocket(
             brokerURL: WS_URL,
             reconnectDelay: 3000,
             beforeConnect: async () => {
-                // Read the token fresh each time: it may have changed since the last try.
-                client.connectHeaders = { Authorization: `Bearer ${localStorage.getItem(TOKEN_STORAGE_KEY) ?? ""}` };
+                // A token good for at least another minute, renewed if needed: the server only checks
+                // it on CONNECT, so an open connection outlives it, but every reconnect needs a live one.
+                client.connectHeaders = { Authorization: `Bearer ${(await getFreshToken()) ?? ""}` };
             },
             onConnect: () => {
                 const deliver = (body: string) => handlers.current.onEvent(JSON.parse(body) as LiveEvent);

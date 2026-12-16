@@ -1,14 +1,21 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 
 const API_BASE_URL =
     import.meta.env.VITE_API_URL ?? "http://localhost:8080/api";
 
+/** The short-lived access token. The refresh token is an httpOnly cookie that scripts never see. */
 export const TOKEN_STORAGE_KEY = "token";
 
 /** The live-session WebSocket: same server as the API, at /ws (e.g. ws://localhost:8080/ws). */
 export const WS_URL =
     import.meta.env.VITE_WS_URL ??
     API_BASE_URL.replace(/^http/, "ws").replace(/\/api\/?$/, "") + "/ws";
+
+/** Renew this long before the access token runs out, so no request goes out with a stale one. */
+const REFRESH_MARGIN_MS = 60_000;
+
+/** Calls that carry the refresh cookie and must never trigger a refresh themselves. */
+const AUTH_PATHS = ["/v1/auth/login", "/v1/auth/register", "/v1/auth/refresh", "/v1/auth/logout"];
 
 export const api = axios.create({
     baseURL: API_BASE_URL,
@@ -17,34 +24,124 @@ export const api = axios.create({
     },
 });
 
-api.interceptors.request.use(config => {
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+/**
+ * For the refresh call only: no interceptors, so it can't loop. withCredentials sends the
+ * refresh cookie cross-origin (the server's CORS allows credentials for its listed origins).
+ */
+const authApi = axios.create({ baseURL: API_BASE_URL, withCredentials: true });
 
+export function storeToken(token: string | null): void {
+    if (token) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+}
+
+/** When the token expires (ms since epoch), from its own claims; null if it can't be read. */
+export function tokenExpiry(token: string): number | null {
+    try {
+        const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        const exp = (JSON.parse(atob(payload)) as { exp?: unknown }).exp;
+        return typeof exp === "number" ? exp * 1000 : null;
+    } catch {
+        return null;
+    }
+}
+
+function expiresSoon(token: string): boolean {
+    const expiry = tokenExpiry(token);
+    return expiry !== null && expiry - Date.now() < REFRESH_MARGIN_MS;
+}
+
+let refreshing: Promise<string | null> | null = null;
+
+/**
+ * Swaps the refresh cookie for a new access token and stores it. Calls made while one is in
+ * flight share it, so a burst of requests causes one refresh. Resolves to null when the sign-in
+ * is over (expired, revoked or never there).
+ */
+export function refreshAccessToken(): Promise<string | null> {
+    refreshing ??= authApi
+        .post<{ token: string }>("/v1/auth/refresh")
+        .then(response => {
+            storeToken(response.data.token);
+            return response.data.token;
+        })
+        .catch(error => {
+            // Only a definite "no" ends the sign-in; a network blip leaves the token for a retry.
+            if (axios.isAxiosError(error) && error.response?.status === 401) {
+                storeToken(null);
+            }
+            return null;
+        })
+        .finally(() => {
+            refreshing = null;
+        });
+    return refreshing;
+}
+
+/** A token that is good for at least another minute (refreshed if needed), or null. */
+export async function getFreshToken(): Promise<string | null> {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (token && !expiresSoon(token)) {
+        return token;
+    }
+    // No token at all: the refresh cookie may still hold a live sign-in.
+    return refreshAccessToken();
+}
+
+function isAuthCall(url: string | undefined): boolean {
+    return AUTH_PATHS.some(path => url?.includes(path));
+}
+
+function goToLogin(): void {
+    storeToken(null);
+    if (window.location.pathname !== "/login") {
+        window.location.href = "/login";
+    }
+}
+
+api.interceptors.request.use(async config => {
+    if (isAuthCall(config.url)) {
+        // Sign-in, sign-out and password calls carry the refresh cookie.
+        config.withCredentials = true;
+        return config;
+    }
+
+    let token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (token && expiresSoon(token)) {
+        token = await refreshAccessToken();
+    }
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
     }
-
     return config;
 });
 
+type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
+
 api.interceptors.response.use(
     response => response,
-    error => {
-        const status = error.response?.status;
-        const url: string | undefined = error.config?.url;
+    async error => {
+        const config = error.config as RetriableConfig | undefined;
 
-        const isAuthRequest =
-            url?.includes("/auth/login") || url?.includes("/auth/register");
+        if (error.response?.status !== 401 || !config || isAuthCall(config.url)) {
+            return Promise.reject(error);
+        }
 
-        // Expired or invalid token: drop it and send the user to log in again.
-        if (status === 401 && !isAuthRequest) {
-            localStorage.removeItem(TOKEN_STORAGE_KEY);
-
-            if (window.location.pathname !== "/login") {
-                window.location.href = "/login";
+        // The access token was refused (expired early, or the clock is off): refresh once and retry.
+        if (!config._retried) {
+            config._retried = true;
+            const token = await refreshAccessToken();
+            if (token) {
+                config.headers.Authorization = `Bearer ${token}`;
+                return api(config);
             }
         }
 
+        // The sign-in itself is over.
+        goToLogin();
         return Promise.reject(error);
     }
 );

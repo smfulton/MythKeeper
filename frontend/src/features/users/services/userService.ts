@@ -29,7 +29,8 @@ export async function updateProfile(displayName: string): Promise<UserResponse> 
 
 /** Fails with a 400 if the current password is wrong. */
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    await api.put("/v1/users/me/password", { currentPassword, newPassword });
+    // The refresh cookie goes along so the server keeps this device signed in and signs out the rest.
+    await api.put("/v1/users/me/password", { currentPassword, newPassword }, { withCredentials: true });
 }
 
 export async function getSummary(): Promise<UserSummary> {

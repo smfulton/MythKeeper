@@ -7,8 +7,8 @@ import {
     useState
 } from "react";
 
-import { TOKEN_STORAGE_KEY } from "../api/client";
-import { login as loginRequest } from "../features/auth/services/authService";
+import { getFreshToken, storeToken, TOKEN_STORAGE_KEY } from "../api/client";
+import { login as loginRequest, logout as logoutRequest } from "../features/auth/services/authService";
 import {
     getCurrentUser,
     type UserResponse
@@ -34,34 +34,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         () => localStorage.getItem(TOKEN_STORAGE_KEY)
     );
 
-    // Only "loading" when there is a stored token to restore on first render.
-    const [loading, setLoading] = useState<boolean>(() => token !== null);
+    // Always "loading" at first: even without a stored token, the refresh cookie may still hold
+    // a live sign-in, and that takes one request to find out.
+    const [loading, setLoading] = useState<boolean>(true);
 
-    const logout = useCallback(() => {
-        localStorage.removeItem(TOKEN_STORAGE_KEY);
+    /** Forget the sign-in in this tab only (the server side is handled by logout). */
+    const clearSession = useCallback(() => {
+        storeToken(null);
         setToken(null);
         setUser(null);
         setLoading(false);
     }, []);
 
-    // Restore the session from a stored token on page load.
+    const logout = useCallback(() => {
+        // Revoke the refresh token so this device can't silently sign back in. Best effort:
+        // the tab signs out either way.
+        logoutRequest().catch(error => console.warn("Sign-out request failed", error));
+        clearSession();
+    }, [clearSession]);
+
+    // Restore the session on page load: from the stored token, or else from the refresh cookie.
     useEffect(() => {
-        if (!token || user) {
+        if (user) {
             return;
         }
 
         let cancelled = false;
 
-        getCurrentUser()
-            .then(currentUser => {
+        getFreshToken()
+            .then(async fresh => {
+                if (!fresh) {
+                    if (!cancelled) {
+                        clearSession();
+                    }
+                    return;
+                }
+                const currentUser = await getCurrentUser();
                 if (!cancelled) {
+                    setToken(fresh);
                     setUser(currentUser);
                 }
             })
             .catch(error => {
                 console.error("Failed to restore session", error);
                 if (!cancelled) {
-                    logout();
+                    clearSession();
                 }
             })
             .finally(() => {
@@ -73,12 +90,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return () => {
             cancelled = true;
         };
-    }, [token, user, logout]);
+        // Runs once on load; later sign-ins set the user directly.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Signed out in another tab: follow it here. (Token renewals from other tabs need nothing:
+    // every request reads the stored token fresh.)
+    useEffect(() => {
+        const onStorage = (event: StorageEvent) => {
+            if (event.key === TOKEN_STORAGE_KEY && event.newValue === null) {
+                setToken(null);
+                setUser(null);
+            }
+        };
+        window.addEventListener("storage", onStorage);
+        return () => window.removeEventListener("storage", onStorage);
+    }, []);
 
     const login = useCallback(async (username: string, password: string) => {
         const response = await loginRequest({ username, password });
 
-        localStorage.setItem(TOKEN_STORAGE_KEY, response.token);
+        storeToken(response.token);
 
         // The login response already carries the user, so no extra /me call.
         setUser(response.user);
