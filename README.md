@@ -67,7 +67,8 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Collapsible party, NPC and enemy panel; chat and a dice tray in the corner
 - Hidden tokens, enemy HP and conditions, pings
 - Initiative: roll, turn order, rounds, timed conditions; can be turned off per campaign
-- Grid, fog of war and handouts _(planned)_
+- Square grid fitted to the map, snapping, ruler and area shapes (circle, cone, line, cube) the table sees
+- Fog of war and handouts _(planned)_
 - See [docs/LIVE_TABLETOP_PLAN.md](docs/LIVE_TABLETOP_PLAN.md)
 
 ### Coming later _(planned)_

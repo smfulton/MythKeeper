@@ -79,7 +79,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.6 | ✅ **Live session** | Started from a session log entry. Real-time chat over STOMP/WebSocket, `/roll`, `/gmroll`, `/note` (private), `/pubnote` (summary), `/dmnote` (GM notes) |
 | 4.7 | ✅ **Live tabletop** | Shared map with numbered tokens (P1 / N1 / E1), collapsible Players / NPCs / Enemies panel, chat dock, hidden tokens, enemy HP and conditions, pings, "look here", whispers, emotes, speak-as. Built on `feature/live-tabletop` (M1–M6). See [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | 4.3 | ✅ **Initiative tracker** | Built on `feature/initiative`. In the tabletop's left panel: roll initiative for tokens (using the sheet's `initiative` role once Phase 5 exists, a typed roll before that), sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players. Some systems have no initiative order, so the tracker can be switched off per campaign |
-| 4.8 | **Grid & measuring** | Square grid (hex later), cell size and offset fitted to the map, snapping, scale (5 ft per square), ruler, area shapes (cone, circle, line, cube), token sizes (the size column exists from 4.7) |
+| 4.8 | ✅ **Grid & measuring** | Built on `feature/grid-measuring`; hex grids are still open. Square grid (hex later), cell size and offset fitted to the map, snapping, scale (5 ft per square), ruler, area shapes (cone, circle, line, cube), token sizes (the size column exists from 4.7) |
 | 4.9 | **Fog of war** | The GM reveals and hides areas by hand; players see only revealed areas |
 | 4.10 | **Drawing & text on the map** | Freehand, shapes and text; GM-only or shared; clear all |
 | 4.11 | **Custom token images** | Upload a token picture (reuses 3.2) or use the character's or NPC's portrait; a border colour per group keeps the P / N / E coding |
@@ -326,7 +326,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 12. ✅ **5.0 claimable characters**, on `feature/claimable-characters`: the GM prepares the party and players claim
     their character.
 13. ✅ **X.21 public IDs**, on `feature/public-ids`: no database number leaves the server, and links are readable. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md).
-14. ✅ **4.3 initiative**, on `feature/initiative`. Next: **4.8 grid and measuring**, which makes combat playable.
+14. ✅ **4.3 initiative**, on `feature/initiative`, and **4.8 grid and measuring**, on `feature/grid-measuring`: combat is playable.
 15. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
 16. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
 17. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.

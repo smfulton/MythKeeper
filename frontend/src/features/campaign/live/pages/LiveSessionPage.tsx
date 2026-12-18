@@ -791,19 +791,6 @@ export default function LiveSessionPage() {
                                     <Undo2 size={16} />
                                 </button>
                             )}
-                            {viewedMap.grid && !draft && MEASURE_TOOLS.map(({ shape, label, icon: Icon }) => (
-                                <button
-                                    key={shape}
-                                    type="button"
-                                    onClick={() => setTool(current => current === shape ? null : shape)}
-                                    aria-pressed={tool === shape}
-                                    aria-label={`Measure: ${label}`}
-                                    title={`Measure: ${label}. Drag on the map; Esc puts it away`}
-                                    className={`${toolButton} ${tool === shape ? "ring-2 ring-indigo-500" : ""}`}
-                                >
-                                    <Icon size={16} />
-                                </button>
-                            ))}
                             {isGm && (
                                 <button
                                     type="button"
@@ -914,6 +901,24 @@ export default function LiveSessionPage() {
                             {session
                                 ? `Preview: only you see this. Players see ${activeMap ? activeMap.name : "no map"}.`
                                 : "Not live: only GMs see this. Set tokens up, then start the session."}
+                        </div>
+                    )}
+
+                    {viewedMap?.grid && !draft && (
+                        <div role="toolbar" aria-label="Measuring tools" className="absolute left-2 top-2 z-20 flex flex-col gap-1">
+                            {MEASURE_TOOLS.map(({ shape, label, icon: Icon }) => (
+                                <button
+                                    key={shape}
+                                    type="button"
+                                    onClick={() => setTool(current => current === shape ? null : shape)}
+                                    aria-pressed={tool === shape}
+                                    aria-label={`Measure: ${label}`}
+                                    title={`Measure: ${label}. Drag on the map; Esc puts it away`}
+                                    className={`${toolButton} bg-white shadow dark:bg-zinc-950 ${tool === shape ? "ring-2 ring-indigo-500" : ""}`}
+                                >
+                                    <Icon size={16} />
+                                </button>
+                            ))}
                         </div>
                     )}
 
