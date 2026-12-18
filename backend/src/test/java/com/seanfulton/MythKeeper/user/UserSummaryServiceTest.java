@@ -68,6 +68,7 @@ class UserSummaryServiceTest {
                 .thenReturn(List.of(member(a, CampaignRole.PLAYER), member(b, CampaignRole.DM)));
         when(characterRepository.countByOwnerAndCampaignIn(user, List.of(a, b))).thenReturn(3L);
         when(sessionRepository.countVisibleToUser(user, Visibility.PUBLIC, GM_ROLES)).thenReturn(7L);
+        when(characterRepository.findCampaignsToPickIn(user)).thenReturn(List.of(a));
         when(questRepository.countVisibleToUserByStatus(user, QuestStatus.ACTIVE, Visibility.PUBLIC, GM_ROLES))
                 .thenReturn(4L);
 
@@ -77,6 +78,7 @@ class UserSummaryServiceTest {
         assertEquals(3, summary.getCharacters());
         assertEquals(7, summary.getSessions());
         assertEquals(4, summary.getActiveQuests());
+        assertEquals(10L, summary.getCharactersToPick().get(0).campaignId());
     }
 
     @Test

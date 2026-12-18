@@ -461,6 +461,31 @@ class MapTokenServiceTest {
     }
 
     @Test
+    void characterOwnerChanged_sendsTheTokenAgain_withHpOnlyForTheNewPlayer() {
+        when(liveSessionService.isShownToTable(campaign, 5L)).thenReturn(true);
+        MapToken token = token(TokenKind.PC, 1);
+        token.setCharacter(pipsCharacter);
+        token.setMaxHp(10);
+        token.setHp(7);
+        when(tokenRepository.findByCharacter(pipsCharacter)).thenReturn(List.of(token));
+        pipsCharacter.changeOwner(wren);
+
+        service.characterOwnerChanged(pipsCharacter);
+
+        assertEquals(3, deliveries.size());
+        for (LiveDelivery delivery : deliveries) {
+            MapTokenResponse sent = delivery.event().tokens().get(0);
+            assertEquals("wren", sent.ownerUsername());
+            assertEquals(delivery.usernames().contains("pip") ? null : Integer.valueOf(7), sent.hp());
+        }
+
+        deliveries.clear();
+        token.setHidden(true);
+        service.characterOwnerChanged(pipsCharacter);
+        assertEquals(List.of(java.util.Set.of("gwen")), deliveries.stream().map(LiveDelivery::usernames).toList());
+    }
+
+    @Test
     void characterDeleted_withNoTokens_sendsNothing() {
         when(tokenRepository.findByCharacter(pipsCharacter)).thenReturn(List.of());
         service.characterDeleted(pipsCharacter);

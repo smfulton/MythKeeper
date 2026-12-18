@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.campaign.character.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.character.dto.CharacterMemberRequest;
+import com.seanfulton.MythKeeper.campaign.character.dto.CharacterSettings;
+import com.seanfulton.MythKeeper.campaign.character.dto.ClaimStatus;
 import com.seanfulton.MythKeeper.campaign.character.dto.CreatePlayerCharacterRequest;
 import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
 import com.seanfulton.MythKeeper.campaign.character.dto.UpdatePlayerCharacterRequest;
@@ -23,6 +27,7 @@ import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
@@ -101,6 +106,110 @@ public class PlayerCharacterController {
         CampaignAccess access = campaignService.getAccess(campaignId, user);
 
         playerCharacterService.deleteCharacter(characterId, access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Claim an unclaimed character (player). 200: it is yours; 202: a GM has to approve it first")
+    @PostMapping("/{characterId}/claim")
+    public ResponseEntity<PlayerCharacterResponse> claim(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+
+        PlayerCharacterResponse response =
+                playerCharacterService.claim(characterId, access.campaign(), user, access.role());
+        return ResponseEntity
+                .status(response.getClaimStatus() == ClaimStatus.PENDING ? HttpStatus.ACCEPTED : HttpStatus.OK)
+                .body(response);
+    }
+
+    @Operation(summary = "Release a character, or withdraw your pending claim (its player, or a GM)")
+    @PostMapping("/{characterId}/release")
+    public PlayerCharacterResponse release(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+
+        return playerCharacterService.release(characterId, access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Assign a character to a member, or to nobody (GM)")
+    @PutMapping("/{characterId}/owner")
+    public PlayerCharacterResponse assign(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            @RequestBody CharacterMemberRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+
+        return playerCharacterService.assign(
+                characterId, request.username(), access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Reserve an unclaimed character for one member, or for nobody (GM)")
+    @PutMapping("/{characterId}/reservation")
+    public PlayerCharacterResponse reserve(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            @RequestBody CharacterMemberRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+
+        return playerCharacterService.reserve(
+                characterId, request.username(), access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Approve a pending claim (GM)")
+    @PostMapping("/{characterId}/claim/approve")
+    public PlayerCharacterResponse approveClaim(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+
+        return playerCharacterService.answerClaim(characterId, true, access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Decline a pending claim (GM)")
+    @PostMapping("/{characterId}/claim/decline")
+    public PlayerCharacterResponse declineClaim(
+            @PathVariable Long campaignId,
+            @PathVariable Long characterId,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+
+        return playerCharacterService.answerClaim(characterId, false, access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "How players get characters in this campaign")
+    @GetMapping("/settings")
+    public CharacterSettings getSettings(@PathVariable Long campaignId, Authentication authentication) {
+        return CharacterSettings.of(campaignService.getAccess(campaignId, currentUser(authentication)).campaign());
+    }
+
+    @Operation(summary = "Change how players get characters (GM)")
+    @PutMapping("/settings")
+    public CharacterSettings updateSettings(
+            @PathVariable Long campaignId,
+            @Valid @RequestBody CharacterSettings request,
+            Authentication authentication
+    ) {
+        CampaignAccess access = campaignService.getAccess(campaignId, currentUser(authentication));
+
+        return playerCharacterService.updateSettings(request, access.campaign(), access.role());
     }
 
     private User currentUser(Authentication authentication) {

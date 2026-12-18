@@ -27,4 +27,10 @@ public class CreatePlayerCharacterRequest {
     private Integer level;
 
     private String description;
+
+    /**
+     * GM only: the member who will play it. Left out, a GM's character is unclaimed. Players always
+     * create characters for themselves.
+     */
+    private String ownerUsername;
 }

@@ -50,6 +50,9 @@ public class UserSummaryService {
                 .sessions(sessionRepository.countVisibleToUser(user, Visibility.PUBLIC, GM_ROLES))
                 .activeQuests(questRepository.countVisibleToUserByStatus(
                         user, QuestStatus.ACTIVE, Visibility.PUBLIC, GM_ROLES))
+                .charactersToPick(characterRepository.findCampaignsToPickIn(user).stream()
+                        .map(campaign -> new UserSummaryResponse.CharacterPick(campaign.getId(), campaign.getName()))
+                        .toList())
                 .build();
     }
 }

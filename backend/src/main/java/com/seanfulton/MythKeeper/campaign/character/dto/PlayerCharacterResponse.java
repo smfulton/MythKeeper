@@ -25,12 +25,35 @@ public class PlayerCharacterResponse {
 
     private String description;
 
+    private ClaimStatus claimStatus;
+
+    /** Null while unclaimed. */
     private String ownerUsername;
 
     private String ownerDisplayName;
 
-    /** True when the requesting user may edit or delete this character. */
+    private LocalDateTime claimedAt;
+
+    /** While unclaimed: the only member who may claim it, if any. */
+    private String reservedForUsername;
+
+    private String reservedForDisplayName;
+
+    /** While PENDING: whose claim waits for a GM. */
+    private String requestedByUsername;
+
+    private String requestedByDisplayName;
+
+    /** True when the requesting user may edit this character. */
     private boolean editable;
+
+    /** True when the requesting player can claim it right now. */
+    private boolean claimable;
+
+    /** True when the requesting user may release it, or withdraw their own pending claim. */
+    private boolean canRelease;
+
+    private boolean canDelete;
 
     private LocalDateTime createdAt;
 

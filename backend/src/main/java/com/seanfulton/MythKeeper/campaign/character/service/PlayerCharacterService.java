@@ -2,12 +2,15 @@ package com.seanfulton.MythKeeper.campaign.character.service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.character.dto.CharacterSettings;
+import com.seanfulton.MythKeeper.campaign.character.dto.ClaimStatus;
 import com.seanfulton.MythKeeper.campaign.character.dto.CreatePlayerCharacterRequest;
 import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
 import com.seanfulton.MythKeeper.campaign.character.dto.UpdatePlayerCharacterRequest;
@@ -16,22 +19,35 @@ import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRe
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
+import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
+import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
+import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
+import com.seanfulton.MythKeeper.campaign.repository.CampaignRepository;
+import com.seanfulton.MythKeeper.common.exception.BadRequestException;
+import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
-
-import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * Player characters inside a campaign. Callers must already have checked that the user
- * is a member of the campaign (see CampaignService#getCampaignEntityForUser) and pass
- * that user's role in.
+ * is a member of the campaign (see CampaignService#getAccess) and pass that user's role in.
  *
- * Rules: any member can create and view characters; a character can be edited or
- * deleted by its owner, or by the campaign's OWNER or DM.
+ * <ul>
+ *   <li>Every member can view every character.</li>
+ *   <li>GMs (OWNER and DM) make characters for the party: unclaimed, or straight for a member.
+ *       They can edit, assign, reserve, release and delete any character.</li>
+ *   <li>A player claims an unclaimed character, up to the campaign's limit. From then on only that
+ *       player and the GMs can edit or release it. Releasing puts it back, edits kept.</li>
+ *   <li>A player can delete only a character they made themselves and still play.</li>
+ * </ul>
+ * Changes lock the character's row (after the membership's, where both are needed), so
+ * simultaneous claims, edits and removals take turns.
  */
 @Service
 @RequiredArgsConstructor
@@ -42,25 +58,49 @@ public class PlayerCharacterService {
 
     private final MapTokenService tokenService;
 
+    private final LiveSessionService liveSessionService;
+
     private final CampaignMemberRepository memberRepository;
+
+    private final CampaignRepository campaignRepository;
+
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public PlayerCharacterResponse createCharacter(
             CreatePlayerCharacterRequest request,
             Campaign campaign,
-            User owner,
+            User user,
             CampaignRole role
     ) {
+        String ownerUsername = blankToNull(request.getOwnerUsername());
+        User owner;
+
+        if (Visibility.isGameMaster(role)) {
+            owner = ownerUsername == null ? null : lockMember(campaign, ownerUsername);
+        } else {
+            if (ownerUsername != null && !ownerUsername.equals(user.getUsername())) {
+                throw new ForbiddenException("Only a GM can make a character for someone else");
+            }
+            if (!campaign.isPlayersCreateCharacters()) {
+                throw new ForbiddenException("In this campaign the GM makes the characters; claim one of theirs");
+            }
+            lockMembership(campaign, user);
+            requireRoom(campaign, user);
+            owner = user;
+        }
+
         PlayerCharacter character = new PlayerCharacter();
         character.setCampaign(campaign);
-        character.setOwner(owner);
+        character.setCreatedBy(user);
+        character.changeOwner(owner);
         character.setName(request.getName().trim());
         character.setRace(blankToNull(request.getRace()));
         character.setClassName(blankToNull(request.getClassName()));
         character.setLevel(request.getLevel() == null ? 1 : request.getLevel());
         character.setDescription(blankToNull(request.getDescription()));
 
-        return map(repository.save(character), owner, role);
+        return changed(repository.save(character), user, role);
     }
 
     public List<PlayerCharacterResponse> getCharacters(
@@ -68,16 +108,16 @@ public class PlayerCharacterService {
             User user,
             CampaignRole role
     ) {
+        boolean canClaim = canClaimAnother(campaign, user, role);
         return repository.findByCampaignOrderByNameAsc(campaign)
                 .stream()
-                .map(character -> map(character, user, role))
+                .map(character -> map(character, user, role, canClaim))
                 .toList();
     }
 
     /**
-     * The user's own characters across every campaign they still belong to, for the
-     * My Characters page. Characters left behind in a campaign the user was removed
-     * from are not included (they can no longer open that campaign).
+     * The characters the user plays across every campaign they still belong to, for the
+     * My Characters page.
      */
     public List<PlayerCharacterResponse> getCharactersForUser(User user) {
         List<CampaignMember> memberships = memberRepository.findMembershipsForUser(user);
@@ -90,7 +130,7 @@ public class PlayerCharacterService {
         List<Campaign> campaigns = memberships.stream().map(CampaignMember::getCampaign).toList();
 
         return repository.findByOwnerAndCampaignInOrderByNameAsc(user, campaigns).stream()
-                .map(character -> map(character, user, roles.get(character.getCampaign().getId())))
+                .map(character -> map(character, user, roles.get(character.getCampaign().getId()), false))
                 .toList();
     }
 
@@ -100,7 +140,9 @@ public class PlayerCharacterService {
             User user,
             CampaignRole role
     ) {
-        return map(find(characterId, campaign), user, role);
+        PlayerCharacter character = repository.findByIdAndCampaign(characterId, campaign)
+                .orElseThrow(() -> notFound(characterId));
+        return map(character, user, role, canClaimAnother(campaign, user, role));
     }
 
     @Transactional
@@ -111,8 +153,10 @@ public class PlayerCharacterService {
             User user,
             CampaignRole role
     ) {
-        PlayerCharacter character = find(characterId, campaign);
-        requireCanEdit(character, user, role);
+        PlayerCharacter character = lock(characterId, campaign);
+        if (!canEdit(character, user, role)) {
+            throw new ForbiddenException("Only the player who claimed this character or a GM can change it");
+        }
 
         character.setName(request.getName().trim());
         character.setRace(blankToNull(request.getRace()));
@@ -120,7 +164,7 @@ public class PlayerCharacterService {
         character.setLevel(request.getLevel());
         character.setDescription(blankToNull(request.getDescription()));
 
-        return map(repository.saveAndFlush(character), user, role);
+        return changed(repository.saveAndFlush(character), user, role);
     }
 
     @Transactional
@@ -130,33 +174,280 @@ public class PlayerCharacterService {
             User user,
             CampaignRole role
     ) {
-        PlayerCharacter character = find(characterId, campaign);
-        requireCanEdit(character, user, role);
+        PlayerCharacter character = lock(characterId, campaign);
+        if (!canDelete(character, user, role)) {
+            throw new ForbiddenException(canEdit(character, user, role)
+                    ? "Only a GM can delete a character you didn't make. You can release it instead."
+                    : "Only a GM, or the player who made and plays this character, can delete it");
+        }
         tokenService.characterDeleted(character);
         repository.delete(character);
+        tellTable(campaign);
     }
+
+    // --- Claiming ---
+
+    /**
+     * A player takes an unclaimed character. If the GM approves claims, this only asks for it
+     * (status PENDING), unless the GM had reserved it for this player.
+     */
+    @Transactional
+    public PlayerCharacterResponse claim(Long characterId, Campaign campaign, User user, CampaignRole role) {
+        if (Visibility.isGameMaster(role)) {
+            throw new ForbiddenException("GMs assign characters instead of claiming them");
+        }
+        if (campaign.isClaimsLocked()) {
+            throw new ConflictException("The GM has locked claims for now");
+        }
+        lockMembership(campaign, user);
+        PlayerCharacter character = lock(characterId, campaign);
+
+        if (isSame(character.getOwner(), user)) {
+            throw new ConflictException("You already play " + character.getName());
+        }
+        if (character.getOwner() != null) {
+            throw new ConflictException(character.getName() + " was already claimed by " + name(character.getOwner()));
+        }
+        if (isSame(character.getClaimRequestedBy(), user)) {
+            throw new ConflictException("You already asked for " + character.getName() + "; the GM has to approve it");
+        }
+        if (character.getClaimRequestedBy() != null) {
+            throw new ConflictException(
+                    name(character.getClaimRequestedBy()) + " already asked for " + character.getName());
+        }
+        boolean reservedForMe = isSame(character.getReservedFor(), user);
+        if (character.getReservedFor() != null && !reservedForMe) {
+            throw new ConflictException(character.getName() + " is reserved for another player");
+        }
+        requireRoom(campaign, user);
+
+        if (campaign.isClaimsNeedApproval() && !reservedForMe) {
+            character.setClaimRequestedBy(user);
+            return changed(repository.saveAndFlush(character), user, role);
+        }
+        return changeOwner(character, user, name(user) + " claimed " + character.getName() + ".", user, role);
+    }
+
+    /**
+     * Puts a claimed character back in the pool, or withdraws the player's own pending claim.
+     * The claimer can do it unless claims are locked; a GM always can.
+     */
+    @Transactional
+    public PlayerCharacterResponse release(Long characterId, Campaign campaign, User user, CampaignRole role) {
+        PlayerCharacter character = lock(characterId, campaign);
+        boolean gm = Visibility.isGameMaster(role);
+
+        if (isSame(character.getClaimRequestedBy(), user)) {
+            character.setClaimRequestedBy(null);
+            return changed(repository.saveAndFlush(character), user, role);
+        }
+        if (!gm && !isSame(character.getOwner(), user)) {
+            throw new ForbiddenException("Only the player who claimed this character or a GM can release it");
+        }
+        if (character.getOwner() == null) {
+            throw new ConflictException(character.getName() + " isn't claimed");
+        }
+        if (!gm && campaign.isClaimsLocked()) {
+            throw new ConflictException("The GM has locked claims for now");
+        }
+        return changeOwner(character, null, name(user) + " released " + character.getName() + ".", user, role);
+    }
+
+    /** GM: gives the character to a member, whatever the limit says, or to nobody. */
+    @Transactional
+    public PlayerCharacterResponse assign(
+            Long characterId, String username, Campaign campaign, User user, CampaignRole role) {
+        requireGm(role);
+        if (blankToNull(username) == null) {
+            return release(characterId, campaign, user, role);
+        }
+        User member = lockMember(campaign, username);
+        PlayerCharacter character = lock(characterId, campaign);
+        if (isSame(character.getOwner(), member)) {
+            return map(character, user, role, false);
+        }
+        return changeOwner(character, member, name(member) + " now plays " + character.getName() + ".", user, role);
+    }
+
+    /** GM: lets only this member claim the character, or (null) anyone again. */
+    @Transactional
+    public PlayerCharacterResponse reserve(
+            Long characterId, String username, Campaign campaign, User user, CampaignRole role) {
+        requireGm(role);
+        User member = blankToNull(username) == null ? null : lockMember(campaign, username);
+        PlayerCharacter character = lock(characterId, campaign);
+        if (character.getOwner() != null) {
+            throw new ConflictException("Release " + character.getName() + " before reserving it");
+        }
+        character.setReservedFor(member);
+        if (member != null && !isSame(character.getClaimRequestedBy(), member)) {
+            character.setClaimRequestedBy(null);
+        }
+        return changed(repository.saveAndFlush(character), user, role);
+    }
+
+    /** GM: accepts or declines a pending claim. */
+    @Transactional
+    public PlayerCharacterResponse answerClaim(
+            Long characterId, boolean approve, Campaign campaign, User user, CampaignRole role) {
+        requireGm(role);
+        PlayerCharacter character = lock(characterId, campaign);
+        User player = character.getClaimRequestedBy();
+        if (player == null) {
+            throw new ConflictException("Nobody is waiting for " + character.getName() + " any more");
+        }
+        if (!approve) {
+            character.setClaimRequestedBy(null);
+            return changed(repository.saveAndFlush(character), user, role);
+        }
+        return changeOwner(character, player, name(player) + " claimed " + character.getName() + ".", user, role);
+    }
+
+    /** When a member leaves: their characters, reservations and pending claims are given up. */
+    @Transactional
+    public void releaseAllOf(Campaign campaign, User member) {
+        List<PlayerCharacter> characters = repository.lockAllTiedTo(campaign, member);
+        if (characters.isEmpty()) {
+            return;
+        }
+        for (PlayerCharacter character : characters) {
+            if (isSame(character.getOwner(), member)) {
+                character.changeOwner(null);
+                tokenService.characterOwnerChanged(character);
+                continue;
+            }
+            if (isSame(character.getReservedFor(), member)) {
+                character.setReservedFor(null);
+            }
+            if (isSame(character.getClaimRequestedBy(), member)) {
+                character.setClaimRequestedBy(null);
+            }
+        }
+        repository.saveAll(characters);
+        tellTable(campaign);
+    }
+
+    // --- Settings ---
+
+    @Transactional
+    public CharacterSettings updateSettings(CharacterSettings settings, Campaign campaign, CampaignRole role) {
+        requireGm(role);
+        campaign.setMaxCharactersPerPlayer(settings.maxPerPlayer());
+        campaign.setClaimsLocked(settings.claimsLocked());
+        campaign.setClaimsNeedApproval(settings.claimsNeedApproval());
+        campaign.setPlayersCreateCharacters(settings.playersCreate());
+        Campaign saved = campaignRepository.save(campaign);
+        tellTable(saved);
+        return CharacterSettings.of(saved);
+    }
+
+    // --- Rules ---
 
     static boolean canEdit(PlayerCharacter character, User user, CampaignRole role) {
-        return role == CampaignRole.OWNER
-                || role == CampaignRole.DM
-                || Objects.equals(character.getOwner().getId(), user.getId());
+        return Visibility.isGameMaster(role) || isSame(character.getOwner(), user);
     }
 
-    private PlayerCharacter find(Long characterId, Campaign campaign) {
-        // Scoped by campaign so an id from another campaign reads as "not found".
-        return repository.findByIdAndCampaign(characterId, campaign)
-                .orElseThrow(() -> new NotFoundException("Character not found: " + characterId));
+    static boolean canDelete(PlayerCharacter character, User user, CampaignRole role) {
+        return Visibility.isGameMaster(role)
+                || (isSame(character.getOwner(), user) && isSame(character.getCreatedBy(), user));
     }
 
-    private void requireCanEdit(PlayerCharacter character, User user, CampaignRole role) {
-        if (!canEdit(character, user, role)) {
-            throw new ForbiddenException(
-                    "Only the character's owner, the campaign owner, or the DM can change this character"
-            );
+    private static boolean canRelease(PlayerCharacter character, User user, CampaignRole role) {
+        if (isSame(character.getClaimRequestedBy(), user)) {
+            return true;
+        }
+        return character.getOwner() != null && (Visibility.isGameMaster(role)
+                || (isSame(character.getOwner(), user) && !character.getCampaign().isClaimsLocked()));
+    }
+
+    /** Whether the user could claim some character now, before looking at which one. */
+    private boolean canClaimAnother(Campaign campaign, User user, CampaignRole role) {
+        return !Visibility.isGameMaster(role)
+                && !campaign.isClaimsLocked()
+                && repository.countTakenBy(campaign, user) < campaign.getMaxCharactersPerPlayer();
+    }
+
+    private void requireRoom(Campaign campaign, User user) {
+        int max = campaign.getMaxCharactersPerPlayer();
+        if (repository.countTakenBy(campaign, user) >= max) {
+            throw new ConflictException(max == 1
+                    ? "You already have a character in this campaign (or a claim waiting). Release it to take another."
+                    : "You already have " + max + " characters in this campaign, the most the GM allows");
         }
     }
 
-    private PlayerCharacterResponse map(PlayerCharacter character, User user, CampaignRole role) {
+    private static void requireGm(CampaignRole role) {
+        if (!Visibility.isGameMaster(role)) {
+            throw new ForbiddenException("Only the campaign owner or DM can perform this action");
+        }
+    }
+
+    // --- Locks ---
+
+    private void lockMembership(Campaign campaign, User user) {
+        memberRepository.lockByCampaignAndUser(campaign, user)
+                .orElseThrow(() -> new ForbiddenException("Not a campaign member"));
+    }
+
+    private User lockMember(Campaign campaign, String username) {
+        User member = memberRepository.findByCampaignAndUser_Username(campaign, username.trim())
+                .map(CampaignMember::getUser)
+                .orElseThrow(() -> new BadRequestException("Not a member of this campaign: " + username.trim()));
+        lockMembership(campaign, member);
+        return member;
+    }
+
+    private PlayerCharacter lock(Long characterId, Campaign campaign) {
+        // Scoped by campaign so an id from another campaign reads as "not found".
+        return repository.lockByIdAndCampaign(characterId, campaign).orElseThrow(() -> notFound(characterId));
+    }
+
+    // --- Helpers ---
+
+    private PlayerCharacterResponse changeOwner(
+            PlayerCharacter character, User owner, String announcement, User user, CampaignRole role) {
+        character.changeOwner(owner);
+        PlayerCharacter saved = repository.saveAndFlush(character);
+        tokenService.characterOwnerChanged(saved);
+        liveSessionService.announce(saved.getCampaign(), announcement);
+        return changed(saved, user, role);
+    }
+
+    private PlayerCharacterResponse changed(PlayerCharacter character, User user, CampaignRole role) {
+        tellTable(character.getCampaign());
+        return map(character, user, role, canClaimAnother(character.getCampaign(), user, role));
+    }
+
+    /** Open live pages load the characters and the "speak as" choices again. */
+    private void tellTable(Campaign campaign) {
+        events.publishEvent(LiveDelivery.toTable(
+                new LiveEvent(LiveEvent.Type.CHARACTERS_CHANGED, campaign.getId(), null, null)));
+    }
+
+    private static NotFoundException notFound(Long characterId) {
+        return new NotFoundException("Character not found: " + characterId);
+    }
+
+    private static boolean isSame(User a, User b) {
+        return a != null && b != null && Objects.equals(a.getId(), b.getId());
+    }
+
+    private static String username(User user) {
+        return user == null ? null : user.getUsername();
+    }
+
+    private static String name(User user) {
+        if (user == null) {
+            return null;
+        }
+        return user.getDisplayName() != null ? user.getDisplayName() : user.getUsername();
+    }
+
+    private static PlayerCharacterResponse map(
+            PlayerCharacter character, User user, CampaignRole role, boolean canClaim) {
+        User owner = character.getOwner();
+        User reservedFor = character.getReservedFor();
+        User requestedBy = character.getClaimRequestedBy();
         return PlayerCharacterResponse.builder()
                 .id(character.getId())
                 .campaignId(character.getCampaign().getId())
@@ -166,9 +457,20 @@ public class PlayerCharacterService {
                 .className(character.getClassName())
                 .level(character.getLevel())
                 .description(character.getDescription())
-                .ownerUsername(character.getOwner().getUsername())
-                .ownerDisplayName(character.getOwner().getDisplayName())
+                .claimStatus(owner != null ? ClaimStatus.CLAIMED
+                        : requestedBy != null ? ClaimStatus.PENDING : ClaimStatus.UNCLAIMED)
+                .ownerUsername(username(owner))
+                .ownerDisplayName(name(owner))
+                .claimedAt(character.getClaimedAt())
+                .reservedForUsername(username(reservedFor))
+                .reservedForDisplayName(name(reservedFor))
+                .requestedByUsername(username(requestedBy))
+                .requestedByDisplayName(name(requestedBy))
                 .editable(canEdit(character, user, role))
+                .claimable(canClaim && owner == null && requestedBy == null
+                        && (reservedFor == null || isSame(reservedFor, user)))
+                .canRelease(canRelease(character, user, role))
+                .canDelete(canDelete(character, user, role))
                 .createdAt(character.getCreatedAt())
                 .updatedAt(character.getUpdatedAt())
                 .build();

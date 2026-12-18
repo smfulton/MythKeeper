@@ -6,6 +6,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
 import com.seanfulton.MythKeeper.campaign.dto.CampaignMemberResponse;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
@@ -30,7 +31,7 @@ import lombok.RequiredArgsConstructor;
  *   <li>OWNER can remove any other member; DM can remove PLAYERs.</li>
  *   <li>Any non-owner member can leave. The owner can't leave (they delete the campaign instead).</li>
  * </ul>
- * Removing a member keeps their characters in the campaign, so the GM keeps the history.
+ * Removing a member keeps their characters in the campaign, unclaimed, so someone else can play them.
  */
 @Service
 @RequiredArgsConstructor
@@ -40,6 +41,8 @@ public class CampaignMemberService {
     private final CampaignMemberRepository campaignMemberRepository;
 
     private final CampaignService campaignService;
+
+    private final PlayerCharacterService characterService;
 
     private final ApplicationEventPublisher events;
 
@@ -102,7 +105,10 @@ public class CampaignMemberService {
             }
         }
 
+        // Flushed first: it waits for a claim in progress, which is then released below.
         campaignMemberRepository.delete(member);
+        campaignMemberRepository.flush();
+        characterService.releaseAllOf(access.campaign(), member.getUser());
         // Their open live connections are closed once this commits (see LiveConnections).
         events.publishEvent(new MemberRemovedEvent(access.campaign().getId(), username));
     }
