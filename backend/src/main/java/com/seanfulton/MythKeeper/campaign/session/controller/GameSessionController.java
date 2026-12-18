@@ -14,11 +14,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.session.dto.GameSessionRequest;
 import com.seanfulton.MythKeeper.campaign.session.dto.GameSessionResponse;
+import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
 import com.seanfulton.MythKeeper.campaign.session.service.GameSessionService;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -40,14 +43,14 @@ public class GameSessionController {
     private final UserService userService;
 
     @GetMapping
-    public List<GameSessionResponse> getSessions(@PathVariable Long campaignId, Authentication authentication) {
+    public List<GameSessionResponse> getSessions(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         return gameSessionService.getSessions(access(campaignId, currentUser(authentication)));
     }
 
     @GetMapping("/{sessionId}")
     public GameSessionResponse getSession(
-            @PathVariable Long campaignId,
-            @PathVariable Long sessionId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(GameSession.class) Long sessionId,
             Authentication authentication
     ) {
         return gameSessionService.getSession(sessionId, access(campaignId, currentUser(authentication)));
@@ -56,7 +59,7 @@ public class GameSessionController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public GameSessionResponse createSession(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody GameSessionRequest request,
             Authentication authentication
     ) {
@@ -66,8 +69,8 @@ public class GameSessionController {
 
     @PutMapping("/{sessionId}")
     public GameSessionResponse updateSession(
-            @PathVariable Long campaignId,
-            @PathVariable Long sessionId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(GameSession.class) Long sessionId,
             @Valid @RequestBody GameSessionRequest request,
             Authentication authentication
     ) {
@@ -77,8 +80,8 @@ public class GameSessionController {
     @DeleteMapping("/{sessionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSession(
-            @PathVariable Long campaignId,
-            @PathVariable Long sessionId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(GameSession.class) Long sessionId,
             Authentication authentication
     ) {
         gameSessionService.deleteSession(sessionId, access(campaignId, currentUser(authentication)));

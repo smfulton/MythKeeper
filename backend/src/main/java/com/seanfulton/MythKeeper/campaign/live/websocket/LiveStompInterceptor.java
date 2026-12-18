@@ -17,7 +17,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import com.seanfulton.MythKeeper.auth.service.JwtService;
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
+import com.seanfulton.MythKeeper.common.publicid.PublicIdResolver;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.repository.UserRepository;
 
@@ -33,7 +35,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class LiveStompInterceptor implements ChannelInterceptor {
 
-    static final Pattern CAMPAIGN_TOPIC = Pattern.compile("^/topic/campaigns/(\\d+)/live$");
+    static final Pattern CAMPAIGN_TOPIC = Pattern.compile("^/topic/campaigns/([^/]+)/live$");
 
     static final String OWN_QUEUE = "/user/queue/live";
 
@@ -42,6 +44,8 @@ public class LiveStompInterceptor implements ChannelInterceptor {
     private final UserRepository userRepository;
 
     private final CampaignService campaignService;
+
+    private final PublicIdResolver publicIds;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -93,9 +97,9 @@ public class LiveStompInterceptor implements ChannelInterceptor {
                 .orElseThrow(() -> new MessageDeliveryException("Unknown user"));
         try {
             // Throws when the campaign doesn't exist or the user isn't a member.
-            campaignService.getAccess(Long.valueOf(matcher.group(1)), user);
+            campaignService.getAccess(publicIds.resolve(Campaign.class, matcher.group(1)), user);
         } catch (RuntimeException ex) {
-            throw new MessageDeliveryException("Not a member of this campaign");
+            throw new MessageDeliveryException("Campaign not found");
         }
     }
 }

@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.dto.CampaignMemberResponse;
 import com.seanfulton.MythKeeper.campaign.dto.UpdateMemberRoleRequest;
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignMemberService;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -36,7 +38,7 @@ public class CampaignMemberController {
 
     @GetMapping
     public List<CampaignMemberResponse> getMembers(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             Authentication authentication
     ) {
         return campaignMemberService.getMembers(campaignId, currentUser(authentication));
@@ -44,7 +46,7 @@ public class CampaignMemberController {
 
     @PatchMapping("/{username}")
     public CampaignMemberResponse updateRole(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @PathVariable String username,
             @Valid @RequestBody UpdateMemberRoleRequest request,
             Authentication authentication
@@ -57,7 +59,7 @@ public class CampaignMemberController {
     @DeleteMapping("/{username}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeMember(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @PathVariable String username,
             Authentication authentication
     ) {

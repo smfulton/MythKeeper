@@ -64,6 +64,7 @@ class LiveSignalServiceTest {
         service = new LiveSignalService(sessionRepository, mapRepository, memberRepository, events);
         campaign = new Campaign();
         campaign.setId(10L);
+        campaign.setPublicId("p" + campaign.getId());
         shown = map(5L);
         other = map(6L);
         session = new LiveSession();
@@ -88,7 +89,7 @@ class LiveSignalServiceTest {
         assertTrue(delivery.toTable());
         LiveEvent event = delivery.event();
         assertEquals(LiveEvent.Type.PING, event.type());
-        assertEquals(5L, event.mapId());
+        assertEquals("p5", event.mapId());
         assertEquals(0.25, event.signal().x());
         assertEquals(0.75, event.signal().y());
         assertEquals("pip", event.signal().username());
@@ -159,6 +160,7 @@ class LiveSignalServiceTest {
     private CampaignMap map(Long id) {
         CampaignMap map = new CampaignMap();
         map.setId(id);
+        map.setPublicId("p" + map.getId());
         map.setCampaign(campaign);
         return map;
     }

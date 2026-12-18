@@ -167,11 +167,11 @@ public class MapTokenService {
             throw new NotFoundException("Map not found");
         }
 
-        Map<Long, MoveTokensRequest.Move> moves = new HashMap<>();
+        Map<String, MoveTokensRequest.Move> moves = new HashMap<>();
         for (MoveTokensRequest.Move move : request.moves()) {
             moves.put(move.id(), move);
         }
-        List<MapToken> tokens = tokenRepository.findByMapAndIdIn(map, moves.keySet());
+        List<MapToken> tokens = tokenRepository.findByMapAndPublicIdIn(map, moves.keySet());
         if (tokens.size() != moves.size()) {
             throw new NotFoundException("Token not found on this map");
         }
@@ -185,7 +185,7 @@ public class MapTokenService {
             }
         }
         for (MapToken token : tokens) {
-            MoveTokensRequest.Move move = moves.get(token.getId());
+            MoveTokensRequest.Move move = moves.get(token.getPublicId());
             if (move.version() != null && move.version() != token.getVersion()) {
                 // Two people dropped the same token; the later drop wins.
                 log.info("Stale move of token {} on map {}: sent version {}, current {}",
@@ -405,7 +405,8 @@ public class MapTokenService {
             return;
         }
         Campaign campaign = map.getCampaign();
-        Long campaignId = campaign.getId();
+        String campaignId = campaign.getPublicId();
+        String mapId = map.getPublicId();
         boolean shown = liveSessionService.isShownToTable(campaign, map.getId());
 
         Set<String> gms = new LinkedHashSet<>();
@@ -416,8 +417,8 @@ public class MapTokenService {
 
         if (!gms.isEmpty()) {
             LiveEvent event = type == LiveEvent.Type.TOKEN_REMOVED
-                    ? LiveEvent.removed(campaignId, map.getId(), ids(tokens))
-                    : LiveEvent.tokens(type, campaignId, map.getId(),
+                    ? LiveEvent.removed(campaignId, mapId, ids(tokens))
+                    : LiveEvent.tokens(type, campaignId, mapId,
                             tokens.stream().map(token -> toResponse(token, true, null)).toList());
             events.publishEvent(LiveDelivery.toUsers(event, gms));
         }
@@ -447,13 +448,13 @@ public class MapTokenService {
             Function<List<MapToken>, List<MapTokenResponse>> view =
                     list -> list.stream().map(token -> toResponse(token, false, player)).toList();
             if (!upserts.isEmpty()) {
-                events.publishEvent(LiveDelivery.toUsers(LiveEvent.tokens(type, campaignId, map.getId(), view.apply(upserts)), Set.of(player)));
+                events.publishEvent(LiveDelivery.toUsers(LiveEvent.tokens(type, campaignId, mapId, view.apply(upserts)), Set.of(player)));
             }
             if (!added.isEmpty()) {
-                events.publishEvent(LiveDelivery.toUsers(LiveEvent.tokens(LiveEvent.Type.TOKEN_ADDED, campaignId, map.getId(), view.apply(added)), Set.of(player)));
+                events.publishEvent(LiveDelivery.toUsers(LiveEvent.tokens(LiveEvent.Type.TOKEN_ADDED, campaignId, mapId, view.apply(added)), Set.of(player)));
             }
             if (!gone.isEmpty()) {
-                events.publishEvent(LiveDelivery.toUsers(LiveEvent.removed(campaignId, map.getId(), ids(gone)), Set.of(player)));
+                events.publishEvent(LiveDelivery.toUsers(LiveEvent.removed(campaignId, mapId, ids(gone)), Set.of(player)));
             }
         }
     }
@@ -544,8 +545,8 @@ public class MapTokenService {
         return Math.max(0, Math.min(1, value));
     }
 
-    private static List<Long> ids(List<MapToken> tokens) {
-        return tokens.stream().map(MapToken::getId).toList();
+    private static List<String> ids(List<MapToken> tokens) {
+        return tokens.stream().map(MapToken::getPublicId).toList();
     }
 
     /** A token for one reader: the GM sees everything; a player sees HP numbers only on their own character. */
@@ -554,14 +555,14 @@ public class MapTokenService {
                 ? token.getCharacter().getOwner().getUsername() : null;
         boolean showHp = gm || (owner != null && owner.equals(viewerUsername));
         return new MapTokenResponse(
-                token.getId(),
-                token.getMap().getId(),
+                token.getPublicId(),
+                token.getMap().getPublicId(),
                 token.getKind(),
                 token.getNumber(),
                 token.code(),
                 token.displayName(),
-                token.getCharacter() == null ? null : token.getCharacter().getId(),
-                token.getNpc() == null ? null : token.getNpc().getId(),
+                token.getCharacter() == null ? null : token.getCharacter().getPublicId(),
+                token.getNpc() == null ? null : token.getNpc().getPublicId(),
                 owner,
                 token.getX(),
                 token.getY(),

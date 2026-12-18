@@ -17,7 +17,10 @@ import com.seanfulton.MythKeeper.campaign.dto.CampaignInviteResponse;
 import com.seanfulton.MythKeeper.campaign.dto.CampaignResponse;
 import com.seanfulton.MythKeeper.campaign.dto.CreateInviteRequest;
 import com.seanfulton.MythKeeper.campaign.dto.JoinCampaignRequest;
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.entity.CampaignInvite;
 import com.seanfulton.MythKeeper.campaign.service.CampaignInviteService;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -38,7 +41,7 @@ public class CampaignInviteController {
 
     @GetMapping("/{campaignId}/invites")
     public List<CampaignInviteResponse> getInvites(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             Authentication authentication
     ) {
         return campaignInviteService.getActiveInvites(campaignId, currentUser(authentication));
@@ -47,7 +50,7 @@ public class CampaignInviteController {
     /** Body is optional: with none, the invite is for a PLAYER and lasts 7 days. */
     @PostMapping("/{campaignId}/invites")
     public CampaignInviteResponse createInvite(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody(required = false) CreateInviteRequest request,
             Authentication authentication
     ) {
@@ -57,8 +60,8 @@ public class CampaignInviteController {
     @DeleteMapping("/{campaignId}/invites/{inviteId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeInvite(
-            @PathVariable Long campaignId,
-            @PathVariable Long inviteId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignInvite.class) Long inviteId,
             Authentication authentication
     ) {
         campaignInviteService.revokeInvite(campaignId, inviteId, currentUser(authentication));

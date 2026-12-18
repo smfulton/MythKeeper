@@ -26,6 +26,8 @@ public interface PlayerCharacterRepository
     @EntityGraph(attributePaths = "owner")
     Optional<PlayerCharacter> findByIdAndCampaign(Long id, Campaign campaign);
 
+    Optional<PlayerCharacter> findByPublicIdAndCampaign(String publicId, Campaign campaign);
+
     /**
      * The character, locked until the transaction ends. Every change goes through this, so two
      * players claiming at once take turns, and an edit can't undo a claim made at the same moment.

@@ -230,6 +230,7 @@ class QuestServiceTest {
     private Quest quest(Long id, String title, QuestStatus status, Visibility visibility) {
         Quest quest = new Quest();
         quest.setId(id);
+        quest.setPublicId("p" + quest.getId());
         quest.setCampaign(campaign);
         quest.setTitle(title);
         quest.setStatus(status);
@@ -242,6 +243,7 @@ class QuestServiceTest {
     private Npc npc(Long id, String name, Visibility visibility) {
         Npc npc = new Npc();
         npc.setId(id);
+        npc.setPublicId("p" + npc.getId());
         npc.setCampaign(campaign);
         npc.setName(name);
         npc.setVisibility(visibility);
@@ -251,6 +253,7 @@ class QuestServiceTest {
     private Location location(Long id, String name, Visibility visibility) {
         Location location = new Location();
         location.setId(id);
+        location.setPublicId("p" + location.getId());
         location.setCampaign(campaign);
         location.setName(name);
         location.setVisibility(visibility);

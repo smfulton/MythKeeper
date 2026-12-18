@@ -1,5 +1,8 @@
 package com.seanfulton.MythKeeper.campaign.map.dto;
 
+import com.seanfulton.MythKeeper.campaign.location.entity.Location;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -10,6 +13,6 @@ public record UpdateCampaignMapRequest(
         @Size(max = 100, message = "Name must be 100 characters or fewer")
         String name,
 
-        Long locationId
+        @PublicId(Location.class) Long locationId
 
 ) {}

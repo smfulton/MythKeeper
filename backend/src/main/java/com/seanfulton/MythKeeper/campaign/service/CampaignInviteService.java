@@ -95,7 +95,7 @@ public class CampaignInviteService {
         access.requireOwnerOrDm();
 
         CampaignInvite invite = campaignInviteRepository.findByIdAndCampaign(inviteId, access.campaign())
-                .orElseThrow(() -> new NotFoundException("Invite not found: " + inviteId));
+                .orElseThrow(() -> new NotFoundException("Invite not found"));
 
         if (invite.getRole() == CampaignRole.DM && !access.isOwner()) {
             throw new ForbiddenException("Only the campaign owner can revoke a DM invite");
@@ -133,7 +133,7 @@ public class CampaignInviteService {
 
     private static CampaignInviteResponse toResponse(CampaignInvite invite) {
         return CampaignInviteResponse.builder()
-                .id(invite.getId())
+                .id(invite.getPublicId())
                 .inviteCode(invite.getInviteCode())
                 .role(invite.getRole())
                 .expiresAt(invite.getExpiresAt())

@@ -7,4 +7,4 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * for a view (a multiple of "fit to screen").
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record LiveSignal(Long mapId, double x, double y, Double zoom, String username, String name) {}
+public record LiveSignal(String mapId, double x, double y, Double zoom, String username, String name) {}

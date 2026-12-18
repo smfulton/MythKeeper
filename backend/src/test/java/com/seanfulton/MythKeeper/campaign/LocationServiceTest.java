@@ -93,7 +93,7 @@ class LocationServiceTest {
 
         assertEquals(2, result.size());
         assertFalse(result.containsKey("Phandalin"));
-        assertEquals(1L, result.get("Stonehill Inn").getParentId());
+        assertEquals("p1", result.get("Stonehill Inn").getParentId());
         assertNull(result.get("Sword Coast").getGmNotes());
         assertFalse(result.get("Sword Coast").isEditable());
     }
@@ -106,7 +106,7 @@ class LocationServiceTest {
         Map<String, LocationResponse> result = byName(service.getLocations(asDm));
 
         assertEquals(3, result.size());
-        assertEquals(2L, result.get("Stonehill Inn").getParentId());
+        assertEquals("p2", result.get("Stonehill Inn").getParentId());
         assertEquals("secret", result.get("Phandalin").getGmNotes());
         assertTrue(result.get("Phandalin").isEditable());
     }
@@ -115,6 +115,7 @@ class LocationServiceTest {
     void list_groupsVisibleNpcsUnderTheirLocation() {
         Npc toblen = new Npc();
         toblen.setId(7L);
+        toblen.setPublicId("p" + toblen.getId());
         toblen.setName("Toblen");
         toblen.setLocation(inn);
         stubTree(List.of());
@@ -145,6 +146,7 @@ class LocationServiceTest {
         when(repository.save(any())).thenAnswer(inv -> {
             Location saved = inv.getArgument(0);
             saved.setId(4L);
+            saved.setPublicId("p" + saved.getId());
             when(repository.findByCampaignOrderByNameAsc(campaign)).thenReturn(List.of(coast, saved));
             return saved;
         });
@@ -156,7 +158,7 @@ class LocationServiceTest {
         LocationResponse response = service.createLocation(request, asDm, owner);
 
         assertEquals("Neverwinter", response.getName());
-        assertEquals(1L, response.getParentId());
+        assertEquals("p1", response.getParentId());
         assertEquals(LocationType.OTHER, response.getType());
         assertEquals(Visibility.PUBLIC, response.getVisibility());
     }
@@ -249,7 +251,7 @@ class LocationServiceTest {
         LocationResponse response = service.updateLocation(3L, request, asOwner);
 
         assertSame(waterdeep, inn.getParent());
-        assertEquals(9L, response.getParentId());
+        assertEquals("p9", response.getParentId());
     }
 
     private void stubTree(List<Location> extra) {
@@ -261,6 +263,7 @@ class LocationServiceTest {
     private Location location(Long id, String name, Location parent, Visibility visibility) {
         Location location = new Location();
         location.setId(id);
+        location.setPublicId("p" + location.getId());
         location.setCampaign(campaign);
         location.setName(name);
         location.setParent(parent);

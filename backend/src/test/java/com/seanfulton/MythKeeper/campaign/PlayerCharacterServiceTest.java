@@ -41,6 +41,7 @@ import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignRepository;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
+import com.seanfulton.MythKeeper.common.exception.CampaignNotFoundException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -78,6 +79,7 @@ class PlayerCharacterServiceTest {
     void setUp() {
         campaign = new Campaign();
         campaign.setId(10L);
+        campaign.setPublicId("p" + campaign.getId());
 
         alice = user(1L, "alice");
         bob = user(2L, "bob");
@@ -99,6 +101,7 @@ class PlayerCharacterServiceTest {
         campaign.setName("Lost Mines");
         Campaign other = new Campaign();
         other.setId(11L);
+        other.setPublicId("p" + other.getId());
         other.setName("Curse of Strahd");
         when(memberRepository.findMembershipsForUser(alice)).thenReturn(List.of(
                 TestData.member(campaign, alice, CampaignRole.PLAYER),
@@ -292,11 +295,11 @@ class PlayerCharacterServiceTest {
     }
 
     @Test
-    void claim_byGmOrNonMember_isForbidden() {
+    void claim_byGm_isForbidden_andNonMembersGet404() {
         assertThrows(ForbiddenException.class, () -> service.claim(5L, campaign, gm, CampaignRole.DM));
         // Removed from the campaign while the request was on its way.
         when(memberRepository.lockByCampaignAndUser(campaign, bob)).thenReturn(Optional.empty());
-        assertThrows(ForbiddenException.class, () -> service.claim(5L, campaign, bob, CampaignRole.PLAYER));
+        assertThrows(CampaignNotFoundException.class, () -> service.claim(5L, campaign, bob, CampaignRole.PLAYER));
     }
 
     @Test
@@ -495,6 +498,7 @@ class PlayerCharacterServiceTest {
     private PlayerCharacter character(Long id, User owner) {
         PlayerCharacter character = new PlayerCharacter();
         character.setId(id);
+        character.setPublicId("p" + character.getId());
         character.setCampaign(campaign);
         character.setOwner(owner);
         character.setName("Thorin");

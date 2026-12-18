@@ -28,7 +28,7 @@ public class CampaignSearchRepository {
     /** Raw row: the service turns body into a snippet. */
     public record Hit(
             SearchResultKind kind,
-            Long id,
+            String id,
             String title,
             String detail,
             String body,
@@ -38,7 +38,7 @@ public class CampaignSearchRepository {
 
     private static final String SQL = """
             WITH docs AS (
-                SELECT 'SESSION' AS kind, s.id,
+                SELECT 'SESSION' AS kind, s.public_id,
                        'Session ' || s.session_number || ': ' || s.title AS title,
                        s.played_on::text AS detail,
                        concat_ws(E'\\n', s.summary, CASE WHEN :gm THEN s.gm_notes END) AS body,
@@ -47,28 +47,28 @@ public class CampaignSearchRepository {
                 WHERE s.campaign_id = :campaignId AND (:gm OR s.visibility = 'PUBLIC')
 
                 UNION ALL
-                SELECT 'QUEST', q.id, q.title, q.status,
+                SELECT 'QUEST', q.public_id, q.title, q.status,
                        concat_ws(E'\\n', q.reward, q.description, CASE WHEN :gm THEN q.gm_notes END),
                        q.visibility
                 FROM quest q
                 WHERE q.campaign_id = :campaignId AND (:gm OR q.visibility = 'PUBLIC')
 
                 UNION ALL
-                SELECT 'NPC', n.id, n.name, n.title,
+                SELECT 'NPC', n.public_id, n.name, n.title,
                        concat_ws(E'\\n', n.title, n.description, CASE WHEN :gm THEN n.gm_notes END),
                        n.visibility
                 FROM npc n
                 WHERE n.campaign_id = :campaignId AND (:gm OR n.visibility = 'PUBLIC')
 
                 UNION ALL
-                SELECT 'LOCATION', l.id, l.name, l.type,
+                SELECT 'LOCATION', l.public_id, l.name, l.type,
                        concat_ws(E'\\n', l.description, CASE WHEN :gm THEN l.gm_notes END),
                        l.visibility
                 FROM location l
                 WHERE l.campaign_id = :campaignId AND (:gm OR l.visibility = 'PUBLIC')
 
                 UNION ALL
-                SELECT 'CHARACTER', c.id, c.name,
+                SELECT 'CHARACTER', c.public_id, c.name,
                        concat_ws(' ', 'Level ' || c.level, c.race, c.class_name),
                        concat_ws(E'\\n', c.race, c.class_name, c.description),
                        'PUBLIC'
@@ -83,7 +83,7 @@ public class CampaignSearchRepository {
                        d.title ILIKE :prefix AS title_prefix
                 FROM docs d
             )
-            SELECT kind, id, title, detail, body, visibility, title_match,
+            SELECT kind, public_id, title, detail, body, visibility, title_match,
                    ts_rank(doc, websearch_to_tsquery('english', :query)) AS rank
             FROM matched
             WHERE doc @@ websearch_to_tsquery('english', :query)
@@ -111,7 +111,7 @@ public class CampaignSearchRepository {
 
         return jdbc.query(SQL, params, (rs, rowNum) -> new Hit(
                 SearchResultKind.valueOf(rs.getString("kind")),
-                rs.getLong("id"),
+                rs.getString("public_id"),
                 rs.getString("title"),
                 rs.getString("detail"),
                 rs.getString("body"),

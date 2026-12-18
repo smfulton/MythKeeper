@@ -9,15 +9,15 @@ import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
  * their own character's token; everyone gets {@code health} (BLOODIED at half HP or less, DOWN at 0).
  */
 public record MapTokenResponse(
-        Long id,
-        Long mapId,
+        String id,
+        String mapId,
         TokenKind kind,
         int number,
         /** "P1", "N2", "E3". */
         String code,
         String name,
-        Long characterId,
-        Long npcId,
+        String characterId,
+        String npcId,
         /** PC tokens: who plays the character (they may move it). */
         String ownerUsername,
         double x,

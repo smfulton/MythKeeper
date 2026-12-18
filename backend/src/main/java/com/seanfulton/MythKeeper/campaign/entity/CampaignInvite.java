@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.entity;
 
+import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
+
 import jakarta.persistence.*;
 
 import lombok.Getter;
@@ -13,7 +15,7 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @NoArgsConstructor
-public class CampaignInvite {
+public class CampaignInvite extends PublicEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -12,9 +12,9 @@ import lombok.Getter;
 @Builder
 public class QuestResponse {
 
-    private Long id;
+    private String id;
 
-    private Long campaignId;
+    private String campaignId;
 
     private String title;
 
@@ -23,12 +23,12 @@ public class QuestResponse {
     private String reward;
 
     /** Null when unset, or when the NPC is GM-only and the caller is a player. */
-    private Long giverNpcId;
+    private String giverNpcId;
 
     private String giverName;
 
     /** Null when unset, or when the location is GM-only and the caller is a player. */
-    private Long locationId;
+    private String locationId;
 
     private String locationName;
 

@@ -11,7 +11,7 @@ import com.seanfulton.MythKeeper.campaign.entity.Visibility;
  */
 public record SearchResult(
         SearchResultKind kind,
-        Long id,
+        String id,
         String title,
         String detail,
         String snippet,

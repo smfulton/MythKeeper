@@ -8,8 +8,8 @@ import com.seanfulton.MythKeeper.campaign.live.entity.SpeakerKind;
 
 /** The same payload goes to everyone allowed to read the message. */
 public record LiveMessageResponse(
-        Long id,
-        Long liveSessionId,
+        String id,
+        String liveSessionId,
         LiveMessageKind kind,
         LiveAudience audience,
         /** Null for system messages. */

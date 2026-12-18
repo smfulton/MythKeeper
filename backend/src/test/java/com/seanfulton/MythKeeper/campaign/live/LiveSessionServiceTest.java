@@ -118,16 +118,19 @@ class LiveSessionServiceTest {
 
         campaign = new Campaign();
         campaign.setId(10L);
+        campaign.setPublicId("p" + campaign.getId());
         campaign.setOwner(gm);
 
         log = new GameSession();
         log.setId(50L);
+        log.setPublicId("p" + log.getId());
         log.setCampaign(campaign);
         log.setSessionNumber(3);
         log.setTitle("Into the Mines");
 
         live = new LiveSession();
         live.setId(70L);
+        live.setPublicId("p" + live.getId());
         live.setCampaign(campaign);
         live.setGameSession(log);
 
@@ -199,7 +202,7 @@ class LiveSessionServiceTest {
 
         LiveStateResponse state = service.start(new StartLiveSessionRequest(50L, null), access(CampaignRole.DM), dm);
 
-        assertEquals(50L, state.session().gameSessionId());
+        assertEquals("p50", state.session().gameSessionId());
         assertEquals("Into the Mines", state.session().sessionTitle());
         verify(gameSessionRepository, never()).save(any());
     }
@@ -433,9 +436,9 @@ class LiveSessionServiceTest {
     @Test
     void speakAs_ownCharacter() {
         running();
-        when(characterRepository.findByIdAndCampaign(9L, campaign)).thenReturn(Optional.of(character(9L, "Thorin", pip)));
+        when(characterRepository.findByPublicIdAndCampaign("p9", campaign)).thenReturn(Optional.of(character(9L, "Thorin", pip)));
 
-        LiveMessageResponse message = service.post("/roll d20 Attack", new SpeakAs(SpeakerKind.CHARACTER, 9L),
+        LiveMessageResponse message = service.post("/roll d20 Attack", new SpeakAs(SpeakerKind.CHARACTER, "p9"),
                 access(CampaignRole.PLAYER), pip);
 
         assertEquals("Thorin", message.speakerName());
@@ -446,11 +449,11 @@ class LiveSessionServiceTest {
     @Test
     void speakAs_someoneElsesCharacter_orAnNpc_isForbiddenForPlayers() {
         running();
-        when(characterRepository.findByIdAndCampaign(9L, campaign)).thenReturn(Optional.of(character(9L, "Thorin", wren)));
+        when(characterRepository.findByPublicIdAndCampaign("p9", campaign)).thenReturn(Optional.of(character(9L, "Thorin", wren)));
 
-        assertThrows(ForbiddenException.class, () -> service.post("hi", new SpeakAs(SpeakerKind.CHARACTER, 9L),
+        assertThrows(ForbiddenException.class, () -> service.post("hi", new SpeakAs(SpeakerKind.CHARACTER, "p9"),
                 access(CampaignRole.PLAYER), pip));
-        assertThrows(ForbiddenException.class, () -> service.post("hi", new SpeakAs(SpeakerKind.NPC, 5L),
+        assertThrows(ForbiddenException.class, () -> service.post("hi", new SpeakAs(SpeakerKind.NPC, "p5"),
                 access(CampaignRole.PLAYER), pip));
         verify(messageRepository, never()).save(any());
     }
@@ -458,9 +461,9 @@ class LiveSessionServiceTest {
     @Test
     void speakAs_npc_byGm() {
         running();
-        when(npcRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc(5L, "Sildar")));
+        when(npcRepository.findByPublicIdAndCampaign("p5", campaign)).thenReturn(Optional.of(npc(5L, "Sildar")));
 
-        LiveMessageResponse message = service.post("/me nods", new SpeakAs(SpeakerKind.NPC, 5L), access(CampaignRole.DM), dm);
+        LiveMessageResponse message = service.post("/me nods", new SpeakAs(SpeakerKind.NPC, "p5"), access(CampaignRole.DM), dm);
 
         assertEquals("Sildar", message.speakerName());
         assertEquals(SpeakerKind.NPC, message.speakerKind());
@@ -471,7 +474,7 @@ class LiveSessionServiceTest {
         running();
 
         // Character 9 isn't even looked up: notes are always from the user.
-        LiveMessageResponse message = service.post("/note secret", new SpeakAs(SpeakerKind.CHARACTER, 9L),
+        LiveMessageResponse message = service.post("/note secret", new SpeakAs(SpeakerKind.CHARACTER, "p9"),
                 access(CampaignRole.PLAYER), pip);
         assertNull(message.speakerName());
     }
@@ -482,9 +485,9 @@ class LiveSessionServiceTest {
                 character(9L, "Thorin", pip), character(10L, "Elara", wren)));
         when(npcRepository.findByCampaignOrderByNameAsc(campaign)).thenReturn(List.of(npc(5L, "Sildar")));
 
-        assertEquals(List.of(new SpeakerOption(SpeakerKind.USER, null, "PIP"), new SpeakerOption(SpeakerKind.CHARACTER, 9L, "Thorin")),
+        assertEquals(List.of(new SpeakerOption(SpeakerKind.USER, null, "PIP"), new SpeakerOption(SpeakerKind.CHARACTER, "p9", "Thorin")),
                 service.getSpeakers(access(CampaignRole.PLAYER), pip));
-        assertEquals(List.of(new SpeakerOption(SpeakerKind.USER, null, "DORIAN"), new SpeakerOption(SpeakerKind.NPC, 5L, "Sildar")),
+        assertEquals(List.of(new SpeakerOption(SpeakerKind.USER, null, "DORIAN"), new SpeakerOption(SpeakerKind.NPC, "p5", "Sildar")),
                 service.getSpeakers(access(CampaignRole.DM), dm));
     }
 
@@ -512,7 +515,7 @@ class LiveSessionServiceTest {
 
         List<LiveMessageResponse> messages = service.getState(access(CampaignRole.PLAYER), pip).messages();
 
-        assertEquals(List.of(1L, 2L), messages.stream().map(LiveMessageResponse::id).toList());
+        assertEquals(List.of("p1", "p2"), messages.stream().map(LiveMessageResponse::id).toList());
     }
 
     // --- The map shown to the table ---
@@ -525,7 +528,7 @@ class LiveSessionServiceTest {
 
         var response = service.showMap(5L, access(CampaignRole.DM), dm);
 
-        assertEquals(5L, response.activeMap().id());
+        assertEquals("p5", response.activeMap().id());
         assertEquals(1400, response.activeMap().width());
         assertEquals(cave, live.getActiveMap());
         LiveDelivery event = lastDelivery();
@@ -609,6 +612,7 @@ class LiveSessionServiceTest {
     private com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap map(Long id, String name) {
         var map = new com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap();
         map.setId(id);
+        map.setPublicId("p" + map.getId());
         map.setCampaign(campaign);
         map.setName(name);
         map.setWidth(1400);
@@ -631,6 +635,7 @@ class LiveSessionServiceTest {
     private LiveMessage chat(Long id) {
         LiveMessage message = new LiveMessage();
         message.setId(id);
+        message.setPublicId("p" + message.getId());
         message.setLiveSession(live);
         message.setAuthor(pip);
         message.setKind(LiveMessageKind.CHAT);
@@ -642,6 +647,7 @@ class LiveSessionServiceTest {
     private PlayerCharacter character(Long id, String name, User owner) {
         PlayerCharacter character = new PlayerCharacter();
         character.setId(id);
+        character.setPublicId("p" + character.getId());
         character.setCampaign(campaign);
         character.setName(name);
         character.setOwner(owner);
@@ -651,6 +657,7 @@ class LiveSessionServiceTest {
     private Npc npc(Long id, String name) {
         Npc npc = new Npc();
         npc.setId(id);
+        npc.setPublicId("p" + npc.getId());
         npc.setCampaign(campaign);
         npc.setName(name);
         return npc;

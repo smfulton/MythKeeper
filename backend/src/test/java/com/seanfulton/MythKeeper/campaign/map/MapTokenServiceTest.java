@@ -89,8 +89,10 @@ class MapTokenServiceTest {
         wren = user(4L, "wren");
         campaign = new Campaign();
         campaign.setId(10L);
+        campaign.setPublicId("p" + campaign.getId());
         map = new CampaignMap();
         map.setId(5L);
+        map.setPublicId("p" + map.getId());
         map.setCampaign(campaign);
         map.setWidth(1000);
         map.setHeight(500);
@@ -159,6 +161,7 @@ class MapTokenServiceTest {
     void gmOnlyNpc_startsHidden() {
         Npc villain = new Npc();
         villain.setId(30L);
+        villain.setPublicId("p" + villain.getId());
         villain.setName("Glasstaff");
         villain.setVisibility(Visibility.GM_ONLY);
         when(npcRepository.findByIdAndCampaign(30L, campaign)).thenReturn(Optional.of(villain));
@@ -248,7 +251,7 @@ class MapTokenServiceTest {
         service.update(5L, ogre.getId(), new UpdateTokenRequest(null, true, null, null, null, null, null, null, null), gmAccess(), gm);
         LiveDelivery hidden = forUser("pip").get(1);
         assertEquals(LiveEvent.Type.TOKEN_REMOVED, hidden.event().type());
-        assertEquals(List.of(ogre.getId()), hidden.event().removedTokenIds());
+        assertEquals(List.of(ogre.getPublicId()), hidden.event().removedTokenIds());
 
         // Removing a hidden token: players never knew it, so they hear nothing.
         service.remove(5L, ogre.getId(), gmAccess());
@@ -260,7 +263,7 @@ class MapTokenServiceTest {
     @Test
     void player_movesOwnUnlockedToken_onlyOnTheShownMap() {
         MapToken mine = pcToken(pipsCharacter, 1);
-        when(tokenRepository.findByMapAndIdIn(any(), anyCollection())).thenReturn(List.of(mine));
+        when(tokenRepository.findByMapAndPublicIdIn(any(), anyCollection())).thenReturn(List.of(mine));
 
         assertThrows(NotFoundException.class, () -> service.move(5L, moves(mine, 0.3, 0.4), playerAccess(), pip));
 
@@ -277,16 +280,16 @@ class MapTokenServiceTest {
     void player_cantMoveOthers_lockedOrHidden() {
         when(liveSessionService.isShownToTable(campaign, 5L)).thenReturn(true);
         MapToken wrens = pcToken(wrensCharacter, 2);
-        when(tokenRepository.findByMapAndIdIn(any(), anyCollection())).thenReturn(List.of(wrens));
+        when(tokenRepository.findByMapAndPublicIdIn(any(), anyCollection())).thenReturn(List.of(wrens));
         assertThrows(ForbiddenException.class, () -> service.move(5L, moves(wrens, 0.3, 0.3), playerAccess(), pip));
 
         MapToken goblin = token(TokenKind.ENEMY, 1);
-        when(tokenRepository.findByMapAndIdIn(any(), anyCollection())).thenReturn(List.of(goblin));
+        when(tokenRepository.findByMapAndPublicIdIn(any(), anyCollection())).thenReturn(List.of(goblin));
         assertThrows(ForbiddenException.class, () -> service.move(5L, moves(goblin, 0.3, 0.3), playerAccess(), pip));
 
         MapToken mine = pcToken(pipsCharacter, 1);
         mine.setLocked(true);
-        when(tokenRepository.findByMapAndIdIn(any(), anyCollection())).thenReturn(List.of(mine));
+        when(tokenRepository.findByMapAndPublicIdIn(any(), anyCollection())).thenReturn(List.of(mine));
         assertThrows(ConflictException.class, () -> service.move(5L, moves(mine, 0.3, 0.3), playerAccess(), pip));
 
         mine.setLocked(false);
@@ -300,26 +303,26 @@ class MapTokenServiceTest {
         MapToken a = token(TokenKind.ENEMY, 1);
         MapToken b = token(TokenKind.ENEMY, 2);
         b.setVersion(4);
-        when(tokenRepository.findByMapAndIdIn(any(), anyCollection())).thenReturn(List.of(a, b));
+        when(tokenRepository.findByMapAndPublicIdIn(any(), anyCollection())).thenReturn(List.of(a, b));
 
         List<MapTokenResponse> moved = service.move(5L, new MoveTokensRequest(List.of(
-                new MoveTokensRequest.Move(a.getId(), 0.1, 0.1, 0L),
-                new MoveTokensRequest.Move(b.getId(), 0.2, 0.2, 1L))), gmAccess(), gm);
+                new MoveTokensRequest.Move(a.getPublicId(), 0.1, 0.1, 0L),
+                new MoveTokensRequest.Move(b.getPublicId(), 0.2, 0.2, 1L))), gmAccess(), gm);
 
         assertEquals(2, moved.size());
         assertEquals(0.2, moved.get(1).x()); // the later drop wins
         assertEquals(5, moved.get(1).version());
 
         b.setLocked(true);
-        when(tokenRepository.findByMapAndIdIn(any(), anyCollection())).thenReturn(List.of(b));
+        when(tokenRepository.findByMapAndPublicIdIn(any(), anyCollection())).thenReturn(List.of(b));
         assertThrows(ConflictException.class, () -> service.move(5L, moves(b, 0.5, 0.5), gmAccess(), gm));
     }
 
     @Test
     void move_ofATokenNotOnThisMap_isNotFound() {
-        when(tokenRepository.findByMapAndIdIn(any(), anyCollection())).thenReturn(List.of());
+        when(tokenRepository.findByMapAndPublicIdIn(any(), anyCollection())).thenReturn(List.of());
         assertThrows(NotFoundException.class, () -> service.move(5L,
-                new MoveTokensRequest(List.of(new MoveTokensRequest.Move(999L, 0.1, 0.1, null))), gmAccess(), gm));
+                new MoveTokensRequest(List.of(new MoveTokensRequest.Move("p999", 0.1, 0.1, null))), gmAccess(), gm));
     }
 
     // --- Changing ---
@@ -394,7 +397,7 @@ class MapTokenServiceTest {
     }
 
     private static MoveTokensRequest moves(MapToken token, double x, double y) {
-        return new MoveTokensRequest(List.of(new MoveTokensRequest.Move(token.getId(), x, y, token.getVersion())));
+        return new MoveTokensRequest(List.of(new MoveTokensRequest.Move(token.getPublicId(), x, y, token.getVersion())));
     }
 
     private static AddTokensRequest enemies(String name, int count, Integer maxHp) {
@@ -412,6 +415,7 @@ class MapTokenServiceTest {
     private MapToken assignId(MapToken token) {
         if (token.getId() == null) {
             token.setId(ids.incrementAndGet());
+            token.setPublicId("p" + token.getId());
         }
         return token;
     }
@@ -419,6 +423,7 @@ class MapTokenServiceTest {
     private MapToken token(TokenKind kind, int number) {
         MapToken token = new MapToken();
         token.setId(ids.incrementAndGet());
+        token.setPublicId("p" + token.getId());
         token.setMap(map);
         token.setKind(kind);
         token.setNumber(number);
@@ -438,6 +443,7 @@ class MapTokenServiceTest {
     private PlayerCharacter character(Long id, String name, User owner) {
         PlayerCharacter character = new PlayerCharacter();
         character.setId(id);
+        character.setPublicId("p" + character.getId());
         character.setName(name);
         character.setOwner(owner);
         character.setCampaign(campaign);
@@ -457,7 +463,7 @@ class MapTokenServiceTest {
         verify(tokenRepository).deleteAll(List.of(pipToken));
         assertTrue(deliveries.stream().allMatch(d -> d.event().type() == LiveEvent.Type.TOKEN_REMOVED));
         assertTrue(deliveries.stream().anyMatch(d -> d.usernames().contains("wren")
-                && d.event().removedTokenIds().contains(pipToken.getId())), "players see it go");
+                && d.event().removedTokenIds().contains(pipToken.getPublicId())), "players see it go");
     }
 
     @Test

@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 @Builder
 public class CampaignResponse {
 
-    private Long id;
+    private String id;
 
     private String name;
 

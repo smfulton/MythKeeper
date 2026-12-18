@@ -113,7 +113,7 @@ public class NpcService {
     private Npc findVisible(Long npcId, CampaignAccess access) {
         return repository.findByIdAndCampaign(npcId, access.campaign())
                 .filter(npc -> npc.getVisibility().isVisibleTo(access.role()))
-                .orElseThrow(() -> new NotFoundException("NPC not found: " + npcId));
+                .orElseThrow(() -> new NotFoundException("NPC not found"));
     }
 
     private NpcResponse map(Npc npc, CampaignAccess access) {
@@ -124,12 +124,12 @@ public class NpcService {
         boolean showLocation = location != null && location.getVisibility().isVisibleTo(access.role());
 
         return NpcResponse.builder()
-                .id(npc.getId())
-                .campaignId(npc.getCampaign().getId())
+                .id(npc.getPublicId())
+                .campaignId(npc.getCampaign().getPublicId())
                 .name(npc.getName())
                 .title(npc.getTitle())
                 .status(npc.getStatus())
-                .locationId(showLocation ? location.getId() : null)
+                .locationId(showLocation ? location.getPublicId() : null)
                 .locationName(showLocation ? location.getName() : null)
                 .description(npc.getDescription())
                 .gmNotes(gm ? npc.getGmNotes() : null)

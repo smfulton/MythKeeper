@@ -49,6 +49,7 @@ class CampaignSearchServiceTest {
     void setUp() {
         campaign = new Campaign();
         campaign.setId(10L);
+        campaign.setPublicId("p" + campaign.getId());
     }
 
     @Test
@@ -86,7 +87,7 @@ class CampaignSearchServiceTest {
     @Test
     void result_carriesHitFields_andShortBodyIsTheWholeSnippet() {
         when(repository.search(anyLong(), anyString(), anyList(), anyBoolean(), anyInt())).thenReturn(List.of(
-                new Hit(SearchResultKind.NPC, 5L, "Glasstaff", "Wizard", "Leader of\nthe Redbrands.",
+                new Hit(SearchResultKind.NPC, "p5", "Glasstaff", "Wizard", "Leader of\nthe Redbrands.",
                         Visibility.GM_ONLY, true)));
 
         SearchResult result = service.search("glass", new CampaignAccess(campaign, CampaignRole.DM)).get(0);
@@ -103,7 +104,7 @@ class CampaignSearchServiceTest {
         String body = "Lorem ipsum dolor sit amet. ".repeat(20) + "The dragon Venomfang lairs here. "
                 + "Consectetur adipiscing elit. ".repeat(20);
         when(repository.search(anyLong(), anyString(), anyList(), anyBoolean(), anyInt())).thenReturn(List.of(
-                new Hit(SearchResultKind.LOCATION, 7L, "Thundertree", "SETTLEMENT", body, Visibility.PUBLIC, false)));
+                new Hit(SearchResultKind.LOCATION, "p7", "Thundertree", "SETTLEMENT", body, Visibility.PUBLIC, false)));
 
         String snippet = service.search("venomfang", new CampaignAccess(campaign, CampaignRole.PLAYER)).get(0).snippet();
 
@@ -115,7 +116,7 @@ class CampaignSearchServiceTest {
     @Test
     void emptyBody_hasNoSnippet() {
         when(repository.search(anyLong(), anyString(), anyList(), anyBoolean(), anyInt())).thenReturn(List.of(
-                new Hit(SearchResultKind.QUEST, 1L, "Find Gundren", "ACTIVE", "", Visibility.PUBLIC, true)));
+                new Hit(SearchResultKind.QUEST, "p1", "Find Gundren", "ACTIVE", "", Visibility.PUBLIC, true)));
 
         assertNull(service.search("gundren", new CampaignAccess(campaign, CampaignRole.PLAYER)).get(0).snippet());
     }

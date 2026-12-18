@@ -12,9 +12,9 @@ import lombok.Getter;
 @Builder
 public class GameSessionResponse {
 
-    private Long id;
+    private String id;
 
-    private Long campaignId;
+    private String campaignId;
 
     private Integer sessionNumber;
 

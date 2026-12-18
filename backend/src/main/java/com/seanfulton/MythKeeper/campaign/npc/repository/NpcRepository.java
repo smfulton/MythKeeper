@@ -21,4 +21,6 @@ public interface NpcRepository extends JpaRepository<Npc, Long> {
 
     @EntityGraph(attributePaths = {"createdBy", "location"})
     Optional<Npc> findByIdAndCampaign(Long id, Campaign campaign);
+
+    Optional<Npc> findByPublicIdAndCampaign(String publicId, Campaign campaign);
 }

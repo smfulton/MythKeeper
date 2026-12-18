@@ -14,11 +14,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.location.dto.LocationRequest;
 import com.seanfulton.MythKeeper.campaign.location.dto.LocationResponse;
+import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.service.LocationService;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -40,14 +43,14 @@ public class LocationController {
     private final UserService userService;
 
     @GetMapping
-    public List<LocationResponse> getLocations(@PathVariable Long campaignId, Authentication authentication) {
+    public List<LocationResponse> getLocations(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         return locationService.getLocations(access(campaignId, currentUser(authentication)));
     }
 
     @GetMapping("/{locationId}")
     public LocationResponse getLocation(
-            @PathVariable Long campaignId,
-            @PathVariable Long locationId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Location.class) Long locationId,
             Authentication authentication
     ) {
         return locationService.getLocation(locationId, access(campaignId, currentUser(authentication)));
@@ -56,7 +59,7 @@ public class LocationController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LocationResponse createLocation(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody LocationRequest request,
             Authentication authentication
     ) {
@@ -66,8 +69,8 @@ public class LocationController {
 
     @PutMapping("/{locationId}")
     public LocationResponse updateLocation(
-            @PathVariable Long campaignId,
-            @PathVariable Long locationId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Location.class) Long locationId,
             @Valid @RequestBody LocationRequest request,
             Authentication authentication
     ) {
@@ -77,8 +80,8 @@ public class LocationController {
     @DeleteMapping("/{locationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteLocation(
-            @PathVariable Long campaignId,
-            @PathVariable Long locationId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Location.class) Long locationId,
             Authentication authentication
     ) {
         locationService.deleteLocation(locationId, access(campaignId, currentUser(authentication)));

@@ -14,5 +14,5 @@ public record MoveTokensRequest(
         List<@Valid Move> moves
 ) {
     /** {@code version} is the token's version when the drag started; a stale one is logged, and the later drop wins. */
-    public record Move(@NotNull Long id, double x, double y, Long version) {}
+    public record Move(@NotNull String id, double x, double y, Long version) {}
 }

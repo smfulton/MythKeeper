@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.auth.service;
 
+import java.util.UUID;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,9 @@ public class AuthService {
 
     private final RefreshTokenService refreshTokens;
 
+    /** Checked when the username is unknown, so that answer takes as long as a wrong password. */
+    private final String dummyHash;
+
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
@@ -40,6 +45,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokens = refreshTokens;
+        this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     /**
@@ -69,14 +75,16 @@ public class AuthService {
 
     @Transactional
     public SignedIn login(LoginRequest request) {
-        User user = userRepository.findByUsername(request.username())
-                .orElseThrow(() -> new UnauthorizedException("Invalid username or password"));
+        User user = userRepository.findByUsername(request.username()).orElse(null);
+        boolean passwordMatches = passwordEncoder.matches(
+                request.password(), user == null ? dummyHash : user.getPasswordHash());
 
+        if (user == null || !passwordMatches) {
+            throw new UnauthorizedException("Invalid username or password");
+        }
+        // Only after the password: otherwise anyone could find out that the account exists.
         if (!user.isEnabled()) {
             throw new UnauthorizedException("Account is disabled");
-        }
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new UnauthorizedException("Invalid username or password");
         }
 
         return new SignedIn(accessFor(user), refreshTokens.issue(user));

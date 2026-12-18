@@ -14,15 +14,15 @@ import lombok.Getter;
 @Builder
 public class LocationResponse {
 
-    private Long id;
+    private String id;
 
-    private Long campaignId;
+    private String campaignId;
 
     /**
      * The nearest ancestor the caller can see, or null for top level. For players a
      * GM-only parent is skipped, so the tree never points at a hidden location.
      */
-    private Long parentId;
+    private String parentId;
 
     private String name;
 
@@ -45,5 +45,5 @@ public class LocationResponse {
 
     private LocalDateTime updatedAt;
 
-    public record NpcSummary(Long id, String name, NpcStatus status) {}
+    public record NpcSummary(String id, String name, NpcStatus status) {}
 }

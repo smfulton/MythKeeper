@@ -121,14 +121,15 @@ public class CampaignService {
 
     /**
      * Loads the campaign and the user's membership in one place.
-     * Throws 404 if the campaign doesn't exist and 403 if the user isn't a member.
+     * Throws the same 404 whether the campaign doesn't exist or the user isn't a member, so
+     * nobody can find out which campaigns exist.
      */
     public CampaignAccess getAccess(Long id, User user) {
         Campaign campaign = campaignRepository.findById(id)
-                .orElseThrow(() -> new CampaignNotFoundException(id));
+                .orElseThrow(CampaignNotFoundException::new);
 
         CampaignRole role = campaignMemberRepository.findByCampaignAndUser(campaign, user)
-                .orElseThrow(() -> new ForbiddenException("Not a campaign member"))
+                .orElseThrow(CampaignNotFoundException::new)
                 .getRole();
 
         return new CampaignAccess(campaign, role);
@@ -141,7 +142,7 @@ public class CampaignService {
     /** Must be called inside a transaction: reads the lazily loaded owner. */
     public CampaignResponse toResponse(Campaign campaign, CampaignRole role) {
         return CampaignResponse.builder()
-                .id(campaign.getId())
+                .id(campaign.getPublicId())
                 .name(campaign.getName())
                 .description(campaign.getDescription())
                 .system(campaign.getSystem())

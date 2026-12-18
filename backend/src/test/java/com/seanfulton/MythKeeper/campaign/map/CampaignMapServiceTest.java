@@ -73,6 +73,7 @@ class CampaignMapServiceTest {
         service = new CampaignMapService(mapRepository, locationRepository, storage, events, liveSessionService);
         campaign = new Campaign();
         campaign.setId(3L);
+        campaign.setPublicId("p" + campaign.getId());
         gm = new User();
         gm.setId(1L);
         gm.setUsername("gwen");
@@ -124,13 +125,14 @@ class CampaignMapServiceTest {
     void upload_withNameAndLocation() {
         Location cave = new Location();
         cave.setId(8L);
+        cave.setPublicId("p" + cave.getId());
         cave.setName("Cragmaw Cave");
         when(locationRepository.findByIdAndCampaign(8L, campaign)).thenReturn(Optional.of(cave));
 
         CampaignMapResponse map = service.upload(png, "x.png", "  Cave level 1 ", 8L, access(CampaignRole.OWNER), gm);
 
         assertEquals("Cave level 1", map.name());
-        assertEquals(8L, map.locationId());
+        assertEquals("p8", map.locationId());
         assertEquals("Cragmaw Cave", map.locationName());
     }
 
@@ -150,7 +152,7 @@ class CampaignMapServiceTest {
         when(liveSessionService.isShownToTable(campaign, 5L)).thenReturn(true);
 
         assertEquals("image/png", service.image(5L, access(CampaignRole.PLAYER)).contentType());
-        assertEquals(5L, service.get(5L, access(CampaignRole.PLAYER)).id());
+        assertEquals("p5", service.get(5L, access(CampaignRole.PLAYER)).id());
         // ...but still never the list of every map.
         assertEquals(List.of(), service.list(access(CampaignRole.PLAYER)));
     }
@@ -220,6 +222,7 @@ class CampaignMapServiceTest {
     private CampaignMap map(Long id) {
         CampaignMap map = new CampaignMap();
         map.setId(id);
+        map.setPublicId("p" + map.getId());
         map.setCampaign(campaign);
         map.setName("Map " + id);
         map.setStorageKey("campaigns/3/maps/m" + id + ".png");

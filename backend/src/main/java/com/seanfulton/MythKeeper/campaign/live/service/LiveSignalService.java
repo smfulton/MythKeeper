@@ -76,20 +76,22 @@ public class LiveSignalService {
     @Transactional(readOnly = true)
     public void ping(PingRequest request, CampaignAccess access, User user) {
         Campaign campaign = access.campaign();
-        boolean shown = shownMapId(campaign).map(id -> id.equals(request.mapId())).orElse(false);
+        CampaignMap map = shownMap(campaign).filter(shownMap -> shownMap.getId().equals(request.mapId())).orElse(null);
+        boolean shown = map != null;
         if (!shown) {
             // Players only ever learn of the shown map; anything else looks like it doesn't exist.
             if (!access.isOwnerOrDm()) {
                 throw new NotFoundException("That map is not shown to the table");
             }
-            requireMap(request.mapId(), campaign);
+            map = mapRepository.findByIdAndCampaign(request.mapId(), campaign)
+                    .orElseThrow(() -> new NotFoundException("Map not found"));
         }
         if (!pings.tryAcquire(campaign.getId() + ":" + user.getId())) {
             throw new TooManyRequestsException("Slow down: a few pings at a time");
         }
 
-        LiveSignal signal = new LiveSignal(request.mapId(), request.x(), request.y(), null, user.getUsername(), name(user));
-        LiveEvent event = LiveEvent.signal(LiveEvent.Type.PING, campaign.getId(), signal);
+        LiveSignal signal = new LiveSignal(map.getPublicId(), request.x(), request.y(), null, user.getUsername(), name(user));
+        LiveEvent event = LiveEvent.signal(LiveEvent.Type.PING, campaign.getPublicId(), signal);
         events.publishEvent(shown ? LiveDelivery.toTable(event) : LiveDelivery.toUsers(event, gameMasters(campaign)));
     }
 
@@ -98,30 +100,23 @@ public class LiveSignalService {
     public void view(ViewRequest request, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
         Campaign campaign = access.campaign();
-        Long shownId = shownMapId(campaign)
+        CampaignMap map = shownMap(campaign)
                 .orElseThrow(() -> new ConflictException("Show a map to the table first"));
-        if (!shownId.equals(request.mapId())) {
+        if (!map.getId().equals(request.mapId())) {
             throw new ConflictException("Players can only be shown the map they see; show this map first");
         }
         if (!views.tryAcquire(campaign.getId() + ":" + user.getId())) {
             throw new TooManyRequestsException("Slow down");
         }
 
-        LiveSignal signal = new LiveSignal(request.mapId(), request.x(), request.y(), request.zoom(), user.getUsername(), name(user));
-        events.publishEvent(LiveDelivery.toTable(LiveEvent.signal(LiveEvent.Type.VIEW, campaign.getId(), signal)));
+        LiveSignal signal = new LiveSignal(map.getPublicId(), request.x(), request.y(), request.zoom(), user.getUsername(), name(user));
+        events.publishEvent(LiveDelivery.toTable(LiveEvent.signal(LiveEvent.Type.VIEW, campaign.getPublicId(), signal)));
     }
 
     /** The map shown in the running session; empty when nothing is running or shown. */
-    private Optional<Long> shownMapId(Campaign campaign) {
+    private Optional<CampaignMap> shownMap(Campaign campaign) {
         return sessionRepository.findByCampaignAndEndedAtIsNull(campaign)
-                .map(LiveSession::getActiveMap)
-                .map(CampaignMap::getId);
-    }
-
-    private void requireMap(Long mapId, Campaign campaign) {
-        if (mapRepository.findByIdAndCampaign(mapId, campaign).isEmpty()) {
-            throw new NotFoundException("Map not found: " + mapId);
-        }
+                .map(LiveSession::getActiveMap);
     }
 
     private Set<String> gameMasters(Campaign campaign) {

@@ -126,7 +126,7 @@ public class QuestService {
     private Quest findVisible(Long questId, CampaignAccess access) {
         return repository.findByIdAndCampaign(questId, access.campaign())
                 .filter(quest -> quest.getVisibility().isVisibleTo(access.role()))
-                .orElseThrow(() -> new NotFoundException("Quest not found: " + questId));
+                .orElseThrow(() -> new NotFoundException("Quest not found"));
     }
 
     private QuestResponse map(Quest quest, CampaignAccess access) {
@@ -138,14 +138,14 @@ public class QuestService {
         boolean showLocation = location != null && location.getVisibility().isVisibleTo(access.role());
 
         return QuestResponse.builder()
-                .id(quest.getId())
-                .campaignId(quest.getCampaign().getId())
+                .id(quest.getPublicId())
+                .campaignId(quest.getCampaign().getPublicId())
                 .title(quest.getTitle())
                 .status(quest.getStatus())
                 .reward(quest.getReward())
-                .giverNpcId(showGiver ? giver.getId() : null)
+                .giverNpcId(showGiver ? giver.getPublicId() : null)
                 .giverName(showGiver ? giver.getName() : null)
-                .locationId(showLocation ? location.getId() : null)
+                .locationId(showLocation ? location.getPublicId() : null)
                 .locationName(showLocation ? location.getName() : null)
                 .description(quest.getDescription())
                 .gmNotes(gm ? quest.getGmNotes() : null)

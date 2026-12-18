@@ -6,6 +6,8 @@ import java.time.Duration;
 import java.util.List;
 
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,11 +25,15 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.map.dto.CampaignMapResponse;
 import com.seanfulton.MythKeeper.campaign.map.dto.UpdateCampaignMapRequest;
+import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.service.CampaignMapService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -51,7 +57,7 @@ public class CampaignMapController {
 
     @Operation(summary = "List maps (OWNER/DM; players get an empty list and see only the map shown live)")
     @GetMapping
-    public List<CampaignMapResponse> list(@PathVariable Long campaignId, Authentication authentication) {
+    public List<CampaignMapResponse> list(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         return mapService.list(access(campaignId, authentication));
     }
 
@@ -59,10 +65,10 @@ public class CampaignMapController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public CampaignMapResponse upload(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(required = false) String name,
-            @RequestParam(required = false) Long locationId,
+            @RequestParam(required = false) @PublicId(Location.class) Long locationId,
             Authentication authentication
     ) {
         User user = currentUser(authentication);
@@ -76,19 +82,23 @@ public class CampaignMapController {
 
     @Operation(summary = "One map's details")
     @GetMapping("/{mapId}")
-    public CampaignMapResponse get(@PathVariable Long campaignId, @PathVariable Long mapId, Authentication authentication) {
+    public CampaignMapResponse get(@PathVariable @PublicId(Campaign.class) Long campaignId, @PathVariable @PublicId(CampaignMap.class) Long mapId, Authentication authentication) {
         return mapService.get(mapId, access(campaignId, authentication));
     }
 
     @Operation(summary = "The map image itself (send the bearer token; fetch it as a blob)")
     @GetMapping("/{mapId}/image")
-    public ResponseEntity<Resource> image(@PathVariable Long campaignId, @PathVariable Long mapId, Authentication authentication) {
+    public ResponseEntity<Resource> image(@PathVariable @PublicId(Campaign.class) Long campaignId, @PathVariable @PublicId(CampaignMap.class) Long mapId, Authentication authentication) {
         CampaignMapService.MapImage image = mapService.image(mapId, access(campaignId, authentication));
+        MediaType type = MediaType.parseMediaType(image.contentType());
         // A map's picture never changes (a new picture is a new map), so it can be cached.
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(image.contentType()))
+                .contentType(type)
                 .contentLength(image.sizeBytes())
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
+                // Never the uploaded file's own name.
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline().filename("map." + type.getSubtype()).build().toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(image.resource());
     }
@@ -96,8 +106,8 @@ public class CampaignMapController {
     @Operation(summary = "Rename a map and set or clear its location (OWNER/DM)")
     @PutMapping("/{mapId}")
     public CampaignMapResponse update(
-            @PathVariable Long campaignId,
-            @PathVariable Long mapId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
             @Valid @RequestBody UpdateCampaignMapRequest request,
             Authentication authentication
     ) {
@@ -107,7 +117,7 @@ public class CampaignMapController {
     @Operation(summary = "Delete a map and its image (OWNER/DM)")
     @DeleteMapping("/{mapId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long campaignId, @PathVariable Long mapId, Authentication authentication) {
+    public void delete(@PathVariable @PublicId(Campaign.class) Long campaignId, @PathVariable @PublicId(CampaignMap.class) Long mapId, Authentication authentication) {
         User user = currentUser(authentication);
         mapService.delete(mapId, campaignService.getAccess(campaignId, user), user);
     }

@@ -21,6 +21,7 @@ final class TestData {
     static Campaign campaign(Long id, User owner) {
         Campaign campaign = new Campaign();
         campaign.setId(id);
+        campaign.setPublicId("p" + campaign.getId());
         campaign.setName("Curse of the Crow");
         campaign.setOwner(owner);
         return campaign;

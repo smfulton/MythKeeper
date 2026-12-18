@@ -9,9 +9,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.search.dto.SearchResult;
 import com.seanfulton.MythKeeper.campaign.search.service.CampaignSearchService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,7 +36,7 @@ public class CampaignSearchController {
     @Operation(summary = "Search sessions, quests, NPCs, locations and characters (2–100 characters; up to 30 results)")
     @GetMapping
     public List<SearchResult> search(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @RequestParam("q") String query,
             Authentication authentication
     ) {

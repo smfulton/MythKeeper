@@ -1,5 +1,8 @@
 package com.seanfulton.MythKeeper.campaign.live.dto;
 
+import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
+
 import jakarta.validation.constraints.Size;
 
 /**
@@ -9,7 +12,7 @@ import jakarta.validation.constraints.Size;
  */
 public record StartLiveSessionRequest(
 
-        Long gameSessionId,
+        @PublicId(GameSession.class) Long gameSessionId,
 
         @Size(max = 150, message = "Title must be 150 characters or fewer")
         String title
