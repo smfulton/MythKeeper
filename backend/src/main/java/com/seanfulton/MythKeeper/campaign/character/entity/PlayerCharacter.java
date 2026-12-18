@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.campaign.character.entity;
 import java.time.LocalDateTime;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
 import com.seanfulton.MythKeeper.user.entity.User;
 
@@ -83,6 +84,13 @@ public class PlayerCharacter extends PublicEntity {
 
     @Column(nullable = false)
     private Integer level = 1;
+
+
+
+    /** New tokens of this character start with it. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private CreatureSize creatureSize = CreatureSize.MEDIUM;
 
 
 

@@ -25,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
@@ -93,6 +94,21 @@ class NpcServiceTest {
         assertEquals(2, result.size());
         assertEquals("Secretly a dragon", result.get(1).getGmNotes());
         assertTrue(result.get(1).isEditable());
+    }
+
+    @Test
+    void update_changesTheSize_andKeepsItWhenLeftOut() {
+        Npc npc = npc(5L, Visibility.PUBLIC);
+        when(repository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
+        when(repository.saveAndFlush(npc)).thenReturn(npc);
+        NpcRequest request = new NpcRequest();
+        request.setName("Cryovain");
+        request.setCreatureSize(CreatureSize.HUGE);
+
+        assertEquals(CreatureSize.HUGE, service.updateNpc(5L, request, asDm).getCreatureSize());
+        request.setCreatureSize(null);
+        assertEquals(CreatureSize.HUGE, service.updateNpc(5L, request, asDm).getCreatureSize());
+        verify(tokenService).npcSizeChanged(npc); // once
     }
 
     @Test

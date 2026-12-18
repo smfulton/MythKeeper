@@ -2,6 +2,7 @@ package com.seanfulton.MythKeeper.campaign.map.token.dto;
 
 import java.util.List;
 
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
 
 /**
@@ -22,7 +23,11 @@ public record MapTokenResponse(
         String ownerUsername,
         double x,
         double y,
-        int size,
+        CreatureSize creatureSize,
+        /** Squares along each side: 0.5 to 6. */
+        double size,
+        /** For the GM only: the character's or NPC's own size, or the one an enemy was added with. */
+        CreatureSize normalSize,
         int rotation,
         boolean hidden,
         boolean locked,

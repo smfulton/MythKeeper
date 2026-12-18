@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.campaign.map.token.dto;
 import java.util.List;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
@@ -18,7 +19,10 @@ public record RestoreTokenRequest(
         String name,
         double x,
         double y,
-        int size,
+        @NotNull CreatureSize creatureSize,
+        double size,
+        /** Enemies only. */
+        CreatureSize normalSize,
         int rotation,
         boolean hidden,
         boolean locked,

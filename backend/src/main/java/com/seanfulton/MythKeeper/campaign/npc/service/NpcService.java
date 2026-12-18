@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
@@ -63,6 +64,7 @@ public class NpcService {
         npc.setCampaign(access.campaign());
         npc.setCreatedBy(author);
         npc.setStatus(request.getStatus() == null ? NpcStatus.ALIVE : request.getStatus());
+        npc.setCreatureSize(request.getCreatureSize() == null ? CreatureSize.MEDIUM : request.getCreatureSize());
         npc.setVisibility(request.getVisibility() == null ? Visibility.PUBLIC : request.getVisibility());
         applyContent(npc, request, access.campaign());
 
@@ -80,9 +82,17 @@ public class NpcService {
         if (request.getVisibility() != null) {
             npc.setVisibility(request.getVisibility());
         }
+        boolean resized = request.getCreatureSize() != null && request.getCreatureSize() != npc.getCreatureSize();
+        if (resized) {
+            npc.setCreatureSize(request.getCreatureSize());
+        }
         applyContent(npc, request, access.campaign());
 
-        return map(repository.saveAndFlush(npc), access);
+        Npc saved = repository.saveAndFlush(npc);
+        if (resized) {
+            tokenService.npcSizeChanged(saved);
+        }
+        return map(saved, access);
     }
 
     @Transactional
@@ -129,6 +139,7 @@ public class NpcService {
                 .name(npc.getName())
                 .title(npc.getTitle())
                 .status(npc.getStatus())
+                .creatureSize(npc.getCreatureSize())
                 .locationId(showLocation ? location.getPublicId() : null)
                 .locationName(showLocation ? location.getName() : null)
                 .description(npc.getDescription())

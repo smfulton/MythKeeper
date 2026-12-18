@@ -2,6 +2,7 @@ package com.seanfulton.MythKeeper.campaign.npc.dto;
 
 import java.time.LocalDateTime;
 
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.npc.entity.NpcStatus;
 
@@ -21,6 +22,8 @@ public class NpcResponse {
     private String title;
 
     private NpcStatus status;
+
+    private CreatureSize creatureSize;
 
     /** Null when unset, or when the location is GM-only and the caller is a player. */
     private String locationId;

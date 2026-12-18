@@ -1,5 +1,6 @@
 package com.seanfulton.MythKeeper.campaign.npc.dto;
 
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.npc.entity.NpcStatus;
@@ -13,7 +14,7 @@ import lombok.Setter;
 
 /**
  * Body for creating (POST) or updating (PUT) an NPC.
- * status and visibility are optional: on create they default to ALIVE and PUBLIC;
+ * status, creatureSize and visibility are optional: on create they default to ALIVE, MEDIUM and PUBLIC;
  * on update, null keeps the current value. locationId is always applied: null clears it.
  */
 @Getter
@@ -28,6 +29,8 @@ public class NpcRequest {
     private String title;
 
     private NpcStatus status;
+
+    private CreatureSize creatureSize;
 
     /** A location in the same campaign, or null for none. */
     @PublicId(Location.class)

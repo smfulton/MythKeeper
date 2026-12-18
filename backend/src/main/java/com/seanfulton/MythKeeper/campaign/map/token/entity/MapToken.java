@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
@@ -60,8 +61,18 @@ public class MapToken extends PublicEntity {
     @Column(nullable = false)
     private double y;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private CreatureSize creatureSize = CreatureSize.MEDIUM;
+
+    /** Squares along each side, as {@link CreatureSize#allows} says; half a square for Tiny. */
     @Column(nullable = false)
-    private int size = 1;
+    private double size = 1;
+
+    /** Enemies only: the size they were added with; see {@link #normalSize()}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "normal_size", length = 12)
+    private CreatureSize enemyNormalSize;
 
     @Column(nullable = false)
     private int rotation;
@@ -112,6 +123,20 @@ public class MapToken extends PublicEntity {
             case PC -> character.getName();
             case NPC -> npc.getName();
             case ENEMY -> name;
+        };
+    }
+
+    public void resize(CreatureSize newSize, double squares) {
+        creatureSize = newSize;
+        size = squares;
+    }
+
+    /** The size it has when nothing (such as an enlarge spell) changed it. */
+    public CreatureSize normalSize() {
+        return switch (kind) {
+            case PC -> character.getCreatureSize();
+            case NPC -> npc.getCreatureSize();
+            case ENEMY -> enemyNormalSize;
         };
     }
 
