@@ -87,6 +87,9 @@ class LiveSessionServiceTest {
     @Mock
     private ApplicationEventPublisher events;
 
+    @Mock
+    private jakarta.persistence.EntityManager entityManager;
+
     private LiveSessionService service;
 
     private final List<LiveDelivery> deliveries = new ArrayList<>();
@@ -109,7 +112,7 @@ class LiveSessionServiceTest {
             }
         });
         service = new LiveSessionService(sessionRepository, messageRepository, gameSessionRepository,
-                memberRepository, characterRepository, npcRepository, mapRepository, maxRoller, JsonMapper.builder().build(), events);
+                memberRepository, characterRepository, npcRepository, mapRepository, maxRoller, JsonMapper.builder().build(), events, entityManager);
 
         gm = user(1L, "gwen");
         dm = user(2L, "dorian");
@@ -321,7 +324,7 @@ class LiveSessionServiceTest {
         assertThrows(BadRequestException.class, () -> service.post("/note", access(CampaignRole.PLAYER), pip));
         assertThrows(BadRequestException.class, () -> service.post("/dance", access(CampaignRole.PLAYER), pip));
 
-        log.setSummary("x".repeat(20_000));
+        log.setSummary("x".repeat(50_000));
         assertThrows(BadRequestException.class, () -> service.post("/pubnote more", access(CampaignRole.PLAYER), pip));
     }
 

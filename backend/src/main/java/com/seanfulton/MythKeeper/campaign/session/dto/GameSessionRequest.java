@@ -21,6 +21,9 @@ import lombok.Setter;
 @Setter
 public class GameSessionRequest {
 
+    /** Longest summary or GM notes; notes added while playing live keep to it too. */
+    public static final int MAX_TEXT = 50_000;
+
     @Min(value = 1, message = "Session number must be at least 1")
     @Max(value = 9999, message = "Session number must be 9999 or lower")
     private Integer sessionNumber;
@@ -31,11 +34,21 @@ public class GameSessionRequest {
 
     private LocalDate playedOn;
 
-    @Size(max = 50000, message = "Summary must be 50,000 characters or fewer")
+    @Size(max = MAX_TEXT, message = "Summary must be 50,000 characters or fewer")
     private String summary;
 
-    @Size(max = 50000, message = "GM notes must be 50,000 characters or fewer")
+    @Size(max = MAX_TEXT, message = "GM notes must be 50,000 characters or fewer")
     private String gmNotes;
 
     private Visibility visibility;
+
+    /**
+     * On update: the texts the editor started from. Lines added since then (/pubnote and /dmnote
+     * during a live session) are kept after the edited text. Null replaces the text as it is.
+     */
+    @Size(max = MAX_TEXT, message = "Summary must be 50,000 characters or fewer")
+    private String baseSummary;
+
+    @Size(max = MAX_TEXT, message = "GM notes must be 50,000 characters or fewer")
+    private String baseGmNotes;
 }

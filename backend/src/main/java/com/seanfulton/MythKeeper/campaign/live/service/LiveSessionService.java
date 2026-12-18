@@ -31,6 +31,7 @@ import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveSessionResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveStateResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.RollDetail;
+import com.seanfulton.MythKeeper.campaign.live.dto.SessionChatResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.SpeakAs;
 import com.seanfulton.MythKeeper.campaign.live.dto.SpeakerOption;
 import com.seanfulton.MythKeeper.campaign.live.dto.StartLiveSessionRequest;
@@ -46,15 +47,19 @@ import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.campaign.session.dto.GameSessionRequest;
 import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
 import com.seanfulton.MythKeeper.campaign.session.repository.GameSessionRepository;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
+import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.dice.DiceRoll;
 import com.seanfulton.MythKeeper.dice.DiceRoller;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -78,8 +83,11 @@ public class LiveSessionService {
     /** How many recent messages a member gets when opening the live view. */
     static final int HISTORY_SIZE = 200;
 
+    /** How many messages one page of a session log entry's chat holds. */
+    static final int LOG_PAGE_SIZE = 100;
+
     /** Matches the session log form's limit, so the entry stays editable. */
-    static final int MAX_SESSION_TEXT = 20_000;
+    static final int MAX_SESSION_TEXT = GameSessionRequest.MAX_TEXT;
 
     private final LiveSessionRepository sessionRepository;
 
@@ -101,6 +109,8 @@ public class LiveSessionService {
 
     private final ApplicationEventPublisher events;
 
+    private final EntityManager entityManager;
+
     public LiveStateResponse getState(CampaignAccess access, User user) {
         return sessionRepository.findByCampaignAndEndedAtIsNull(access.campaign())
                 .map(session -> {
@@ -114,6 +124,37 @@ public class LiveSessionService {
                     return new LiveStateResponse(toResponse(session), messages);
                 })
                 .orElse(new LiveStateResponse(null, List.of()));
+    }
+
+    /**
+     * The chat, rolls and notes played under a session log entry, as far as the user may read
+     * them, newest page first. A GM-only entry reads as missing to players, like the entry itself.
+     */
+    public SessionChatResponse getSessionChat(Long gameSessionId, Long beforeMessageId, CampaignAccess access, User user) {
+        GameSession log = gameSessionRepository.findByIdAndCampaign(gameSessionId, access.campaign())
+                .filter(entry -> entry.getVisibility().isVisibleTo(access.role()))
+                .orElseThrow(() -> new NotFoundException("Session not found"));
+
+        // One more than a page, to know whether there is an older one.
+        List<LiveMessage> newest = messageRepository.findVisibleInLog(
+                log, beforeMessageId == null ? Long.MAX_VALUE : beforeMessageId,
+                user, access.isOwnerOrDm(), LiveAudience.TABLE, LiveAudience.GM, PageRequest.of(0, LOG_PAGE_SIZE + 1));
+        boolean hasMore = newest.size() > LOG_PAGE_SIZE;
+
+        return new SessionChatResponse(
+                sessionRepository.findByGameSessionOrderByIdAsc(log).stream()
+                        .map(part -> new SessionChatResponse.LiveSessionPart(
+                                part.getPublicId(),
+                                part.getStartedBy() == null ? null : name(part.getStartedBy()),
+                                part.getStartedAt(),
+                                part.getEndedAt()))
+                        .toList(),
+                newest.subList(0, hasMore ? LOG_PAGE_SIZE : newest.size())
+                        .reversed()
+                        .stream()
+                        .map(this::toResponse)
+                        .toList(),
+                hasMore);
     }
 
     /** Who the user may post as: themself, their characters here, and (GM) every NPC. */
@@ -286,7 +327,7 @@ public class LiveSessionService {
                 }
                 case "/pubnote" -> {
                     String noted = note(message, rest, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE);
-                    GameSession log = session.getGameSession();
+                    GameSession log = lockedLog(session);
                     log.setSummary(append(log.getSummary(), name(user) + ": " + noted, "session summary"));
                     canSpeakAs = false;
                 }
@@ -295,7 +336,7 @@ public class LiveSessionService {
                         throw new ForbiddenException("Only the GM can write DM notes. Use /note for a private note.");
                     }
                     String noted = note(message, rest, LiveMessageKind.DM_NOTE, LiveAudience.GM);
-                    GameSession log = session.getGameSession();
+                    GameSession log = lockedLog(session);
                     log.setGmNotes(append(log.getGmNotes(), noted, "session GM notes"));
                     canSpeakAs = false;
                 }
@@ -490,6 +531,13 @@ public class LiveSessionService {
             throw new BadRequestException("Write the note after the command, e.g. /note The innkeeper is lying");
         }
         return DiceRoller.withResults(rest, chat(message, rest, kind, audience));
+    }
+
+    /** The log entry as it is now, locked, so notes sent at the same moment don't replace each other. */
+    private GameSession lockedLog(LiveSession session) {
+        GameSession log = session.getGameSession();
+        entityManager.refresh(log, LockModeType.PESSIMISTIC_WRITE);
+        return log;
     }
 
     /** Adds a line to a session log text, keeping it within the form's limit. */

@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.live.repository.LiveSessionRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.session.dto.GameSessionRequest;
 import com.seanfulton.MythKeeper.campaign.session.dto.GameSessionResponse;
@@ -37,11 +38,19 @@ import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import jakarta.persistence.EntityManager;
+
 @ExtendWith(MockitoExtension.class)
 class GameSessionServiceTest {
 
     @Mock
     private GameSessionRepository repository;
+
+    @Mock
+    private LiveSessionRepository liveSessionRepository;
+
+    @Mock
+    private EntityManager entityManager;
 
     @InjectMocks
     private GameSessionService service;

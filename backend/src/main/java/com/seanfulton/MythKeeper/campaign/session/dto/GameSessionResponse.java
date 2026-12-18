@@ -37,6 +37,9 @@ public class GameSessionResponse {
     /** True when the requesting user may edit or delete this session (OWNER/DM). */
     private boolean editable;
 
+    /** It was played live, so it has a chat log. */
+    private boolean playedLive;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
