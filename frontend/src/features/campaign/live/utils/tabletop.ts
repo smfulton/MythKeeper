@@ -1,13 +1,13 @@
 import type { MapTokenResponse, TokenMove } from "../../maps/tokens/token";
 import type { LiveMessageResponse } from "../types/live";
 
-/** Adds messages, skipping ones already shown (a message can arrive both from the POST and the socket). */
+/** Adds messages, skipping ones already shown (a message can arrive both from the POST and the socket). Oldest first. */
 export function mergeMessages(existing: LiveMessageResponse[], incoming: LiveMessageResponse[]): LiveMessageResponse[] {
     const byId = new Map(existing.map(message => [message.id, message]));
     for (const message of incoming) {
         byId.set(message.id, message);
     }
-    return [...byId.values()].sort((a, b) => a.id - b.id);
+    return [...byId.values()].sort((a, b) => a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
 }
 
 const KIND_ORDER = { PC: 0, NPC: 1, ENEMY: 2 } as const;
@@ -33,14 +33,14 @@ export interface MapBox {
 }
 
 /** The ids of the tokens whose centre is inside the box. */
-export function tokensInBox(tokens: MapTokenResponse[], box: MapBox): number[] {
+export function tokensInBox(tokens: MapTokenResponse[], box: MapBox): string[] {
     return tokens
         .filter(token => token.x >= box.x1 && token.x <= box.x2 && token.y >= box.y1 && token.y <= box.y2)
         .map(token => token.id);
 }
 
 /** Click selects one; Shift-click adds or takes away. */
-export function toggleSelection(current: Set<number>, tokenId: number, additive: boolean): Set<number> {
+export function toggleSelection(current: Set<string>, tokenId: string, additive: boolean): Set<string> {
     if (!additive) {
         return new Set([tokenId]);
     }
@@ -64,7 +64,7 @@ export function nudge(tokens: MapTokenResponse[], key: string, big: boolean): To
 }
 
 /** Tab / Shift+Tab: the next (or previous) token after the last selected one, wrapping round. */
-export function nextTokenId(tokens: MapTokenResponse[], lastSelectedId: number | null, backwards: boolean): number | null {
+export function nextTokenId(tokens: MapTokenResponse[], lastSelectedId: string | null, backwards: boolean): string | null {
     if (tokens.length === 0) {
         return null;
     }

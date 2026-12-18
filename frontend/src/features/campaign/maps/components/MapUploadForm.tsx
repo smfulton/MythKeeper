@@ -14,7 +14,7 @@ import {
 } from "../types/map";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     locations: LocationResponse[];
     onUploaded: (map: CampaignMapResponse) => void;
     onCancel: () => void;
@@ -52,7 +52,7 @@ export default function MapUploadForm({ campaignId, locations, onUploaded, onCan
     const [preview, setPreview] = useState<string | null>(null);
     const [size, setSize] = useState<{ width: number; height: number } | null>(null);
     const [name, setName] = useState("");
-    const [locationId, setLocationId] = useState<number | null>(null);
+    const [locationId, setLocationId] = useState<string | null>(null);
     const [progress, setProgress] = useState<number | null>(null);
     const [error, setError] = useState("");
     const [dragging, setDragging] = useState(false);

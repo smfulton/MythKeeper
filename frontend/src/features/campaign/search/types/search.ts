@@ -4,7 +4,7 @@ export type SearchResultKind = "SESSION" | "QUEST" | "NPC" | "LOCATION" | "CHARA
 
 export interface SearchResult {
     kind: SearchResultKind;
-    id: number;
+    id: string;
     title: string;
     /** Session date (ISO), quest status, NPC title, location type, or character level/race/class. */
     detail: string | null;
@@ -25,6 +25,6 @@ export const SEARCH_KIND_LABELS: Record<SearchResultKind, string> = {
 };
 
 /** The DOM id of a result's card in the workspace, used to scroll to it. */
-export function searchTargetId(kind: SearchResultKind, id: number): string {
+export function searchTargetId(kind: SearchResultKind, id: string): string {
     return `${kind.toLowerCase()}-${id}`;
 }

@@ -1,8 +1,8 @@
 export type ClaimStatus = "UNCLAIMED" | "PENDING" | "CLAIMED";
 
 export interface PlayerCharacterResponse {
-    id: number;
-    campaignId: number;
+    id: string;
+    campaignId: string;
     campaignName: string;
     name: string;
     race: string | null;

@@ -8,12 +8,12 @@ import { stored, useStoredFlag } from "../../utils/storage";
 import type { LiveMessageResponse, RollMode, SpeakAs, SpeakerOption } from "../../types/live";
 
 /** The "speak as" choice as one string: "USER", "CHARACTER:9" or "NPC:5". */
-function speakerKey(option: { kind: string; id: number | null }): string {
+function speakerKey(option: { kind: string; id: string | null }): string {
     return option.id == null ? option.kind : `${option.kind}:${option.id}`;
 }
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     messages: LiveMessageResponse[];
     myUsername?: string;
     isGm: boolean;
@@ -53,7 +53,7 @@ export default function ChatDock({ campaignId, messages, myUsername, isGm, speak
     const bottom = useRef<HTMLDivElement>(null);
     const input = useRef<HTMLInputElement>(null);
 
-    const lastId = messages.length > 0 ? messages[messages.length - 1].id : 0;
+    const lastId = messages.length > 0 ? messages[messages.length - 1].id : null;
     useEffect(() => {
         if (open) {
             bottom.current?.scrollIntoView({ block: "end" });

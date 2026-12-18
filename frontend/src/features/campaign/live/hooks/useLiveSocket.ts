@@ -13,7 +13,7 @@ export type LiveConnection = "connecting" | "connected" | "disconnected";
  * (re)connect, so the caller can reload anything missed while offline.
  */
 export function useLiveSocket(
-    campaignId: number,
+    campaignId: string,
     onEvent: (event: LiveEvent) => void,
     onConnect: () => void
 ): LiveConnection {

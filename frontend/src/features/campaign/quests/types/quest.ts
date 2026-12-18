@@ -9,16 +9,16 @@ export const QUEST_STATUS_LABELS: Record<QuestStatus, string> = {
 };
 
 export interface QuestResponse {
-    id: number;
-    campaignId: number;
+    id: string;
+    campaignId: string;
     title: string;
     status: QuestStatus;
     reward: string | null;
     /** Null when unset, or when the NPC is GM-only and the caller is a player. */
-    giverNpcId: number | null;
+    giverNpcId: string | null;
     giverName: string | null;
     /** Null when unset, or when the location is GM-only and the caller is a player. */
-    locationId: number | null;
+    locationId: string | null;
     locationName: string | null;
     description: string | null;
     /** Always null for players. */
@@ -35,9 +35,9 @@ export interface QuestRequest {
     status: QuestStatus;
     reward: string;
     /** Null = no quest giver. */
-    giverNpcId: number | null;
+    giverNpcId: string | null;
     /** Null = no location. */
-    locationId: number | null;
+    locationId: string | null;
     description: string;
     gmNotes: string;
     visibility: Visibility;

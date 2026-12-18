@@ -4,8 +4,8 @@ import { ImageOff, Map as MapIcon } from "lucide-react";
 import { getMapImage } from "../services/mapApi";
 
 interface Props {
-    campaignId: number;
-    mapId: number;
+    campaignId: string;
+    mapId: string;
     name: string;
     className?: string;
     /** Called with the picture's object URL once it has loaded (for a full-size view). */

@@ -15,9 +15,9 @@ import {
 } from "../types/search";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     /** Called when a result is picked; the workspace scrolls to it. */
-    onSelect: (kind: SearchResultKind, id: number) => void;
+    onSelect: (kind: SearchResultKind, id: string) => void;
 }
 
 /** Wait this long after the last keystroke before searching. */

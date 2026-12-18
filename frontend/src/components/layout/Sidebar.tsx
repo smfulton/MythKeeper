@@ -11,13 +11,15 @@ import {
 } from "lucide-react";
 
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 
 
 interface MenuItem {
     name: string;
     icon: typeof LayoutDashboard;
     path: string;
+    /** Other pages that belong to this entry, by the start of their address. */
+    alsoActiveFor?: string;
     /** False until the page exists; rendered as a disabled "Soon" entry. */
     ready: boolean;
 }
@@ -39,6 +41,7 @@ const menuItems: MenuItem[] = [
         name: "Campaigns",
         icon: BookOpen,
         path: "/campaigns",
+        alsoActiveFor: "/c/",
         ready: true
     },
     {
@@ -71,6 +74,8 @@ const menuItems: MenuItem[] = [
 export default function Sidebar() {
 
     // Start narrow on phones, so pages (the live tabletop above all) get the width.
+    const { pathname } = useLocation();
+
     const [collapsed, setCollapsed] =
         useState(() => window.innerWidth < 768);
 
@@ -195,7 +200,7 @@ export default function Sidebar() {
                                 transition
 
                                 ${
-                                    isActive
+                                    isActive || (item.alsoActiveFor && pathname.startsWith(item.alsoActiveFor))
                                         ? "bg-zinc-800 text-zinc-100"
                                         : `
                                             text-zinc-400

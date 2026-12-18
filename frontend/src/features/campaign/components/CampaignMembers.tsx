@@ -14,7 +14,7 @@ import {
 } from "../types/campaign";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     /** The signed-in user's role in this campaign. */
     myRole: CampaignRole;
     myUsername: string;

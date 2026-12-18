@@ -11,7 +11,7 @@ import type { LocationResponse } from "../../locations/types/location";
 import type { NpcRequest, NpcResponse } from "../types/npc";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     /** OWNER or DM: may add, edit and delete NPCs. */
     canManage: boolean;
     /** Bumped by the workspace when locations change, so location names stay current. */
@@ -33,7 +33,7 @@ export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChan
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [creating, setCreating] = useState(false);
-    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
     const [query, setQuery] = useState("");
 
     // Bumping this re-runs the fetch effect after a create / update / delete.
@@ -77,7 +77,7 @@ export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChan
         load();
     }
 
-    async function handleUpdate(npcId: number, request: NpcRequest) {
+    async function handleUpdate(npcId: string, request: NpcRequest) {
         await updateNpc(campaignId, npcId, request);
         setEditingId(null);
         load();
@@ -97,7 +97,7 @@ export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChan
     }
 
     // An NPC picked in search: clear the name filter if it hides them (once per jump).
-    const [revealedKey, setRevealedKey] = useState<number | null>(null);
+    const [revealedKey, setRevealedKey] = useState<string | null>(null);
     if (focus && focus.key !== revealedKey && npcs.length > 0) {
         setRevealedKey(focus.key);
         setQuery("");

@@ -1,12 +1,12 @@
 export interface CampaignMapResponse {
-    id: number;
-    campaignId: number;
+    id: string;
+    campaignId: string;
     name: string;
     contentType: string;
     sizeBytes: number;
     width: number;
     height: number;
-    locationId: number | null;
+    locationId: string | null;
     locationName: string | null;
     createdByName: string | null;
     createdAt: string;
@@ -15,7 +15,7 @@ export interface CampaignMapResponse {
 
 export interface UpdateMapRequest {
     name: string;
-    locationId: number | null;
+    locationId: string | null;
 }
 
 /** Matches the server's limits (CampaignMapService). */

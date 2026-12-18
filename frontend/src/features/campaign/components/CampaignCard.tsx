@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 
 import type { CampaignResponse } from "../types/campaign";
-
+import { campaignPath } from "../utils/campaignPaths";
 
 interface Props {
     campaign: CampaignResponse;
@@ -16,7 +16,7 @@ export default function CampaignCard({
     return (
 
         <Link
-            to={`/campaigns/${campaign.id}`}
+            to={campaignPath(campaign)}
             className="
                 block
             "

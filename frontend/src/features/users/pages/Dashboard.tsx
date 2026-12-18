@@ -7,6 +7,7 @@ import CampaignPreviewList from "../../campaign/components/CampaignPreviewList";
 import { getCampaigns } from "../../campaign/services/campaignService";
 import type { CampaignResponse } from "../../campaign/types/campaign";
 import { getSummary, type UserSummary } from "../services/userService";
+import { campaignPath } from "../../campaign/utils/campaignPaths";
 
 interface StatProps {
     label: string;
@@ -84,7 +85,7 @@ export default function Dashboard() {
             {summary?.charactersToPick.map(({ campaignId, campaignName }) => (
                 <Link
                     key={campaignId}
-                    to={`/campaigns/${campaignId}`}
+                    to={campaignPath({ id: campaignId, name: campaignName })}
                     className="flex items-center justify-between gap-4 rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-indigo-900 transition-colors hover:border-indigo-500 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100"
                 >
                     <span>Pick your character for <strong className="font-semibold">{campaignName}</strong></span>

@@ -26,6 +26,8 @@ import TokenLayer from "../components/table/TokenLayer";
 import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
 import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareView, showMap, startLiveSession } from "../services/liveApi";
 import { useStoredFlag } from "../utils/storage";
+import { useCurrentSlug } from "../../hooks/useCurrentSlug";
+import { campaignPath } from "../../utils/campaignPaths";
 import { mergeMessages as merge, nextTokenId, nudge, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
 import type {
     LiveEvent,
@@ -44,8 +46,8 @@ function isTyping(target: EventTarget | null): boolean {
 
 /** What Ctrl+Z puts back: tokens' earlier places, or removed tokens. */
 type UndoStep =
-    | { kind: "move"; mapId: number; before: TokenMove[] }
-    | { kind: "remove"; mapId: number; tokens: MapTokenResponse[] };
+    | { kind: "move"; mapId: string; before: TokenMove[] }
+    | { kind: "remove"; mapId: string; tokens: MapTokenResponse[] };
 
 const UNDO_LIMIT = 20;
 
@@ -72,8 +74,7 @@ const toolButton = `
  */
 export default function LiveSessionPage() {
 
-    const { id } = useParams();
-    const campaignId = Number(id);
+    const { campaignId = "" } = useParams();
     const { user } = useAuth();
     const myUsername = user?.username;
 
@@ -91,20 +92,20 @@ export default function LiveSessionPage() {
     const [maps, setMaps] = useState<CampaignMapResponse[]>([]);
 
     /** GM only: a map previewed on this screen; undefined follows what the players see. */
-    const [preview, setPreview] = useState<number | null | undefined>(undefined);
+    const [preview, setPreview] = useState<string | null | undefined>(undefined);
 
     /** The tokens of the map on screen, tagged with that map so a switch never shows stale ones. */
-    const [tokenState, setTokenState] = useState<{ mapId: number; tokens: MapTokenResponse[] } | null>(null);
+    const [tokenState, setTokenState] = useState<{ mapId: string; tokens: MapTokenResponse[] } | null>(null);
     const [tokenReload, setTokenReload] = useState(0);
-    const [selected, setSelected] = useState<Set<number>>(new Set());
-    const [pulse, setPulse] = useState<{ id: number; key: number } | null>(null);
+    const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [pulse, setPulse] = useState<{ id: string; key: number } | null>(null);
     const [undoCount, setUndoCount] = useState(0);
     const undoStack = useRef<UndoStep[]>([]);
 
     const [panelCollapsed, setPanelCollapsed] = useStoredFlag("mk.live.panelCollapsed", window.innerWidth < 768);
     const [chatOpen, setChatOpen] = useStoredFlag("mk.live.chatOpen", true);
     /** The newest message id seen before the chat was closed, for the unread count. */
-    const [seenId, setSeenId] = useState(0);
+    const [seenId, setSeenId] = useState<string | null>(null);
 
     const viewer = useRef<MapViewerHandle>(null);
 
@@ -116,6 +117,7 @@ export default function LiveSessionPage() {
     const noticeTimer = useRef<number | undefined>(undefined);
     useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
+    useCurrentSlug(campaign?.name);
     usePageTitle(campaign ? `${campaign.name} · Live` : undefined);
 
     useEffect(() => {
@@ -169,8 +171,8 @@ export default function LiveSessionPage() {
     const isGm = campaign ? canManageCampaign(campaign.role) : false;
     const session = state?.session ?? null;
     const messages = state?.messages ?? [];
-    const lastId = messages.length > 0 ? messages[messages.length - 1].id : 0;
-    const unread = chatOpen ? 0 : messages.filter(message => message.id > seenId).length;
+    const lastId = messages.length > 0 ? messages[messages.length - 1].id : null;
+    const unread = chatOpen ? 0 : messages.length - 1 - messages.findIndex(message => message.id === seenId);
 
     const activeMap = session?.activeMap ?? null;
     const previewMap = preview == null ? null : maps.find(map => map.id === preview) ?? null;
@@ -212,7 +214,7 @@ export default function LiveSessionPage() {
     const visiblePings = pings.filter(p => p.mapId === viewedId);
     const visibleSelection = new Set((tokens ?? []).filter(token => selected.has(token.id)).map(token => token.id));
 
-    function applyTokens(mapId: number, change: (tokens: MapTokenResponse[]) => MapTokenResponse[]) {
+    function applyTokens(mapId: string, change: (tokens: MapTokenResponse[]) => MapTokenResponse[]) {
         setTokenState(current => current && current.mapId === mapId ? { mapId, tokens: change(current.tokens) } : current);
     }
 
@@ -250,7 +252,7 @@ export default function LiveSessionPage() {
     const connection = useLiveSocket(campaignId, handleEvent, () => setReloadKey(key => key + 1));
 
     /** Follows the GM's "look here", when it's for the map on this screen and from someone else. */
-    function followView(mapId: number, x: number, y: number, zoom: number, username: string, name: string) {
+    function followView(mapId: string, x: number, y: number, zoom: number, username: string, name: string) {
         if (mapId !== viewedIdRef.current || username === myUsername) {
             return;
         }
@@ -371,7 +373,7 @@ export default function LiveSessionPage() {
         }
     }
 
-    async function handleUpdate(tokenId: number, request: UpdateTokenRequest) {
+    async function handleUpdate(tokenId: string, request: UpdateTokenRequest) {
         if (viewedId == null) {
             return;
         }
@@ -385,7 +387,7 @@ export default function LiveSessionPage() {
         }
     }
 
-    async function handleRemove(ids: number[]) {
+    async function handleRemove(ids: string[]) {
         if (viewedId == null || !tokens || !isGm || ids.length === 0) {
             return;
         }
@@ -432,7 +434,7 @@ export default function LiveSessionPage() {
         }
     }
 
-    function pick(tokenId: number) {
+    function pick(tokenId: string) {
         const token = tokens?.find(candidate => candidate.id === tokenId);
         if (!token) {
             return;
@@ -442,7 +444,7 @@ export default function LiveSessionPage() {
         setPulse(current => ({ id: tokenId, key: (current?.key ?? 0) + 1 }));
     }
 
-    function handleSelect(tokenId: number, additive: boolean) {
+    function handleSelect(tokenId: string, additive: boolean) {
         setSelected(current => toggleSelection(current, tokenId, additive));
     }
 
@@ -526,7 +528,7 @@ export default function LiveSessionPage() {
         }
     }
 
-    async function handleShowMap(mapId: number | null) {
+    async function handleShowMap(mapId: string | null) {
         setBusy(true);
         setActionError("");
         try {
@@ -588,7 +590,7 @@ export default function LiveSessionPage() {
     if (!session && !isGm) {
         return (
             <div className="mx-auto max-w-xl">
-                <Link to={`/campaigns/${campaignId}`} className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+                <Link to={campaignPath(campaign)} className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
                     ← {campaign.name}
                 </Link>
                 <section className="mt-4 rounded-xl border border-zinc-200 p-8 text-center dark:border-zinc-800">
@@ -617,7 +619,7 @@ export default function LiveSessionPage() {
                 >
                     <Users size={16} />
                 </button>
-                <Link to={`/campaigns/${campaignId}`} className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" title={campaign.name}>
+                <Link to={campaignPath(campaign)} className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" title={campaign.name}>
                     ←<span className="hidden sm:inline"> {campaign.name}</span>
                 </Link>
                 <div className="min-w-0">
@@ -641,7 +643,7 @@ export default function LiveSessionPage() {
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                     {isGm && (
                         <MapPicker
-                            campaignId={campaignId}
+                            campaignLink={campaignPath(campaign)}
                             maps={maps}
                             viewedId={viewedId}
                             activeId={activeMap?.id ?? null}
@@ -779,7 +781,7 @@ export default function LiveSessionPage() {
                             {isGm
                                 ? maps.length > 0
                                     ? session ? "No map is shown. Pick one at the top, then Show to players." : "Pick a map at the top to set it up."
-                                    : <span>No maps yet. Upload some in the <Link to={`/campaigns/${campaignId}`} className="underline">campaign's Maps panel</Link>.</span>
+                                    : <span>No maps yet. Upload some in the <Link to={campaignPath(campaign)} className="underline">campaign's Maps panel</Link>.</span>
                                 : "Your GM hasn't shown a map yet."}
                         </div>
                     )}

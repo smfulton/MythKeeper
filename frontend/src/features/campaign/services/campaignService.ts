@@ -15,7 +15,7 @@ export async function getCampaigns(): Promise<CampaignResponse[]> {
     return response.data;
 }
 
-export async function getCampaign(id: number): Promise<CampaignResponse> {
+export async function getCampaign(id: string): Promise<CampaignResponse> {
     const response = await api.get<CampaignResponse>(`/v1/campaigns/${id}`);
     return response.data;
 }
@@ -28,19 +28,19 @@ export async function createCampaign(
 }
 
 export async function updateCampaign(
-    id: number,
+    id: string,
     request: UpdateCampaignRequest
 ): Promise<CampaignResponse> {
     const response = await api.put<CampaignResponse>(`/v1/campaigns/${id}`, request);
     return response.data;
 }
 
-export async function deleteCampaign(id: number): Promise<void> {
+export async function deleteCampaign(id: string): Promise<void> {
     await api.delete(`/v1/campaigns/${id}`);
 }
 
 export async function getCampaignMembers(
-    campaignId: number
+    campaignId: string
 ): Promise<CampaignMemberResponse[]> {
     const response = await api.get<CampaignMemberResponse[]>(
         `/v1/campaigns/${campaignId}/members`
@@ -49,7 +49,7 @@ export async function getCampaignMembers(
 }
 
 export async function updateMemberRole(
-    campaignId: number,
+    campaignId: string,
     username: string,
     role: Exclude<CampaignRole, "OWNER">
 ): Promise<CampaignMemberResponse> {
@@ -61,12 +61,12 @@ export async function updateMemberRole(
 }
 
 /** Removes a member; pass your own username to leave the campaign. */
-export async function removeMember(campaignId: number, username: string): Promise<void> {
+export async function removeMember(campaignId: string, username: string): Promise<void> {
     await api.delete(`/v1/campaigns/${campaignId}/members/${encodeURIComponent(username)}`);
 }
 
 export async function getCampaignInvites(
-    campaignId: number
+    campaignId: string
 ): Promise<CampaignInviteResponse[]> {
     const response = await api.get<CampaignInviteResponse[]>(
         `/v1/campaigns/${campaignId}/invites`
@@ -75,7 +75,7 @@ export async function getCampaignInvites(
 }
 
 export async function createCampaignInvite(
-    campaignId: number,
+    campaignId: string,
     request?: CreateInviteRequest
 ): Promise<CampaignInviteResponse> {
     const response = await api.post<CampaignInviteResponse>(
@@ -86,8 +86,8 @@ export async function createCampaignInvite(
 }
 
 export async function revokeCampaignInvite(
-    campaignId: number,
-    inviteId: number
+    campaignId: string,
+    inviteId: string
 ): Promise<void> {
     await api.delete(`/v1/campaigns/${campaignId}/invites/${inviteId}`);
 }

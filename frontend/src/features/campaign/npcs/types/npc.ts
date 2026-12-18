@@ -9,13 +9,13 @@ export const NPC_STATUS_LABELS: Record<NpcStatus, string> = {
 };
 
 export interface NpcResponse {
-    id: number;
-    campaignId: number;
+    id: string;
+    campaignId: string;
     name: string;
     title: string | null;
     status: NpcStatus;
     /** Null when unset, or when the location is GM-only and the caller is a player. */
-    locationId: number | null;
+    locationId: string | null;
     locationName: string | null;
     description: string | null;
     /** Always null for players. */
@@ -33,7 +33,7 @@ export interface NpcRequest {
     title: string;
     status: NpcStatus;
     /** Null = no location. */
-    locationId: number | null;
+    locationId: string | null;
     description: string;
     gmNotes: string;
     visibility: Visibility;

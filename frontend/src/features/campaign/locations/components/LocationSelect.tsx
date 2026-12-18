@@ -2,12 +2,12 @@ import { flattenTree, type LocationResponse } from "../types/location";
 
 interface Props {
     locations: LocationResponse[];
-    value: number | null;
-    onChange: (value: number | null) => void;
+    value: string | null;
+    onChange: (value: string | null) => void;
     /** Label of the "no location" option. */
     emptyLabel: string;
     /** Ids that can't be picked (a location's own subtree). */
-    exclude?: Set<number>;
+    exclude?: Set<string>;
     className?: string;
 }
 
@@ -16,7 +16,7 @@ export default function LocationSelect({ locations, value, onChange, emptyLabel,
     return (
         <select
             value={value ?? ""}
-            onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))}
+            onChange={e => onChange(e.target.value === "" ? null : e.target.value)}
             className={className}
         >
             <option value="">{emptyLabel}</option>

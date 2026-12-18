@@ -21,16 +21,16 @@ export const LOCATION_TYPE_LABELS: Record<LocationType, string> = {
 };
 
 export interface LocationNpc {
-    id: number;
+    id: string;
     name: string;
     status: NpcStatus;
 }
 
 export interface LocationResponse {
-    id: number;
-    campaignId: number;
+    id: string;
+    campaignId: string;
     /** Nearest ancestor the caller can see; null at the top level. */
-    parentId: number | null;
+    parentId: string | null;
     name: string;
     type: LocationType;
     description: string | null;
@@ -48,7 +48,7 @@ export interface LocationResponse {
 export interface LocationRequest {
     name: string;
     /** Null = top level. */
-    parentId: number | null;
+    parentId: string | null;
     type: LocationType;
     description: string;
     gmNotes: string;
@@ -56,9 +56,9 @@ export interface LocationRequest {
 }
 
 /** Children of each location id (key null = top level), keeping the server's alphabetical order. */
-export function childrenByParent(locations: LocationResponse[]): Map<number | null, LocationResponse[]> {
+export function childrenByParent(locations: LocationResponse[]): Map<string | null, LocationResponse[]> {
     const ids = new Set(locations.map(location => location.id));
-    const map = new Map<number | null, LocationResponse[]>();
+    const map = new Map<string | null, LocationResponse[]>();
 
     for (const location of locations) {
         // A parent missing from the list is treated as top level.
@@ -79,7 +79,7 @@ export function flattenTree(locations: LocationResponse[]): FlatLocation[] {
     const children = childrenByParent(locations);
     const result: FlatLocation[] = [];
 
-    const visit = (parentId: number | null, depth: number) => {
+    const visit = (parentId: string | null, depth: number) => {
         for (const location of children.get(parentId) ?? []) {
             result.push({ location, depth });
             visit(location.id, depth + 1);
@@ -91,9 +91,9 @@ export function flattenTree(locations: LocationResponse[]): FlatLocation[] {
 }
 
 /** The id itself plus every descendant: places a location can't be moved into. */
-export function selfAndDescendantIds(locations: LocationResponse[], id: number): Set<number> {
+export function selfAndDescendantIds(locations: LocationResponse[], id: string): Set<string> {
     const children = childrenByParent(locations);
-    const result = new Set<number>();
+    const result = new Set<string>();
     const stack = [id];
 
     while (stack.length > 0) {

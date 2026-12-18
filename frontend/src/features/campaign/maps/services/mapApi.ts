@@ -2,18 +2,18 @@ import { api } from "../../../../api/client";
 
 import type { CampaignMapResponse, UpdateMapRequest } from "../types/map";
 
-const base = (campaignId: number) => `/v1/campaigns/${campaignId}/maps`;
+const base = (campaignId: string) => `/v1/campaigns/${campaignId}/maps`;
 
-export async function getMaps(campaignId: number): Promise<CampaignMapResponse[]> {
+export async function getMaps(campaignId: string): Promise<CampaignMapResponse[]> {
     const response = await api.get<CampaignMapResponse[]>(base(campaignId));
     return response.data;
 }
 
 export async function uploadMap(
-    campaignId: number,
+    campaignId: string,
     file: File,
     name: string,
-    locationId: number | null,
+    locationId: string | null,
     onProgress?: (fraction: number) => void
 ): Promise<CampaignMapResponse> {
     const form = new FormData();
@@ -38,15 +38,15 @@ export async function uploadMap(
 }
 
 export async function updateMap(
-    campaignId: number,
-    mapId: number,
+    campaignId: string,
+    mapId: string,
     request: UpdateMapRequest
 ): Promise<CampaignMapResponse> {
     const response = await api.put<CampaignMapResponse>(`${base(campaignId)}/${mapId}`, request);
     return response.data;
 }
 
-export async function deleteMap(campaignId: number, mapId: number): Promise<void> {
+export async function deleteMap(campaignId: string, mapId: string): Promise<void> {
     await api.delete(`${base(campaignId)}/${mapId}`);
 }
 
@@ -54,7 +54,7 @@ export async function deleteMap(campaignId: number, mapId: number): Promise<void
  * The image as a blob. It needs the bearer token, so an <img src> can't load it directly;
  * callers make an object URL and revoke it when done.
  */
-export async function getMapImage(campaignId: number, mapId: number): Promise<Blob> {
+export async function getMapImage(campaignId: string, mapId: string): Promise<Blob> {
     const response = await api.get<Blob>(`${base(campaignId)}/${mapId}/image`, { responseType: "blob" });
     return response.data;
 }

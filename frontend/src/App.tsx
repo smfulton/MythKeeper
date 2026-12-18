@@ -39,8 +39,10 @@ export default function App() {
                                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                                 <Route path="/dashboard" element={<Dashboard />} />
                                 <Route path="/campaigns" element={<CampaignDashboard />} />
-                                <Route path="/campaigns/:id" element={<CampaignWorkspace />} />
-                                <Route path="/campaigns/:id/live" element={<LiveSessionPage />} />
+                                {/* :slug is the campaign's name, for reading only: see campaignPaths */}
+                                <Route path="/c/:campaignId/:slug?" element={<CampaignWorkspace />} />
+                                <Route path="/c/:campaignId/:slug/:section/:itemId" element={<CampaignWorkspace />} />
+                                <Route path="/c/:campaignId/:slug/live" element={<LiveSessionPage />} />
                                 <Route path="/characters" element={<MyCharacters />} />
                                 <Route path="/settings" element={<Settings />} />
                                 <Route path="*" element={<NotFound />} />

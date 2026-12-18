@@ -3,8 +3,8 @@ import type { Visibility } from "../../types/visibility";
 export type { Visibility };
 
 export interface GameSessionResponse {
-    id: number;
-    campaignId: number;
+    id: string;
+    campaignId: string;
     sessionNumber: number;
     title: string;
     /** ISO date (yyyy-mm-dd) or null. */

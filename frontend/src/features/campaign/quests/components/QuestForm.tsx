@@ -36,8 +36,8 @@ export default function QuestForm({ initial, npcs, locations, onSubmit, onCancel
     const [status, setStatus] = useState<QuestStatus>(initial?.status ?? "ACTIVE");
     const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? "PUBLIC");
     const [reward, setReward] = useState(initial?.reward ?? "");
-    const [giverNpcId, setGiverNpcId] = useState<number | null>(initial?.giverNpcId ?? null);
-    const [locationId, setLocationId] = useState<number | null>(initial?.locationId ?? null);
+    const [giverNpcId, setGiverNpcId] = useState<string | null>(initial?.giverNpcId ?? null);
+    const [locationId, setLocationId] = useState<string | null>(initial?.locationId ?? null);
     const [description, setDescription] = useState(initial?.description ?? "");
     const [gmNotes, setGmNotes] = useState(initial?.gmNotes ?? "");
     const [submitting, setSubmitting] = useState(false);
@@ -113,7 +113,7 @@ export default function QuestForm({ initial, npcs, locations, onSubmit, onCancel
                     <span className={labelText}>Given by</span>
                     <select
                         value={giverNpcId ?? ""}
-                        onChange={e => setGiverNpcId(e.target.value === "" ? null : Number(e.target.value))}
+                        onChange={e => setGiverNpcId(e.target.value === "" ? null : e.target.value)}
                         className={inputClass}
                     >
                         <option value="">{npcs.length > 0 ? "No one in particular" : "No NPCs yet"}</option>

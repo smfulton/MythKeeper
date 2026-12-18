@@ -47,19 +47,19 @@ export interface RollDetail {
 export interface SpeakerOption {
     kind: SpeakerKind;
     /** Null for USER. */
-    id: number | null;
+    id: string | null;
     name: string;
 }
 
 export interface SpeakAs {
     kind: SpeakerKind;
-    id: number | null;
+    id: string | null;
 }
 
 export interface LiveSessionResponse {
-    id: number;
-    campaignId: number;
-    gameSessionId: number;
+    id: string;
+    campaignId: string;
+    gameSessionId: string;
     sessionNumber: number;
     sessionTitle: string;
     startedByName: string | null;
@@ -72,15 +72,15 @@ export interface LiveSessionResponse {
 
 /** The map shown to the table; its picture is at /maps/{id}/image. */
 export interface LiveMapResponse {
-    id: number;
+    id: string;
     name: string;
     width: number;
     height: number;
 }
 
 export interface LiveMessageResponse {
-    id: number;
-    liveSessionId: number;
+    id: string;
+    liveSessionId: string;
     kind: LiveMessageKind;
     audience: LiveAudience;
     /** Null for system messages. */
@@ -118,18 +118,18 @@ export interface LiveEvent {
      * (deleted, or just hidden from players). CHARACTERS_CHANGED carries nothing: load them again.
      */
     type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "CHARACTERS_CHANGED" | "PING" | "VIEW";
-    campaignId: number;
+    campaignId: string;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
-    mapId?: number;
+    mapId?: string;
     tokens?: MapTokenResponse[];
-    removedTokenIds?: number[];
+    removedTokenIds?: string[];
     /** PING and VIEW: a point on a map (fractions 0..1); VIEW also has zoom (a multiple of "fit"). */
     signal?: LiveSignal;
 }
 
 export interface LiveSignal {
-    mapId: number;
+    mapId: string;
     x: number;
     y: number;
     zoom?: number;
