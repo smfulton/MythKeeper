@@ -22,7 +22,8 @@ public class PublicIdResolver {
         return entityManager
                 .createQuery("select e.id from " + entity.getSimpleName() + " e where e.publicId = :publicId", Long.class)
                 .setParameter("publicId", publicId)
-                .getResultStream()
+                .getResultList() // not a stream: that needs a transaction, and there is none yet
+                .stream()
                 .findFirst()
                 .orElse(UNKNOWN);
     }
