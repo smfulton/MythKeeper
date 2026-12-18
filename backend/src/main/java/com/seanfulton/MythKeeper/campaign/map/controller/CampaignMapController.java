@@ -28,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.map.dto.CampaignMapResponse;
+import com.seanfulton.MythKeeper.campaign.map.dto.MapGrid;
 import com.seanfulton.MythKeeper.campaign.map.dto.UpdateCampaignMapRequest;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.service.CampaignMapService;
@@ -112,6 +113,23 @@ public class CampaignMapController {
             Authentication authentication
     ) {
         return mapService.update(mapId, request, access(campaignId, authentication));
+    }
+
+    @Operation(summary = "Set the map's square grid: size, place, scale, snapping (OWNER/DM)")
+    @PutMapping("/{mapId}/grid")
+    public CampaignMapResponse setGrid(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
+            @Valid @RequestBody MapGrid grid,
+            Authentication authentication
+    ) {
+        return mapService.setGrid(mapId, grid, access(campaignId, authentication));
+    }
+
+    @Operation(summary = "Take the map's grid away (OWNER/DM)")
+    @DeleteMapping("/{mapId}/grid")
+    public CampaignMapResponse removeGrid(@PathVariable @PublicId(Campaign.class) Long campaignId, @PathVariable @PublicId(CampaignMap.class) Long mapId, Authentication authentication) {
+        return mapService.setGrid(mapId, null, access(campaignId, authentication));
     }
 
     @Operation(summary = "Delete a map and its image (OWNER/DM)")

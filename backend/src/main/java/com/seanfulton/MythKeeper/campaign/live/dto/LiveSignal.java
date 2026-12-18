@@ -4,7 +4,13 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * A ping or the GM's "look here": a point on a map and who sent it. Not stored. zoom is set only
- * for a view (a multiple of "fit to screen").
+ * for a view (a multiple of "fit to screen"); shape, toX and toY only for a measurement.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record LiveSignal(String mapId, double x, double y, Double zoom, String username, String name) {}
+public record LiveSignal(String mapId, double x, double y, Double zoom, String username, String name,
+                         MeasureShape shape, Double toX, Double toY) {
+
+    public LiveSignal(String mapId, double x, double y, Double zoom, String username, String name) {
+        this(mapId, x, y, zoom, username, name, null, null, null);
+    }
+}

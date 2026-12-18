@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -28,8 +29,10 @@ import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
 import com.seanfulton.MythKeeper.campaign.map.dto.CampaignMapResponse;
+import com.seanfulton.MythKeeper.campaign.map.dto.MapGrid;
 import com.seanfulton.MythKeeper.campaign.map.dto.UpdateCampaignMapRequest;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+import com.seanfulton.MythKeeper.campaign.map.entity.GridDiagonals;
 import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
 import com.seanfulton.MythKeeper.campaign.map.service.CampaignMapService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
@@ -188,6 +191,20 @@ class CampaignMapServiceTest {
         assertNull(map.locationId());
         assertThrows(ForbiddenException.class,
                 () -> service.update(5L, new UpdateCampaignMapRequest("x", null), access(CampaignRole.PLAYER)));
+    }
+
+    @Test
+    void setGrid_keepsTheOffsetInsideOneSquare_andTellsTheTable() {
+        CampaignMap existing = map(5L);
+        when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(existing));
+        when(mapRepository.saveAndFlush(existing)).thenReturn(existing);
+        MapGrid grid = new MapGrid(70.0, 150.0, -10.0, true, false, 1.5, " m ", GridDiagonals.ALTERNATE);
+
+        assertEquals(new MapGrid(70.0, 10.0, 60.0, true, false, 1.5, "m", GridDiagonals.ALTERNATE),
+                service.setGrid(5L, grid, access(CampaignRole.DM)).grid());
+        assertNull(service.setGrid(5L, null, access(CampaignRole.OWNER)).grid());
+        verify(liveSessionService, times(2)).mapChanged(existing);
+        assertThrows(ForbiddenException.class, () -> service.setGrid(5L, grid, access(CampaignRole.PLAYER)));
     }
 
     @Test

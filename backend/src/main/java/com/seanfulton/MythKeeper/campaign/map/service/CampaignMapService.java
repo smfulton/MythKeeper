@@ -13,6 +13,7 @@ import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
 import com.seanfulton.MythKeeper.campaign.map.dto.CampaignMapResponse;
+import com.seanfulton.MythKeeper.campaign.map.dto.MapGrid;
 import com.seanfulton.MythKeeper.campaign.map.dto.UpdateCampaignMapRequest;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
@@ -118,6 +119,21 @@ public class CampaignMapService {
         return toResponse(mapRepository.saveAndFlush(map));
     }
 
+    /** Sets the map's grid, or takes it away with null. */
+    @Transactional
+    public CampaignMapResponse setGrid(Long mapId, MapGrid grid, CampaignAccess access) {
+        access.requireOwnerOrDm();
+        CampaignMap map = find(mapId, access.campaign());
+        if (grid == null) {
+            map.setGridCell(null);
+        } else {
+            grid.applyTo(map);
+        }
+        CampaignMap saved = mapRepository.saveAndFlush(map);
+        liveSessionService.mapChanged(saved);
+        return toResponse(saved);
+    }
+
     @Transactional
     public void delete(Long mapId, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
@@ -189,6 +205,7 @@ public class CampaignMapService {
                 location == null ? null : location.getPublicId(),
                 location == null ? null : location.getName(),
                 createdBy == null ? null : (createdBy.getDisplayName() != null ? createdBy.getDisplayName() : createdBy.getUsername()),
+                MapGrid.of(map),
                 map.getCreatedAt(),
                 map.getUpdatedAt()
         );

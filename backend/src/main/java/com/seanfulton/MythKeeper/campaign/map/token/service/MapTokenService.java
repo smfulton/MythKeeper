@@ -145,10 +145,11 @@ public class MapTokenService {
                 if (name.length() + suffix.length() > 100) {
                     throw new BadRequestException("Name must be 100 characters or fewer");
                 }
+                double stepX = map.getGridCell() == null ? ENEMY_SPACING : map.getGridCell() / map.getWidth();
                 for (int i = 0; i < count; i++) {
-                    // Lay them out in rows of five beside the first one.
-                    double ex = clamp(x + (i % 5) * ENEMY_SPACING);
-                    double ey = clamp(y + (i / 5) * ENEMY_SPACING * map.getWidth() / map.getHeight());
+                    // Lay them out in rows of five beside the first one, a square apart.
+                    double ex = clamp(x + (i % 5) * stepX);
+                    double ey = clamp(y + (i / 5) * stepX * map.getWidth() / map.getHeight());
                     MapToken token = newToken(map, TokenKind.ENEMY, ex, ey, hidden, request.hp(), request.maxHp());
                     token.setName(count > 1 ? name + " " + (i + 1) : name);
                     created.add(token);

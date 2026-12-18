@@ -14,6 +14,8 @@ public record CampaignMapResponse(
         String locationId,
         String locationName,
         String createdByName,
+        /** Null when the map has no grid. */
+        MapGrid grid,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}

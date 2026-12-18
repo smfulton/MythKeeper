@@ -12,7 +12,7 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
  * tokens as this reader may see them (TOKEN_ADDED, TOKEN_MOVED, TOKEN_UPDATED) or the ids that are
  * gone for this reader (TOKEN_REMOVED: deleted, or hidden from players).
  * COMBAT_CHANGED carries the round and whose turn it is, as this reader may see it.
- * PING and VIEW carry a signal (a point on a map, not stored).
+ * PING, VIEW and MEASURE carry a signal (a point on a map, not stored).
  * Table events go to /topic/campaigns/{id}/live, everything else to each allowed user's /user/queue/live.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -62,6 +62,8 @@ public record LiveEvent(
         /** The campaign's characters changed (claimed, released, edited, ...): load them again. */
         CHARACTERS_CHANGED,
         PING,
-        VIEW
+        VIEW,
+        /** Someone measured a distance or an area. */
+        MEASURE
     }
 }

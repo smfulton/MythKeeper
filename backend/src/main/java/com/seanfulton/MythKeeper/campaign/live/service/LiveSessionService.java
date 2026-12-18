@@ -41,6 +41,7 @@ import com.seanfulton.MythKeeper.campaign.live.entity.LiveSession;
 import com.seanfulton.MythKeeper.campaign.live.entity.SpeakerKind;
 import com.seanfulton.MythKeeper.campaign.live.repository.LiveMessageRepository;
 import com.seanfulton.MythKeeper.campaign.live.repository.LiveSessionRepository;
+import com.seanfulton.MythKeeper.campaign.map.dto.MapGrid;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
@@ -224,6 +225,15 @@ public class LiveSessionService {
                     publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED,
                             map.getCampaign().getPublicId(), toResponse(session), null)));
                 });
+    }
+
+    /** Called after a map's grid changed: if the table is looking at it, every page redraws it. */
+    @Transactional
+    public void mapChanged(CampaignMap map) {
+        sessionRepository.findByCampaignAndEndedAtIsNull(map.getCampaign())
+                .filter(session -> session.getActiveMap() != null && session.getActiveMap().getId().equals(map.getId()))
+                .ifPresent(session -> publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED,
+                        map.getCampaign().getPublicId(), toResponse(session), null))));
     }
 
     /** Posts a system line to the table if a live session is running; otherwise does nothing. */
@@ -533,7 +543,7 @@ public class LiveSessionService {
                 startedBy == null ? null : name(startedBy),
                 session.getStartedAt(),
                 session.getEndedAt(),
-                map == null ? null : new LiveMapResponse(map.getPublicId(), map.getName(), map.getWidth(), map.getHeight())
+                map == null ? null : new LiveMapResponse(map.getPublicId(), map.getName(), map.getWidth(), map.getHeight(), MapGrid.of(map))
         );
     }
 

@@ -586,6 +586,20 @@ class LiveSessionServiceTest {
     }
 
     @Test
+    void mapChanged_tellsTheTable_onlyWhileShown() {
+        running();
+        com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap cave = map(5L, "Cave");
+        service.mapChanged(cave);
+        assertTrue(deliveries.isEmpty());
+
+        live.setActiveMap(cave);
+        cave.setGridCell(70.0);
+        service.mapChanged(cave);
+        assertEquals(LiveEvent.Type.MAP_CHANGED, lastDelivery().event().type());
+        assertEquals(70.0, lastDelivery().event().session().activeMap().grid().cell());
+    }
+
+    @Test
     void mapDeleted_whileShown_clearsIt_andTellsTheTable() {
         running();
         com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap cave = map(5L, "Cave");
