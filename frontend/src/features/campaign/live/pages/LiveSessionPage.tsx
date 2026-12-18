@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, ScanEye, Square, Undo2, Users } from "lucide-react";
+import { Box, Circle, Cone, Grid3x3, Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
@@ -8,8 +8,8 @@ import { usePageTitle } from "../../../../contexts/PageTitleContext";
 import { getCharacters } from "../../characters/services/characterApi";
 import type { PlayerCharacterResponse } from "../../characters/types/character";
 import { useMapImage } from "../../maps/hooks/useMapImage";
-import { getMaps } from "../../maps/services/mapApi";
-import type { CampaignMapResponse } from "../../maps/types/map";
+import { getMaps, setMapGrid } from "../../maps/services/mapApi";
+import type { CampaignMapResponse, MapGrid } from "../../maps/types/map";
 import { TOKEN_DRAG_TYPE, type CombatResponse, type MapTokenResponse, type TokenDragData, type TokenMove, type UpdateTokenRequest } from "../../maps/tokens/token";
 import { addTokens, getTokens, moveTokens, removeToken, restoreToken, updateToken } from "../../maps/tokens/tokenApi";
 import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startCombat } from "../../maps/tokens/combatApi";
@@ -19,23 +19,30 @@ import { getCampaign } from "../../services/campaignService";
 import { canManageCampaign, type CampaignResponse } from "../../types/campaign";
 
 import ChatDock from "../components/table/ChatDock";
+import FitLayer from "../components/table/FitLayer";
+import GridLayer from "../components/table/GridLayer";
+import GridPanel from "../components/table/GridPanel";
 import InitiativePanel from "../components/table/InitiativePanel";
 import MapPicker from "../components/table/MapPicker";
 import MapViewer, { type MapBox, type MapViewerHandle } from "../components/table/MapViewer";
+import MeasureLayer from "../components/table/MeasureLayer";
 import PingLayer from "../components/table/PingLayer";
 import TablePanel from "../components/table/TablePanel";
 import TokenLayer from "../components/table/TokenLayer";
 import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
-import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareView, showMap, startLiveSession } from "../services/liveApi";
+import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareMeasure, shareView, showMap, startLiveSession } from "../services/liveApi";
 import { useStoredFlag } from "../utils/storage";
 import { useCurrentSlug } from "../../hooks/useCurrentSlug";
 import { campaignPath } from "../../utils/campaignPaths";
-import { mergeMessages as merge, nextTokenId, nudge, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
+import { gridFromBox, snapCentre, type MapPoint } from "../utils/grid";
+import { mergeMessages as merge, nextTokenId, nudge, nudgeOnGrid, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
 import type {
     LiveEvent,
     LiveMapResponse,
+    LiveMeasure,
     LivePing,
     LiveStateResponse,
+    MeasureShape,
     SpeakAs,
     SpeakerOption
 } from "../types/live";
@@ -56,6 +63,17 @@ const UNDO_LIMIT = 20;
 /** How long a ping stays on screen (its animation is a little shorter). */
 const PING_MS = 2_500;
 
+/** How long someone else's measurement stays on screen. */
+const MEASURE_MS = 8_000;
+
+const MEASURE_TOOLS: { shape: MeasureShape; label: string; icon: typeof Ruler }[] = [
+    { shape: "RULER", label: "Ruler ( M )", icon: Ruler },
+    { shape: "CIRCLE", label: "Circle", icon: Circle },
+    { shape: "CONE", label: "Cone", icon: Cone },
+    { shape: "LINE", label: "Line", icon: Slash },
+    { shape: "CUBE", label: "Cube", icon: Box }
+];
+
 const CONNECTION_LABELS: Record<LiveConnection, { label: string; dot: string }> = {
     connecting: { label: "Connecting…", dot: "bg-amber-400" },
     connected: { label: "Live", dot: "bg-emerald-500" },
@@ -72,7 +90,7 @@ const toolButton = `
  * chat with dice in the bottom-right corner. The GM can open it between sessions to set maps and
  * tokens up. Shortcuts: F fit, + / - zoom, C chat, [ party panel, arrows move the selection,
  * Tab next token, Esc deselect, Delete remove (GM), Ctrl+Z undo (GM). Hold still on the map to ping;
- * the GM's L ("look here") moves everyone's view to theirs.
+ * the GM's L ("look here") moves everyone's view to theirs. M takes the ruler (on maps with a grid).
  */
 export default function LiveSessionPage() {
 
@@ -115,6 +133,13 @@ export default function LiveSessionPage() {
     const viewer = useRef<MapViewerHandle>(null);
 
     const [pings, setPings] = useState<LivePing[]>([]);
+    const [measures, setMeasures] = useState<LiveMeasure[]>([]);
+    /** The measuring tool in hand; dragging on the map then measures instead of panning. */
+    const [tool, setTool] = useState<MeasureShape | null>(null);
+    /** GM: the grid being set up, tagged with its map. */
+    const [gridDraft, setGridDraft] = useState<{ mapId: string; grid: MapGrid } | null>(null);
+    const [fitting, setFitting] = useState(false);
+    const [fitCount, setFitCount] = useState(3);
     const pingKey = useRef(0);
     const lastPing = useRef(0);
     /** "Gwen moved your view", shown for a moment. */
@@ -182,7 +207,7 @@ export default function LiveSessionPage() {
     const activeMap = session?.activeMap ?? null;
     const previewMap = preview == null ? null : maps.find(map => map.id === preview) ?? null;
     const viewedMap: LiveMapResponse | null = isGm && preview !== undefined
-        ? (previewMap && { id: previewMap.id, name: previewMap.name, width: previewMap.width, height: previewMap.height })
+        ? (previewMap && { id: previewMap.id, name: previewMap.name, width: previewMap.width, height: previewMap.height, grid: previewMap.grid })
         : activeMap;
     const viewedId = viewedMap?.id ?? null;
     const image = useMapImage(campaignId, viewedId);
@@ -218,6 +243,9 @@ export default function LiveSessionPage() {
         viewedIdRef.current = viewedId;
     }, [viewedId]);
     const canShareView = isGm && !!session && !!activeMap && viewedId === activeMap.id;
+    const draft = gridDraft && gridDraft.mapId === viewedId ? gridDraft.grid : null;
+    const grid = draft ?? viewedMap?.grid ?? null;
+    const activeTool = grid && !draft ? tool : null;
     const visiblePings = pings.filter(p => p.mapId === viewedId);
     const visibleSelection = new Set((tokens ?? []).filter(token => selected.has(token.id)).map(token => token.id));
 
@@ -234,6 +262,10 @@ export default function LiveSessionPage() {
         } else if (event.type === "MAP_CHANGED" && event.session) {
             const changed = event.session;
             setState(current => current?.session?.id === changed.id ? { ...current, session: changed } : current);
+            const shownMap = changed.activeMap;
+            if (shownMap) {
+                setMaps(current => current.map(map => map.id === shownMap.id ? { ...map, grid: shownMap.grid } : map));
+            }
             // A GM previewing the map that is now shown goes back to following the table.
             setPreview(current => (current === (changed.activeMap?.id ?? null) ? undefined : current));
         } else if (event.type === "CHARACTERS_CHANGED") {
@@ -242,6 +274,15 @@ export default function LiveSessionPage() {
             const shown: LivePing = { ...event.signal, key: ++pingKey.current };
             setPings(current => [...current.slice(-19), shown]);
             window.setTimeout(() => setPings(current => current.filter(p => p.key !== shown.key)), PING_MS);
+        } else if (event.type === "MEASURE" && event.signal?.shape) {
+            const { shape, toX = 0, toY = 0 } = event.signal;
+            if (event.signal.username === myUsername) {
+                return; // already on this screen
+            }
+            const shown: LiveMeasure = { ...event.signal, shape, toX, toY, key: ++pingKey.current };
+            // One per person: a new one replaces their last.
+            setMeasures(current => [...current.filter(m => m.username !== shown.username), shown]);
+            window.setTimeout(() => setMeasures(current => current.filter(m => m.key !== shown.key)), MEASURE_MS);
         } else if (event.type === "VIEW" && event.signal) {
             followView(event.signal.mapId, event.signal.x, event.signal.y, event.signal.zoom ?? 1, event.signal.username, event.signal.name);
         } else if (event.type === "COMBAT_CHANGED" && event.combat) {
@@ -284,6 +325,49 @@ export default function LiveSessionPage() {
             await ping(campaignId, viewedId, fx, fy);
         } catch (err) {
             fail(err, "Could not ping.");
+        }
+    }
+
+    async function handleMeasure(shape: MeasureShape, from: MapPoint, to: MapPoint) {
+        if (viewedId == null || (!session && !isGm)) {
+            return;
+        }
+        try {
+            await shareMeasure(campaignId, viewedId, shape, from, to);
+        } catch {
+            // It still shows on this screen; the others see the next one.
+        }
+    }
+
+    function toggleGridPanel() {
+        setFitting(false);
+        setGridDraft(draft || !viewedMap ? null : {
+            mapId: viewedMap.id,
+            grid: viewedMap.grid ?? {
+                cell: Math.max(8, Math.round(Math.min(viewedMap.width, viewedMap.height) / 14)),
+                offsetX: 0, offsetY: 0, visible: true, snap: true, distance: 5, unit: "ft", diagonals: "EQUAL"
+            }
+        });
+    }
+
+    async function handleSaveGrid(next: MapGrid | null) {
+        if (viewedId == null) {
+            return;
+        }
+        setBusy(true);
+        setActionError("");
+        try {
+            const saved = await setMapGrid(campaignId, viewedId, next);
+            setMaps(current => current.map(map => map.id === saved.id ? saved : map));
+            setState(current => current?.session?.activeMap?.id === saved.id
+                ? { ...current, session: { ...current.session, activeMap: { ...current.session.activeMap, grid: saved.grid } } }
+                : current);
+            setGridDraft(null);
+            setFitting(false);
+        } catch (err) {
+            fail(err, "Could not save the grid.");
+        } finally {
+            setBusy(false);
         }
     }
 
@@ -351,12 +435,21 @@ export default function LiveSessionPage() {
         }
     }
 
+    /** Where a new token goes: into a square if the grid snaps. */
+    function onGrid(point: { fx: number; fy: number }) {
+        if (!viewedMap || !grid?.snap) {
+            return point;
+        }
+        const { x, y } = snapCentre({ x: point.fx, y: point.fy }, 1, grid, viewedMap);
+        return { fx: x, fy: y };
+    }
+
     async function handlePlace(data: TokenDragData, at?: { fx: number; fy: number }) {
         if (viewedId == null) {
             return;
         }
         const mapId = viewedId;
-        const point = at ?? viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 };
+        const point = onGrid(at ?? viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 });
         setActionError("");
         try {
             const added = await addTokens(campaignId, mapId, { kind: data.kind, characterId: data.characterId, npcId: data.npcId, x: point.fx, y: point.fy });
@@ -372,7 +465,7 @@ export default function LiveSessionPage() {
             return "Pick a map first.";
         }
         const mapId = viewedId;
-        const point = viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 };
+        const point = onGrid(viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 });
         try {
             const added = await addTokens(campaignId, mapId, {
                 kind: "ENEMY", name, count, x: point.fx, y: point.fy, maxHp: maxHp ?? undefined, hidden
@@ -524,8 +617,14 @@ export default function LiveSessionPage() {
                 void handleShareView();
             } else if (key === "[") {
                 setPanelCollapsed(collapsed => !collapsed);
+            } else if (key === "m" && grid && !draft) {
+                setTool(current => current === "RULER" ? null : "RULER");
             } else if (key === "escape") {
-                setSelected(new Set());
+                if (activeTool) {
+                    setTool(null);
+                } else {
+                    setSelected(new Set());
+                }
             } else if (key === "tab" && list.length > 0) {
                 const next = nextTokenId(list, chosen.length > 0 ? chosen[chosen.length - 1].id : null, event.shiftKey);
                 if (next != null) {
@@ -534,7 +633,10 @@ export default function LiveSessionPage() {
             } else if ((key === "delete" || key === "backspace") && isGm && chosen.length > 0) {
                 void handleRemove(chosen.map(token => token.id));
             } else if (key.startsWith("arrow") && chosen.length > 0) {
-                void handleMoveEnd(nudge(chosen.filter(canMove), key, event.shiftKey));
+                const movable = chosen.filter(canMove);
+                void handleMoveEnd(grid?.snap && viewedMap
+                    ? nudgeOnGrid(movable, key, event.shiftKey, grid, viewedMap)
+                    : nudge(movable, key, event.shiftKey));
             } else {
                 return;
             }
@@ -689,6 +791,31 @@ export default function LiveSessionPage() {
                                     <Undo2 size={16} />
                                 </button>
                             )}
+                            {viewedMap.grid && !draft && MEASURE_TOOLS.map(({ shape, label, icon: Icon }) => (
+                                <button
+                                    key={shape}
+                                    type="button"
+                                    onClick={() => setTool(current => current === shape ? null : shape)}
+                                    aria-pressed={tool === shape}
+                                    aria-label={`Measure: ${label}`}
+                                    title={`Measure: ${label}. Drag on the map; Esc puts it away`}
+                                    className={`${toolButton} ${tool === shape ? "ring-2 ring-indigo-500" : ""}`}
+                                >
+                                    <Icon size={16} />
+                                </button>
+                            ))}
+                            {isGm && (
+                                <button
+                                    type="button"
+                                    onClick={toggleGridPanel}
+                                    aria-pressed={!!draft}
+                                    aria-label="Set up the grid"
+                                    title="Set up the grid"
+                                    className={`${toolButton} ${draft ? "ring-2 ring-indigo-500" : ""}`}
+                                >
+                                    <Grid3x3 size={16} />
+                                </button>
+                            )}
                             {canShareView && (
                                 <button
                                     type="button"
@@ -790,6 +917,22 @@ export default function LiveSessionPage() {
                         </div>
                     )}
 
+                    {isGm && draft && viewedMap && (
+                        <GridPanel
+                            draft={draft}
+                            onDraft={next => setGridDraft({ mapId: viewedMap.id, grid: next })}
+                            fitting={fitting}
+                            fitCount={fitCount}
+                            onFitCount={setFitCount}
+                            onFit={() => setFitting(value => !value)}
+                            hasGrid={!!viewedMap.grid}
+                            busy={busy}
+                            onSave={() => void handleSaveGrid(draft)}
+                            onRemove={() => void handleSaveGrid(null)}
+                            onClose={toggleGridPanel}
+                        />
+                    )}
+
                     {viewNotice && (
                         <div className="pointer-events-none absolute left-1/2 top-10 z-10 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-1 text-xs font-medium text-white shadow" role="status">
                             {viewNotice}
@@ -812,6 +955,9 @@ export default function LiveSessionPage() {
                             dropType={TOKEN_DRAG_TYPE}
                             overlay={scale => tokens && (
                                 <>
+                                {grid && (grid.visible || draft) && (
+                                    <GridLayer grid={grid} width={viewedMap.width} height={viewedMap.height} scale={scale} />
+                                )}
                                 <TokenLayer
                                     tokens={tokens}
                                     width={viewedMap.width}
@@ -822,8 +968,37 @@ export default function LiveSessionPage() {
                                     onSelect={handleSelect}
                                     onMoveEnd={moves => void handleMoveEnd(moves)}
                                     pulse={pulse}
+                                    grid={grid}
                                     actingId={campaign.initiativeEnabled ? combat?.turnTokenId ?? null : null}
                                 />
+                                {grid && (
+                                    <MeasureLayer
+                                        // A fresh layer per tool, so an old shape never comes back.
+                                        key={activeTool ?? "none"}
+                                        grid={grid}
+                                        width={viewedMap.width}
+                                        height={viewedMap.height}
+                                        scale={scale}
+                                        tool={activeTool}
+                                        shared={measures.filter(m => m.mapId === viewedId)}
+                                        myUsername={myUsername}
+                                        onMeasure={(shape, from, to) => void handleMeasure(shape, from, to)}
+                                    />
+                                )}
+                                {draft && fitting && (
+                                    <FitLayer
+                                        width={viewedMap.width}
+                                        height={viewedMap.height}
+                                        scale={scale}
+                                        onBox={(a, b) => {
+                                            const fit = gridFromBox(a, b, fitCount, viewedMap);
+                                            if (fit) {
+                                                setGridDraft({ mapId: viewedMap.id, grid: { ...draft, ...fit } });
+                                                setFitting(false);
+                                            }
+                                        }}
+                                    />
+                                )}
                                 <PingLayer pings={visiblePings} width={viewedMap.width} height={viewedMap.height} scale={scale} />
                                 </>
                             )}

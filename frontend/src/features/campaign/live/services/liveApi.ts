@@ -1,6 +1,7 @@
 import { api } from "../../../../api/client";
 
-import type { LiveMessageResponse, LiveSessionResponse, LiveStateResponse, SpeakAs, SpeakerOption } from "../types/live";
+import type { LiveMessageResponse, LiveSessionResponse, LiveStateResponse, MeasureShape, SpeakAs, SpeakerOption } from "../types/live";
+import type { MapPoint } from "../utils/grid";
 
 const base = (campaignId: string) => `/v1/campaigns/${campaignId}/live`;
 
@@ -47,6 +48,11 @@ export async function showMap(campaignId: string, mapId: string | null): Promise
 /** Pings a point (fractions 0..1) on a map. Answered with 429 when too often. */
 export async function ping(campaignId: string, mapId: string, x: number, y: number): Promise<void> {
     await api.post(`/v1/campaigns/${campaignId}/live/ping`, { mapId, x, y });
+}
+
+/** Shows a measurement to whoever a ping on that map would reach. */
+export async function shareMeasure(campaignId: string, mapId: string, shape: MeasureShape, from: MapPoint, to: MapPoint): Promise<void> {
+    await api.post(`/v1/campaigns/${campaignId}/live/measure`, { mapId, shape, x: from.x, y: from.y, toX: to.x, toY: to.y });
 }
 
 /** GM: moves everyone's view of the shown map to this point and zoom (a multiple of "fit"). */

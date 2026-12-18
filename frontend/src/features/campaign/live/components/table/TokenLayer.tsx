@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 
 import { TOKEN_COLORS, type MapTokenResponse, type TokenMove } from "../../../maps/tokens/token";
+import type { MapGrid } from "../../../maps/types/map";
+import { snapCentre } from "../../utils/grid";
 
 interface Props {
     tokens: MapTokenResponse[];
@@ -16,6 +18,8 @@ interface Props {
     onMoveEnd: (moves: TokenMove[]) => void;
     /** A token to flash (picked in the panel); the key restarts the flash. */
     pulse: { id: string; key: number } | null;
+    /** Sets the tokens' size, and where they land when it snaps. */
+    grid: MapGrid | null;
     /** The token whose turn it is. */
     actingId: string | null;
 }
@@ -23,7 +27,7 @@ interface Props {
 /** Smallest a token may look on screen, in pixels. */
 const MIN_SCREEN_SIZE = 22;
 
-/** Token diameter in map pixels for size 1 (until maps get a grid). */
+/** Token diameter in map pixels for size 1 on a map without a grid. */
 function tokenUnit(width: number, height: number): number {
     return Math.max(16, Math.min(width, height) / 14);
 }
@@ -53,11 +57,12 @@ function describe(token: MapTokenResponse): string {
  * tokens move together); a press without a drag selects (Shift adds to the selection). The new
  * place shows at once and is saved on drop.
  */
-export default function TokenLayer({ tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, actingId }: Props) {
+export default function TokenLayer({ tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, actingId }: Props) {
     const drag = useRef<{ startX: number; startY: number; ids: string[]; moved: boolean; additive: boolean; tokenId: string } | null>(null);
     const [offset, setOffset] = useState<{ ids: Set<string>; dx: number; dy: number } | null>(null);
 
-    const unit = tokenUnit(width, height);
+    // A little smaller than its squares, so the lines stay visible.
+    const unit = grid ? grid.cell * 0.92 : tokenUnit(width, height);
 
     function onPointerDown(event: React.PointerEvent<HTMLButtonElement>, token: MapTokenResponse) {
         if (event.button !== 0 && event.pointerType === "mouse") {
@@ -108,12 +113,14 @@ export default function TokenLayer({ tokens, width, height, scale, selected, can
         } else if (offset && current.ids.length > 0 && event.type !== "pointercancel") {
             const moves = tokens
                 .filter(token => offset.ids.has(token.id))
-                .map(token => ({
-                    id: token.id,
-                    x: Math.min(1, Math.max(0, token.x + offset.dx / width)),
-                    y: Math.min(1, Math.max(0, token.y + offset.dy / height)),
-                    version: token.version
-                }));
+                .map(token => {
+                    const place = {
+                        x: Math.min(1, Math.max(0, token.x + offset.dx / width)),
+                        y: Math.min(1, Math.max(0, token.y + offset.dy / height))
+                    };
+                    const snapped = grid?.snap && !event.altKey ? snapCentre(place, token.size, grid, { width, height }) : place;
+                    return { id: token.id, ...snapped, version: token.version };
+                });
             onMoveEnd(moves);
         }
         setOffset(null);

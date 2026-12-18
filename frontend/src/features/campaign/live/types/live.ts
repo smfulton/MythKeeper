@@ -1,3 +1,4 @@
+import type { MapGrid } from "../../maps/types/map";
 import type { CombatResponse, MapTokenResponse } from "../../maps/tokens/token";
 
 export type LiveMessageKind = "CHAT" | "EMOTE" | "ROLL" | "PRIVATE_NOTE" | "PUBLIC_NOTE" | "DM_NOTE" | "SYSTEM";
@@ -76,7 +77,10 @@ export interface LiveMapResponse {
     name: string;
     width: number;
     height: number;
+    grid: MapGrid | null;
 }
+
+export type MeasureShape = "RULER" | "CONE" | "CIRCLE" | "LINE" | "CUBE";
 
 export interface LiveMessageResponse {
     id: string;
@@ -117,7 +121,7 @@ export interface LiveEvent {
      * carry mapId and the tokens as this user may see them; TOKEN_REMOVED carries removedTokenIds
      * (deleted, or just hidden from players). CHARACTERS_CHANGED carries nothing: load them again.
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "CHARACTERS_CHANGED" | "PING" | "VIEW";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "CHARACTERS_CHANGED" | "PING" | "VIEW" | "MEASURE";
     campaignId: string;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
@@ -137,6 +141,18 @@ export interface LiveSignal {
     zoom?: number;
     username: string;
     name: string;
+    /** MEASURE only: from x, y to toX, toY. */
+    shape?: MeasureShape;
+    toX?: number;
+    toY?: number;
+}
+
+/** A measurement on screen, with a key to tell repeats apart. */
+export interface LiveMeasure extends LiveSignal {
+    shape: MeasureShape;
+    toX: number;
+    toY: number;
+    key: number;
 }
 
 /** A ping on screen: a signal plus a key to tell repeats apart. */

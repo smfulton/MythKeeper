@@ -1,6 +1,6 @@
 import { api } from "../../../../api/client";
 
-import type { CampaignMapResponse, UpdateMapRequest } from "../types/map";
+import type { CampaignMapResponse, MapGrid, UpdateMapRequest } from "../types/map";
 
 const base = (campaignId: string) => `/v1/campaigns/${campaignId}/maps`;
 
@@ -44,6 +44,12 @@ export async function updateMap(
 ): Promise<CampaignMapResponse> {
     const response = await api.put<CampaignMapResponse>(`${base(campaignId)}/${mapId}`, request);
     return response.data;
+}
+
+/** Sets the map's grid, or takes it away with null. */
+export async function setMapGrid(campaignId: string, mapId: string, grid: MapGrid | null): Promise<CampaignMapResponse> {
+    const url = `${base(campaignId)}/${mapId}/grid`;
+    return (grid ? await api.put<CampaignMapResponse>(url, grid) : await api.delete<CampaignMapResponse>(url)).data;
 }
 
 export async function deleteMap(campaignId: string, mapId: string): Promise<void> {
