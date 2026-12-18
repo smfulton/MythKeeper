@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
+import { Eye, EyeOff, Lock, RotateCcw, Trash2, Unlock, X } from "lucide-react";
 
 import { COMMON_CONDITIONS, type MapTokenResponse, type UpdateTokenRequest } from "../../../maps/tokens/token";
+import CreatureSizeSelect from "../../../components/CreatureSizeSelect";
+import { GARGANTUAN_SQUARES, sizeLabel, squaresOf } from "../../../types/creatureSize";
 import { timedCondition, withCondition } from "../../utils/initiative";
 
 interface Props {
@@ -14,6 +16,7 @@ interface Props {
 }
 
 const small = "rounded border border-zinc-300 px-1.5 py-0.5 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+const sizeInput = "rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 const numberInput = "w-14 rounded border border-zinc-300 bg-white px-1 py-0.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
 /** Inline controls for the selected token: HP, conditions, hide, lock, size, remove (GM); conditions (own token). */
@@ -25,6 +28,8 @@ export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: 
     const [maxHp, setMaxHp] = useState(token.maxHp?.toString() ?? "");
 
     const canEditConditions = isGm || isOwn;
+    const normal = token.normalSize;
+    const resized = normal != null && (token.creatureSize !== normal || token.size !== squaresOf(normal));
 
     function addCondition(name: string) {
         const clean = name.trim();
@@ -164,14 +169,28 @@ export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: 
                     </button>
                     <label className="flex items-center gap-1 text-zinc-500">
                         Size
+                        <CreatureSizeSelect value={token.creatureSize} onChange={creatureSize => onUpdate({ creatureSize })} className={sizeInput} />
+                    </label>
+                    {token.creatureSize === "GARGANTUAN" && (
                         <select
                             value={token.size}
-                            onChange={e => onUpdate({ size: Number(e.target.value) })}
-                            className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            onChange={e => onUpdate({ creatureSize: "GARGANTUAN", size: Number(e.target.value) })}
+                            aria-label="How wide it is"
+                            className={sizeInput}
                         >
-                            {[1, 2, 3, 4, 5, 6].map(size => <option key={size} value={size}>{size}</option>)}
+                            {GARGANTUAN_SQUARES.map(size => <option key={size} value={size}>{size * 5} ft</option>)}
                         </select>
-                    </label>
+                    )}
+                    {resized && (
+                        <button
+                            type="button"
+                            onClick={() => onUpdate({ creatureSize: normal })}
+                            className={`${small} flex items-center gap-1`}
+                            title={`Back to normal size (${sizeLabel(normal)})`}
+                        >
+                            <RotateCcw size={12} /> Normal size
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={onRemove}

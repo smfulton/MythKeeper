@@ -2,6 +2,8 @@ package com.seanfulton.MythKeeper.campaign.character.dto;
 
 import java.time.LocalDateTime;
 
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
+
 import lombok.Builder;
 import lombok.Getter;
 
@@ -22,6 +24,8 @@ public class PlayerCharacterResponse {
     private String className;
 
     private Integer level;
+
+    private CreatureSize creatureSize;
 
     private String description;
 

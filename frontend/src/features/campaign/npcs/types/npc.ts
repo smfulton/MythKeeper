@@ -1,3 +1,4 @@
+import type { CreatureSize } from "../../types/creatureSize";
 import type { Visibility } from "../../types/visibility";
 
 export type NpcStatus = "ALIVE" | "DEAD" | "UNKNOWN";
@@ -14,6 +15,8 @@ export interface NpcResponse {
     name: string;
     title: string | null;
     status: NpcStatus;
+    /** New tokens start with it. */
+    creatureSize: CreatureSize;
     /** Null when unset, or when the location is GM-only and the caller is a player. */
     locationId: string | null;
     locationName: string | null;
@@ -32,6 +35,7 @@ export interface NpcRequest {
     name: string;
     title: string;
     status: NpcStatus;
+    creatureSize: CreatureSize;
     /** Null = no location. */
     locationId: string | null;
     description: string;

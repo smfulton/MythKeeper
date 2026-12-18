@@ -2,6 +2,7 @@ import { MapPin, Pencil, Trash2 } from "lucide-react";
 
 import ExpandableText from "../../components/ExpandableText";
 import { GmNotes, GmOnlyBadge } from "../../components/GmOnly";
+import { sizeLabel } from "../../types/creatureSize";
 import { NPC_STATUS_LABELS, type NpcResponse, type NpcStatus } from "../types/npc";
 
 interface Props {
@@ -58,6 +59,11 @@ export default function NpcCard({ npc, onEdit, onDelete }: Props) {
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClass[npc.status]}`}>
                     {NPC_STATUS_LABELS[npc.status]}
                 </span>
+                {npc.creatureSize !== "MEDIUM" && (
+                    <span className="rounded-full bg-zinc-500/15 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        {sizeLabel(npc.creatureSize)}
+                    </span>
+                )}
                 {npc.visibility === "GM_ONLY" && <GmOnlyBadge />}
             </div>
 

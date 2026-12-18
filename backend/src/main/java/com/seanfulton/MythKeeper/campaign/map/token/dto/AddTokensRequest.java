@@ -1,6 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.map.token.dto;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
@@ -10,7 +11,8 @@ import jakarta.validation.constraints.NotNull;
 /**
  * Places a token: a character (PC + characterId), an NPC (NPC + npcId), or enemies (ENEMY + name,
  * with count 1..20: "Goblin" × 3 makes Goblin 1, Goblin 2 and Goblin 3). x and y are fractions of
- * the map (0..1); further enemies are laid out beside the first.
+ * the map (0..1); further enemies are laid out beside the first. {@code creatureSize} is for enemies
+ * (the default is Medium); characters and NPCs bring their own.
  */
 public record AddTokensRequest(
         @NotNull(message = "Kind is required") TokenKind kind,
@@ -22,5 +24,6 @@ public record AddTokensRequest(
         double y,
         Integer hp,
         Integer maxHp,
-        Boolean hidden
+        Boolean hidden,
+        CreatureSize creatureSize
 ) {}

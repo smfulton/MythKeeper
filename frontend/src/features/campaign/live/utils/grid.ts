@@ -12,21 +12,57 @@ export interface MapSize {
     height: number;
 }
 
-/** The nearest centre for something `size` squares wide: the middle of a square, or a corner for even sizes. */
+/**
+ * How many of this grid's squares a token covers along each side. Token sizes count 5 ft squares, so
+ * a size 1 token covers half of a 10 ft square. With a unit we don't know, a square is one size 1 token.
+ */
+export function gridSquares(size: number, grid: MapGrid): number {
+    const unit = grid.unit.trim().toLowerCase();
+    const usual = /^(ft|foot|feet|')\.?$/.test(unit) ? 5 : /^(m|met(er|re)s?)\.?$/.test(unit) ? 1.5 : null;
+    return usual == null ? size : size * usual / grid.distance;
+}
+
+/** Where centres go, in squares: every `step`, starting `first` from a square's corner. */
+function centres(squares: number): { step: number; first: number } {
+    if (squares < 1) {
+        // As many side by side as fit in one square.
+        const fit = Math.floor(1 / squares + 1e-6);
+        return { step: 1 / fit, first: 1 / fit / 2 };
+    }
+    const taken = Math.ceil(squares * 2 - 1e-6) / 2;
+    return taken % 1 !== 0 ? { step: 0.5, first: 0.25 } : { step: 1, first: taken % 2 === 1 ? 0.5 : 0 };
+}
+
+/**
+ * The nearest centre for a token of this size (see gridSquares): the middle of a square when it covers an
+ * odd number, a corner when even, its part of a square when smaller, and half squares in between.
+ */
 export function snapCentre(point: MapPoint, size: number, grid: MapGrid, map: MapSize): MapPoint {
-    const half = size % 2 === 1 ? grid.cell / 2 : 0;
+    const place = centres(gridSquares(size, grid));
+    const step = place.step * grid.cell;
+    const half = place.first * grid.cell;
     const snap = (fraction: number, length: number, offset: number) => {
         const first = offset + half;
-        let place = first + Math.round((fraction * length - first) / grid.cell) * grid.cell;
+        let place = first + Math.round((fraction * length - first) / step) * step;
         // Stay on the map, unless the map is smaller than a square.
         if (place < 0) {
-            place += grid.cell;
+            place += step;
         } else if (place > length) {
-            place -= grid.cell;
+            place -= step;
         }
         return Math.min(1, Math.max(0, place / length));
     };
     return { x: snap(point.x, map.width, grid.offsetX), y: snap(point.y, map.height, grid.offsetY) };
+}
+
+/**
+ * Where a token goes when it changes to this size: the nearest fitting place. Between odd and even
+ * sizes several are equally near; even ones take the corner after the point and odd ones the
+ * square before it, so a token that fills whole squares ends where it began when it shrinks back.
+ */
+export function snapResized(point: MapPoint, size: number, grid: MapGrid, map: MapSize): MapPoint {
+    const lean = (centres(gridSquares(size, grid)).first === 0 ? 0.01 : -0.01) * grid.cell;
+    return snapCentre({ x: point.x + lean / map.width, y: point.y + lean / map.height }, size, grid, map);
 }
 
 /** The nearest corner, edge middle or centre of a square: where an area may start. */

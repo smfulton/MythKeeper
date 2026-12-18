@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -18,6 +19,7 @@ import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
@@ -49,7 +51,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Tokens on a map. The GM places, hides, locks and removes them and may move any unlocked token;
- * a player may move only their own character's unlocked token, and set its conditions.
+ * a player may move only their own character's unlocked token, and set its conditions. A token
+ * starts at its character's or NPC's size and keeps its own from then on.
  *
  * Who sees what: the GM sees every token with its HP. Players see a map's tokens only while that
  * map is shown in the running live session; hidden tokens are never sent to them, and HP numbers
@@ -115,6 +118,7 @@ public class MapTokenService {
                 }
                 MapToken token = newToken(map, TokenKind.PC, x, y, hidden, request.hp(), request.maxHp());
                 token.setCharacter(character);
+                resize(token, character.getCreatureSize(), null);
                 created.add(token);
             }
             case NPC -> {
@@ -130,6 +134,7 @@ public class MapTokenService {
                 MapToken token = newToken(map, TokenKind.NPC, x, y, hidden || npc.getVisibility() == Visibility.GM_ONLY,
                         request.hp(), request.maxHp());
                 token.setNpc(npc);
+                resize(token, npc.getCreatureSize(), null);
                 created.add(token);
             }
             case ENEMY -> {
@@ -145,13 +150,17 @@ public class MapTokenService {
                 if (name.length() + suffix.length() > 100) {
                     throw new BadRequestException("Name must be 100 characters or fewer");
                 }
-                double stepX = map.getGridCell() == null ? ENEMY_SPACING : map.getGridCell() / map.getWidth();
+                CreatureSize size = request.creatureSize() == null ? CreatureSize.MEDIUM : request.creatureSize();
+                double square = map.getGridCell() == null ? ENEMY_SPACING : map.getGridCell() / map.getWidth();
+                double stepX = square * spacing(size, map);
                 for (int i = 0; i < count; i++) {
-                    // Lay them out in rows of five beside the first one, a square apart.
+                    // Lay them out in rows of five beside the first one, as far apart as they are wide.
                     double ex = clamp(x + (i % 5) * stepX);
                     double ey = clamp(y + (i / 5) * stepX * map.getWidth() / map.getHeight());
                     MapToken token = newToken(map, TokenKind.ENEMY, ex, ey, hidden, request.hp(), request.maxHp());
                     token.setName(count > 1 ? name + " " + (i + 1) : name);
+                    token.setEnemyNormalSize(size);
+                    resize(token, size, null);
                     created.add(token);
                 }
             }
@@ -220,7 +229,7 @@ public class MapTokenService {
                 throw new ForbiddenException("You can only change your own character's token");
             }
             boolean onlyConditions = request.name() == null && request.hidden() == null && request.locked() == null
-                    && request.size() == null && request.rotation() == null && request.hp() == null
+                    && request.creatureSize() == null && request.size() == null && request.rotation() == null && request.hp() == null
                     && request.maxHp() == null && request.clearHp() == null
                     && request.initiative() == null && request.clearInitiative() == null;
             if (!onlyConditions) {
@@ -246,11 +255,8 @@ public class MapTokenService {
         if (request.locked() != null) {
             token.setLocked(request.locked());
         }
-        if (request.size() != null) {
-            if (request.size() < 1 || request.size() > 6) {
-                throw new BadRequestException("Size must be 1 to 6");
-            }
-            token.setSize(request.size());
+        if (request.creatureSize() != null || request.size() != null) {
+            resize(token, request.creatureSize() != null ? request.creatureSize() : token.getCreatureSize(), request.size());
         }
         if (request.rotation() != null) {
             token.setRotation(Math.floorMod(request.rotation(), 360));
@@ -330,9 +336,6 @@ public class MapTokenService {
             throw new ConflictException("That token can't be put back (its number is in use or was reset)");
         }
         checkHp(request.hp(), request.maxHp());
-        if (request.size() < 1 || request.size() > 6) {
-            throw new BadRequestException("Size must be 1 to 6");
-        }
 
         MapToken token = new MapToken();
         token.setMap(map);
@@ -361,11 +364,12 @@ public class MapTokenService {
                     throw new BadRequestException("Name must be 1 to 100 characters");
                 }
                 token.setName(name);
+                token.setEnemyNormalSize(request.normalSize() != null ? request.normalSize() : request.creatureSize());
             }
         }
         token.setX(clamp(request.x()));
         token.setY(clamp(request.y()));
-        token.setSize(request.size());
+        resize(token, request.creatureSize(), request.size());
         token.setRotation(Math.floorMod(request.rotation(), 360));
         token.setHidden(request.hidden());
         token.setLocked(request.locked());
@@ -397,7 +401,23 @@ public class MapTokenService {
      */
     @Transactional
     public void characterOwnerChanged(PlayerCharacter character) {
-        for (MapToken token : tokenRepository.findByCharacter(character)) { // at most one per map
+        sendAgain(tokenRepository.findByCharacter(character));
+    }
+
+    /** Called after a character's size changes: its tokens keep theirs, but their normal size is another. */
+    @Transactional
+    public void characterSizeChanged(PlayerCharacter character) {
+        sendAgain(tokenRepository.findByCharacter(character));
+    }
+
+    /** Called after an NPC's size changes, for the same reason. */
+    @Transactional
+    public void npcSizeChanged(Npc npc) {
+        sendAgain(tokenRepository.findByNpc(npc));
+    }
+
+    private void sendAgain(List<MapToken> tokens) {
+        for (MapToken token : tokens) { // at most one per map
             token.bumpVersion();
             MapToken saved = tokenRepository.save(token);
             // "Was hidden before" for a hidden token, so players hear nothing about it.
@@ -541,6 +561,33 @@ public class MapTokenService {
                 && Objects.equals(token.getCharacter().getOwner().getId(), user.getId());
     }
 
+    /**
+     * How far apart, in this map's squares, tokens of a size stand side by side: a Medium one takes half of
+     * a 10 ft square. The same rules as gridSquares and centres in the page's grid.ts, so they line up.
+     */
+    private static double spacing(CreatureSize size, CampaignMap map) {
+        if (map.getGridCell() == null) {
+            return size.squares();
+        }
+        String unit = map.getGridUnit().strip().toLowerCase(Locale.ROOT);
+        double usual = unit.matches("(ft|foot|feet|')\\.?") ? 5
+                : unit.matches("(m|met(er|re)s?)\\.?") ? 1.5
+                : map.getGridDistance();
+        double squares = size.squares() * usual / map.getGridDistance();
+        return squares < 1 ? 1 / Math.floor(1 / squares + 1e-6) : Math.ceil(squares * 2 - 1e-6) / 2;
+    }
+
+    /** {@code squares} null: the usual number for that size. */
+    private static void resize(MapToken token, CreatureSize size, Double squares) {
+        double chosen = squares == null ? size.squares() : squares;
+        if (!size.allows(chosen)) {
+            throw new BadRequestException(size == CreatureSize.GARGANTUAN
+                    ? "A Gargantuan token is 4 to " + CreatureSize.MAX_SQUARES + " squares wide"
+                    : "That size doesn't take up that many squares");
+        }
+        token.resize(size, chosen);
+    }
+
     static void checkInitiative(int initiative) {
         if (initiative < -MAX_INITIATIVE || initiative > MAX_INITIATIVE) {
             throw new BadRequestException("Initiative must be between -" + MAX_INITIATIVE + " and " + MAX_INITIATIVE);
@@ -652,7 +699,9 @@ public class MapTokenService {
                 owner,
                 token.getX(),
                 token.getY(),
+                token.getCreatureSize(),
                 token.getSize(),
+                gm ? token.normalSize() : null,
                 token.getRotation(),
                 token.isHidden(),
                 token.isLocked(),

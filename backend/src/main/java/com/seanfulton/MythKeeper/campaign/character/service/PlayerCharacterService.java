@@ -19,6 +19,7 @@ import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRe
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
@@ -99,6 +100,7 @@ public class PlayerCharacterService {
         character.setRace(blankToNull(request.getRace()));
         character.setClassName(blankToNull(request.getClassName()));
         character.setLevel(request.getLevel() == null ? 1 : request.getLevel());
+        character.setCreatureSize(request.getCreatureSize() == null ? CreatureSize.MEDIUM : request.getCreatureSize());
         character.setDescription(blankToNull(request.getDescription()));
 
         return changed(repository.save(character), user, role);
@@ -164,8 +166,16 @@ public class PlayerCharacterService {
         character.setClassName(blankToNull(request.getClassName()));
         character.setLevel(request.getLevel());
         character.setDescription(blankToNull(request.getDescription()));
+        boolean resized = request.getCreatureSize() != null && request.getCreatureSize() != character.getCreatureSize();
+        if (resized) {
+            character.setCreatureSize(request.getCreatureSize());
+        }
 
-        return changed(repository.saveAndFlush(character), user, role);
+        PlayerCharacter saved = repository.saveAndFlush(character);
+        if (resized) {
+            tokenService.characterSizeChanged(saved);
+        }
+        return changed(saved, user, role);
     }
 
     @Transactional
@@ -457,6 +467,7 @@ public class PlayerCharacterService {
                 .race(character.getRace())
                 .className(character.getClassName())
                 .level(character.getLevel())
+                .creatureSize(character.getCreatureSize())
                 .description(character.getDescription())
                 .claimStatus(owner != null ? ClaimStatus.CLAIMED
                         : requestedBy != null ? ClaimStatus.PENDING : ClaimStatus.UNCLAIMED)

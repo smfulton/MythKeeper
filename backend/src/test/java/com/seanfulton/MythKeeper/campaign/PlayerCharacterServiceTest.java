@@ -35,6 +35,7 @@ import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterServi
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
@@ -148,6 +149,25 @@ class PlayerCharacterServiceTest {
 
         assertEquals("Gimli", response.getName());
         assertEquals(4, response.getLevel());
+    }
+
+    @Test
+    void size_startsMedium_andItsPlayerCanChangeIt() {
+        PlayerCharacter character = character(5L, alice);
+        when(repository.lockByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(character));
+        when(repository.saveAndFlush(character)).thenReturn(character);
+
+        UpdatePlayerCharacterRequest request = update("Thorin", 3);
+        assertEquals(CreatureSize.MEDIUM,
+                service.updateCharacter(5L, request, campaign, alice, CampaignRole.PLAYER).getCreatureSize());
+        verify(tokenService, never()).characterSizeChanged(any());
+
+        request.setCreatureSize(CreatureSize.SMALL);
+        assertEquals(CreatureSize.SMALL,
+                service.updateCharacter(5L, request, campaign, alice, CampaignRole.PLAYER).getCreatureSize());
+        verify(tokenService).characterSizeChanged(character);
+        assertThrows(ForbiddenException.class, () ->
+                service.updateCharacter(5L, request, campaign, bob, CampaignRole.PLAYER));
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.campaign.npc.entity;
 import java.time.LocalDateTime;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
@@ -40,6 +41,11 @@ public class Npc extends PublicEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private NpcStatus status = NpcStatus.ALIVE;
+
+    /** New tokens of this NPC start with it. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private CreatureSize creatureSize = CreatureSize.MEDIUM;
 
     /** Where the NPC can usually be found; null if unknown or the location was deleted. */
     @ManyToOne(fetch = FetchType.LAZY)

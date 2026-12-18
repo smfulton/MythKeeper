@@ -1,7 +1,9 @@
 import { type FormEvent, useState } from "react";
 
 import { getErrorMessage } from "../../../../api/client";
+import CreatureSizeSelect from "../../components/CreatureSizeSelect";
 import type { CampaignMemberResponse } from "../../types/campaign";
+import type { CreatureSize } from "../../types/creatureSize";
 import type {
     PlayerCharacterRequest,
     PlayerCharacterResponse
@@ -27,6 +29,7 @@ export default function CharacterForm({ initial, members, onSubmit, onCancel }: 
     const [race, setRace] = useState(initial?.race ?? "");
     const [className, setClassName] = useState(initial?.className ?? "");
     const [level, setLevel] = useState(initial?.level ?? 1);
+    const [creatureSize, setCreatureSize] = useState<CreatureSize>(initial?.creatureSize ?? "MEDIUM");
     const [description, setDescription] = useState(initial?.description ?? "");
     const [ownerUsername, setOwnerUsername] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -43,6 +46,7 @@ export default function CharacterForm({ initial, members, onSubmit, onCancel }: 
                 race,
                 className,
                 level,
+                creatureSize,
                 description,
                 ...(members && { ownerUsername: ownerUsername || null })
             });
@@ -100,6 +104,11 @@ export default function CharacterForm({ initial, members, onSubmit, onCancel }: 
                         onChange={e => setClassName(e.target.value)}
                         className={inputClass}
                     />
+                </label>
+
+                <label className="block text-sm">
+                    <span className="text-zinc-600 dark:text-zinc-400">Size (new tokens start with it)</span>
+                    <CreatureSizeSelect value={creatureSize} onChange={setCreatureSize} className={inputClass} />
                 </label>
             </div>
 

@@ -31,6 +31,7 @@ import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRe
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
@@ -130,30 +131,30 @@ class MapTokenServiceTest {
 
     @Test
     void numbers_areNotReused_untilTheMapIsCleared() {
-        service.add(5L, enemies("Orc", 2, null), gmAccess(), gm);
+        service.add(5L, enemies("Orc", 2, (Integer) null), gmAccess(), gm);
         MapToken e2 = token(TokenKind.ENEMY, 2);
         when(tokenRepository.findByIdAndMap(e2.getId(), map)).thenReturn(Optional.of(e2));
         service.remove(5L, e2.getId(), gmAccess());
 
-        assertEquals("E3", service.add(5L, enemies("Orc", 1, null), gmAccess(), gm).get(0).code());
+        assertEquals("E3", service.add(5L, enemies("Orc", 1, (Integer) null), gmAccess(), gm).get(0).code());
 
         when(tokenRepository.findByMapOrderByKindAscNumberAsc(map)).thenReturn(List.of());
         service.clear(5L, gmAccess());
-        assertEquals("E1", service.add(5L, enemies("Orc", 1, null), gmAccess(), gm).get(0).code());
+        assertEquals("E1", service.add(5L, enemies("Orc", 1, (Integer) null), gmAccess(), gm).get(0).code());
     }
 
     @Test
     void add_problems() {
-        assertThrows(ForbiddenException.class, () -> service.add(5L, enemies("Goblin", 1, null), playerAccess(), pip));
-        assertThrows(BadRequestException.class, () -> service.add(5L, enemies(" ", 1, null), gmAccess(), gm));
-        assertThrows(BadRequestException.class, () -> service.add(5L, enemies("Goblin", 21, null), gmAccess(), gm));
+        assertThrows(ForbiddenException.class, () -> service.add(5L, enemies("Goblin", 1, (Integer) null), playerAccess(), pip));
+        assertThrows(BadRequestException.class, () -> service.add(5L, enemies(" ", 1, (Integer) null), gmAccess(), gm));
+        assertThrows(BadRequestException.class, () -> service.add(5L, enemies("Goblin", 21, (Integer) null), gmAccess(), gm));
         assertThrows(BadRequestException.class, () -> service.add(5L,
-                new AddTokensRequest(TokenKind.ENEMY, null, null, "Goblin", 1, 0.5, 0.5, 5, null, null), gmAccess(), gm));
+                new AddTokensRequest(TokenKind.ENEMY, null, null, "Goblin", 1, 0.5, 0.5, 5, null, null, null), gmAccess(), gm));
         when(characterRepository.findByIdAndCampaign(20L, campaign)).thenReturn(Optional.of(pipsCharacter));
         when(tokenRepository.existsByMapAndCharacter(map, pipsCharacter)).thenReturn(true);
         assertThrows(ConflictException.class, () -> service.add(5L, pc(20L), gmAccess(), gm));
         when(mapRepository.lockByIdAndCampaign(99L, campaign)).thenReturn(Optional.empty());
-        assertThrows(NotFoundException.class, () -> service.add(99L, enemies("Goblin", 1, null), gmAccess(), gm));
+        assertThrows(NotFoundException.class, () -> service.add(99L, enemies("Goblin", 1, (Integer) null), gmAccess(), gm));
         assertTrue(deliveries.isEmpty());
     }
 
@@ -167,7 +168,7 @@ class MapTokenServiceTest {
         when(npcRepository.findByIdAndCampaign(30L, campaign)).thenReturn(Optional.of(villain));
 
         MapTokenResponse token = service.add(5L,
-                new AddTokensRequest(TokenKind.NPC, null, 30L, null, null, 0.2, 0.2, null, null, false), gmAccess(), gm).get(0);
+                new AddTokensRequest(TokenKind.NPC, null, 30L, null, null, 0.2, 0.2, null, null, false, null), gmAccess(), gm).get(0);
 
         assertEquals("N1", token.code());
         assertTrue(token.hidden());
@@ -234,7 +235,7 @@ class MapTokenServiceTest {
     @Test
     void hiddenTokens_neverReachPlayers_andRevealArrivesAsAdded_hideAsRemoved() {
         when(liveSessionService.isShownToTable(campaign, 5L)).thenReturn(true);
-        service.add(5L, new AddTokensRequest(TokenKind.ENEMY, null, null, "Ogre", 1, 0.5, 0.5, null, null, true), gmAccess(), gm);
+        service.add(5L, new AddTokensRequest(TokenKind.ENEMY, null, null, "Ogre", 1, 0.5, 0.5, null, null, true, null), gmAccess(), gm);
         assertTrue(forUser("pip").isEmpty());
 
         MapToken ogre = token(TokenKind.ENEMY, 1);
@@ -242,13 +243,13 @@ class MapTokenServiceTest {
         when(tokenRepository.findByIdAndMap(ogre.getId(), map)).thenReturn(Optional.of(ogre));
 
         // A hidden token's other changes stay with the GM.
-        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, null, true, null, null, null, null, null, null, null, null), gmAccess(), gm);
+        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, null, true, null, null, null, null, null, null, null, null, null), gmAccess(), gm);
         assertTrue(forUser("pip").isEmpty());
 
-        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, false, null, null, null, null, null, null, null, null, null), gmAccess(), gm);
+        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, false, null, null, null, null, null, null, null, null, null, null), gmAccess(), gm);
         assertEquals(LiveEvent.Type.TOKEN_ADDED, forUser("pip").get(0).event().type());
 
-        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, true, null, null, null, null, null, null, null, null, null), gmAccess(), gm);
+        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, true, null, null, null, null, null, null, null, null, null, null), gmAccess(), gm);
         LiveDelivery hidden = forUser("pip").get(1);
         assertEquals(LiveEvent.Type.TOKEN_REMOVED, hidden.event().type());
         assertEquals(List.of(ogre.getPublicId()), hidden.event().removedTokenIds());
@@ -334,17 +335,17 @@ class MapTokenServiceTest {
         when(tokenRepository.findByIdAndMap(mine.getId(), map)).thenReturn(Optional.of(mine));
 
         MapTokenResponse updated = service.update(5L, mine.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of(" Prone ", "prone", "Prone", "", "Concentrating"), null, null),
+                new UpdateTokenRequest(null, null, null, null, null, null, null, null, null, List.of(" Prone ", "prone", "Prone", "", "Concentrating"), null, null),
                 playerAccess(), pip);
         assertEquals(List.of("Prone", "prone", "Concentrating"), updated.conditions());
 
         assertThrows(ForbiddenException.class, () -> service.update(5L, mine.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, 99, null, null, null, null, null), playerAccess(), pip));
+                new UpdateTokenRequest(null, null, null, null, null, null, 99, null, null, null, null, null), playerAccess(), pip));
 
         MapToken wrens = pcToken(wrensCharacter, 2);
         when(tokenRepository.findByIdAndMap(wrens.getId(), map)).thenReturn(Optional.of(wrens));
         assertThrows(ForbiddenException.class, () -> service.update(5L, wrens.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of("Prone"), null, null), playerAccess(), pip));
+                new UpdateTokenRequest(null, null, null, null, null, null, null, null, null, List.of("Prone"), null, null), playerAccess(), pip));
     }
 
     @Test
@@ -359,13 +360,95 @@ class MapTokenServiceTest {
         assertEquals(MapTokenResponse.Health.DOWN, service.update(5L, goblin.getId(), hp(-2, null), gmAccess(), gm).health());
 
         MapTokenResponse cleared = service.update(5L, goblin.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, null, null, true, null, null, null), gmAccess(), gm);
+                new UpdateTokenRequest(null, null, null, null, null, null, null, null, true, null, null, null), gmAccess(), gm);
         assertNull(cleared.maxHp());
         assertThrows(BadRequestException.class, () -> service.update(5L, goblin.getId(), hp(3, 0), gmAccess(), gm));
         assertThrows(BadRequestException.class, () -> service.update(5L, goblin.getId(),
-                new UpdateTokenRequest(null, null, null, 7, null, null, null, null, null, null, null), gmAccess(), gm));
+                new UpdateTokenRequest(null, null, null, null, 7.0, null, null, null, null, null, null, null), gmAccess(), gm));
         assertThrows(BadRequestException.class, () -> service.update(5L, goblin.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of("x".repeat(31)), null, null), gmAccess(), gm));
+                new UpdateTokenRequest(null, null, null, null, null, null, null, null, null, List.of("x".repeat(31)), null, null), gmAccess(), gm));
+    }
+
+    // --- Sizes ---
+
+    @Test
+    void newTokens_startAtTheirCharactersNpcsOrChosenSize() {
+        pipsCharacter.setCreatureSize(CreatureSize.SMALL);
+        when(characterRepository.findByIdAndCampaign(20L, campaign)).thenReturn(Optional.of(pipsCharacter));
+        MapTokenResponse rogue = service.add(5L, pc(20L), gmAccess(), gm).get(0);
+        assertEquals(CreatureSize.SMALL, rogue.creatureSize());
+        assertEquals(1, rogue.size());
+
+        Npc dragon = new Npc();
+        dragon.setId(30L);
+        dragon.setName("Cryovain");
+        dragon.setCreatureSize(CreatureSize.GARGANTUAN);
+        when(npcRepository.findByIdAndCampaign(30L, campaign)).thenReturn(Optional.of(dragon));
+        MapTokenResponse npc = service.add(5L,
+                new AddTokensRequest(TokenKind.NPC, null, 30L, null, null, 0.2, 0.2, null, null, false, null), gmAccess(), gm).get(0);
+        assertEquals(CreatureSize.GARGANTUAN, npc.creatureSize());
+        assertEquals(4, npc.size());
+
+        map.setGridCell(100.0); // a tenth of the map's width
+        List<MapTokenResponse> rats = service.add(5L, enemies("Rat", 2, CreatureSize.TINY), gmAccess(), gm);
+        assertEquals(0.5, rats.get(0).size());
+        assertEquals(0.05, rats.get(1).x() - rats.get(0).x(), 1e-9); // two to a square
+        assertEquals(0.3, spacing(service.add(5L, enemies("Giant", 2, CreatureSize.HUGE), gmAccess(), gm)), 1e-9);
+        map.setGridDistance(10); // feet to a square
+        assertEquals(0.05, spacing(service.add(5L, enemies("Orc", 2, CreatureSize.MEDIUM), gmAccess(), gm)), 1e-9);
+        assertEquals(0.15, spacing(service.add(5L, enemies("Giant", 2, CreatureSize.HUGE), gmAccess(), gm)), 1e-9);
+        assertEquals(CreatureSize.MEDIUM, service.add(5L, enemies("Orc", 1, (CreatureSize) null), gmAccess(), gm).get(0).creatureSize());
+    }
+
+    @Test
+    void gm_resizesAToken_withinWhatTheSizeAllows() {
+        MapToken token = pcToken(pipsCharacter, 1);
+        when(tokenRepository.findByIdAndMap(token.getId(), map)).thenReturn(Optional.of(token));
+
+        double[] usual = {0.5, 1, 1, 2, 3, 4};
+        for (CreatureSize size : CreatureSize.values()) {
+            MapTokenResponse resized = resize(token, size, null);
+            assertEquals(size, resized.creatureSize());
+            assertEquals(usual[size.ordinal()], resized.size());
+            assertEquals(CreatureSize.MEDIUM, resized.normalSize());
+        }
+        assertEquals(6, resize(token, CreatureSize.GARGANTUAN, 6.0).size());
+        assertEquals(5, resize(token, null, 5.0).size()); // keeps the name
+
+        assertThrows(BadRequestException.class, () -> resize(token, CreatureSize.GARGANTUAN, 7.0));
+        assertThrows(BadRequestException.class, () -> resize(token, CreatureSize.GARGANTUAN, 4.5));
+        assertThrows(BadRequestException.class, () -> resize(token, CreatureSize.TINY, 1.0));
+        assertThrows(BadRequestException.class, () -> resize(token, CreatureSize.LARGE, Double.NaN));
+        assertEquals(CreatureSize.MEDIUM, pipsCharacter.getCreatureSize()); // only the token changed
+    }
+
+    @Test
+    void player_cantResizeATokenEvenTheirOwn_norLearnItsNormalSize() {
+        when(liveSessionService.isShownToTable(campaign, 5L)).thenReturn(true);
+        MapToken mine = pcToken(pipsCharacter, 1);
+        when(tokenRepository.findByIdAndMap(mine.getId(), map)).thenReturn(Optional.of(mine));
+        for (UpdateTokenRequest request : List.of(size(CreatureSize.HUGE, null), size(null, 1.0))) {
+            assertThrows(ForbiddenException.class, () -> service.update(5L, mine.getId(), request, playerAccess(), pip));
+        }
+        assertEquals(CreatureSize.MEDIUM, mine.getCreatureSize());
+
+        resize(mine, CreatureSize.LARGE, null);
+        assertEquals(CreatureSize.LARGE, forUser("pip").get(0).event().tokens().get(0).creatureSize());
+        assertNull(forUser("pip").get(0).event().tokens().get(0).normalSize());
+        assertEquals(CreatureSize.MEDIUM, forUser("gwen").get(0).event().tokens().get(0).normalSize());
+    }
+
+    @Test
+    void characterSizeChanged_leavesItsTokens_butTellsTheGmTheirNormalSize() {
+        MapToken token = pcToken(pipsCharacter, 1);
+        when(tokenRepository.findByCharacter(pipsCharacter)).thenReturn(List.of(token));
+        pipsCharacter.setCreatureSize(CreatureSize.SMALL);
+
+        service.characterSizeChanged(pipsCharacter);
+
+        MapTokenResponse sent = forUser("gwen").get(0).event().tokens().get(0);
+        assertEquals(CreatureSize.MEDIUM, sent.creatureSize());
+        assertEquals(CreatureSize.SMALL, sent.normalSize());
     }
 
     // --- Undo ---
@@ -378,6 +461,9 @@ class MapTokenServiceTest {
         MapTokenResponse back = service.restore(5L, restore(2), gmAccess(), gm);
         assertEquals("E2", back.code());
         assertEquals(List.of("Prone"), back.conditions());
+        assertEquals(CreatureSize.GARGANTUAN, back.creatureSize());
+        assertEquals(5, back.size());
+        assertEquals(CreatureSize.HUGE, back.normalSize());
 
         when(tokenRepository.existsByMapAndKindAndNumber(map, TokenKind.ENEMY, 3)).thenReturn(true);
         assertThrows(ConflictException.class, () -> service.restore(5L, restore(3), gmAccess(), gm));
@@ -389,11 +475,27 @@ class MapTokenServiceTest {
 
     private RestoreTokenRequest restore(int number) {
         return new RestoreTokenRequest(TokenKind.ENEMY, number, null, null, "Goblin " + number,
-                0.4, 0.4, 1, 0, false, false, 3, 7, List.of("Prone"), null);
+                0.4, 0.4, CreatureSize.GARGANTUAN, 5, CreatureSize.HUGE, 0, false, false, 3, 7, List.of("Prone"), null);
+    }
+
+    private MapTokenResponse resize(MapToken token, CreatureSize size, Double squares) {
+        return service.update(5L, token.getId(), size(size, squares), gmAccess(), gm);
+    }
+
+    private static UpdateTokenRequest size(CreatureSize size, Double squares) {
+        return new UpdateTokenRequest(null, null, null, size, squares, null, null, null, null, null, null, null);
+    }
+
+    private static double spacing(List<MapTokenResponse> tokens) {
+        return tokens.get(1).x() - tokens.get(0).x();
+    }
+
+    private static AddTokensRequest enemies(String name, int count, CreatureSize size) {
+        return new AddTokensRequest(TokenKind.ENEMY, null, null, name, count, 0.5, 0.5, null, null, null, size);
     }
 
     private static UpdateTokenRequest hp(Integer hp, Integer maxHp) {
-        return new UpdateTokenRequest(null, null, null, null, null, hp, maxHp, null, null, null, null);
+        return new UpdateTokenRequest(null, null, null, null, null, null, hp, maxHp, null, null, null, null);
     }
 
     private static MoveTokensRequest moves(MapToken token, double x, double y) {
@@ -401,11 +503,11 @@ class MapTokenServiceTest {
     }
 
     private static AddTokensRequest enemies(String name, int count, Integer maxHp) {
-        return new AddTokensRequest(TokenKind.ENEMY, null, null, name, count, 0.5, 0.5, null, maxHp, null);
+        return new AddTokensRequest(TokenKind.ENEMY, null, null, name, count, 0.5, 0.5, null, maxHp, null, null);
     }
 
     private static AddTokensRequest pc(Long characterId) {
-        return new AddTokensRequest(TokenKind.PC, characterId, null, null, null, 0.5, 0.5, null, null, null);
+        return new AddTokensRequest(TokenKind.PC, characterId, null, null, null, 0.5, 0.5, null, null, null, null);
     }
 
     private List<LiveDelivery> forUser(String username) {

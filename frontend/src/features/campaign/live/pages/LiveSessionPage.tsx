@@ -34,7 +34,8 @@ import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, share
 import { useStoredFlag } from "../utils/storage";
 import { useCurrentSlug } from "../../hooks/useCurrentSlug";
 import { campaignPath } from "../../utils/campaignPaths";
-import { gridFromBox, snapCentre, type MapPoint } from "../utils/grid";
+import { squaresOf, type CreatureSize } from "../../types/creatureSize";
+import { gridFromBox, snapCentre, snapResized, type MapPoint } from "../utils/grid";
 import { mergeMessages as merge, nextTokenId, nudge, nudgeOnGrid, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
 import type {
     LiveEvent,
@@ -435,12 +436,12 @@ export default function LiveSessionPage() {
         }
     }
 
-    /** Where a new token goes: into a square if the grid snaps. */
-    function onGrid(point: { fx: number; fy: number }) {
+    /** Where a new token goes: into its squares if the grid snaps. */
+    function onGrid(point: { fx: number; fy: number }, size: CreatureSize) {
         if (!viewedMap || !grid?.snap) {
             return point;
         }
-        const { x, y } = snapCentre({ x: point.fx, y: point.fy }, 1, grid, viewedMap);
+        const { x, y } = snapCentre({ x: point.fx, y: point.fy }, squaresOf(size), grid, viewedMap);
         return { fx: x, fy: y };
     }
 
@@ -449,7 +450,10 @@ export default function LiveSessionPage() {
             return;
         }
         const mapId = viewedId;
-        const point = onGrid(at ?? viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 });
+        const placed = data.kind === "PC"
+            ? characters.find(character => character.id === data.characterId)
+            : npcs.find(npc => npc.id === data.npcId);
+        const point = onGrid(at ?? viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 }, placed?.creatureSize ?? "MEDIUM");
         setActionError("");
         try {
             const added = await addTokens(campaignId, mapId, { kind: data.kind, characterId: data.characterId, npcId: data.npcId, x: point.fx, y: point.fy });
@@ -460,15 +464,15 @@ export default function LiveSessionPage() {
         }
     }
 
-    async function handleAddEnemies(name: string, count: number, maxHp: number | null, hidden: boolean): Promise<string | null> {
+    async function handleAddEnemies(name: string, count: number, maxHp: number | null, hidden: boolean, size: CreatureSize): Promise<string | null> {
         if (viewedId == null) {
             return "Pick a map first.";
         }
         const mapId = viewedId;
-        const point = onGrid(viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 });
+        const point = onGrid(viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 }, size);
         try {
             const added = await addTokens(campaignId, mapId, {
-                kind: "ENEMY", name, count, x: point.fx, y: point.fy, maxHp: maxHp ?? undefined, hidden
+                kind: "ENEMY", name, count, x: point.fx, y: point.fy, maxHp: maxHp ?? undefined, hidden, creatureSize: size
             });
             applyTokens(mapId, list => upsert(list, added));
             setSelected(new Set(added.map(token => token.id)));
@@ -487,6 +491,12 @@ export default function LiveSessionPage() {
         try {
             const saved = await updateToken(campaignId, mapId, tokenId, request);
             applyTokens(mapId, list => upsert(list, [saved]));
+            // A token that takes up other squares now has to line up with them.
+            if ((request.creatureSize || request.size) && grid?.snap && viewedMap && !saved.locked) {
+                const place = snapResized(saved, saved.size, grid, viewedMap);
+                const moved = await moveTokens(campaignId, mapId, [{ id: saved.id, ...place, version: saved.version }]);
+                applyTokens(mapId, list => upsert(list, moved));
+            }
         } catch (err) {
             fail(err, "Could not change that token.");
         }

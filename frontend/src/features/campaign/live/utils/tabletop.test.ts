@@ -7,7 +7,7 @@ import { PING_COLORS, mergeMessages, nextTokenId, nudge, pingColor, toggleSelect
 function token(id: string, overrides: Partial<MapTokenResponse> = {}): MapTokenResponse {
     return {
         id, mapId: "m", kind: "ENEMY", number: Number(id), code: `E${id}`, name: `Goblin ${id}`,
-        characterId: null, npcId: null, ownerUsername: null, x: 0.5, y: 0.5, size: 1, rotation: 0,
+        characterId: null, npcId: null, ownerUsername: null, x: 0.5, y: 0.5, creatureSize: "MEDIUM", size: 1, normalSize: "MEDIUM", rotation: 0,
         hidden: false, locked: false, hp: null, maxHp: null, health: null, conditions: [], initiative: null, version: 0,
         ...overrides
     };
