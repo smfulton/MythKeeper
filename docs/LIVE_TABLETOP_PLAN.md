@@ -307,7 +307,7 @@ These are planned in the [feature map](FEATURE_MAP.md):
 
 | Item | Feature map |
 |---|---|
-| Initiative tracker in the left panel | 4.3 |
+| ✅ Initiative tracker in the left panel (done) | 4.3 |
 | Grid, snapping, scale, ruler, area shapes | 4.8 |
 | Fog of war | 4.9 |
 | Drawing and text on the map | 4.10 |

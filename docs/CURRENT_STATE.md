@@ -32,7 +32,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 279 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim and public-id tests that run on PostgreSQL); 35 frontend unit tests (Vitest) for the tabletop's logic, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 289 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim and public-id tests that run on PostgreSQL); 37 frontend unit tests (Vitest) for the tabletop's logic, initiative, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -217,10 +217,15 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | GET | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM: all. Players: only for the shown map of the running session (else 404), without hidden tokens; HP only on their own character |
 | POST | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **201**; `{kind, characterId \| npcId \| name, count (enemies, 1–20), x, y, maxHp, hp, hidden}`. Numbers P1, N1, E1… per map; a character or NPC already on the map → 409 |
 | PUT | `/campaigns/{id}/maps/{mid}/tokens/positions` | `{moves: [{id, x, y, version}]}` (≤100). GM: any unlocked token; player: own unhidden character token on the shown map. Locked → 409 |
-| PATCH | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | GM: `{name (enemies), hidden, locked, size, rotation, hp, maxHp, clearHp, conditions}`; a player: `conditions` on their own token only |
+| PATCH | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | GM: `{name (enemies), hidden, locked, size, rotation, hp, maxHp, clearHp, conditions, initiative (-1000..1000), clearInitiative}`; a player: `conditions` on their own token only |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | OWNER/DM → **204** |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **204**; clears the map and restarts numbering |
 | POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo); a number in use or never given out → 409 |
+| GET | `/campaigns/{id}/maps/{mid}/combat` | `{mapId, round (0 = none), turnTokenId}`. Players: only the shown map (else 404); `turnTokenId` is null while a hidden token acts |
+| POST | `/campaigns/{id}/maps/{mid}/combat/roll` | `{tokenIds, dice (default 1d20)}`: rolls for each token. A player: own character, once (then 409). 409 when the campaign has initiative off |
+| POST | `/campaigns/{id}/maps/{mid}/combat/start`, `/previous` | OWNER/DM. Start needs at least one score (else 409) |
+| POST | `/campaigns/{id}/maps/{mid}/combat/next` | `{turnTokenId}` ends that turn; GM or the acting character's player (else 403); 409 if the turn has already moved on. Conditions written "Poisoned (3)" lose a round when their token's turn ends |
+| DELETE | `/campaigns/{id}/maps/{mid}/combat` | OWNER/DM → **204**; ends combat and clears every score |
 | POST | `/campaigns/{id}/live/ping` | Members → **204**; `{mapId, x, y}` (fractions 0..1). The shown map pings the table (PING); a GM's other map pings GMs only; a player on any other map → 404. 5 per 3 s per user, then **429**. Not stored |
 | POST | `/campaigns/{id}/live/view` | OWNER/DM → **204**; `{mapId, x, y, zoom}` ("look here"; zoom 0.25–32 × fit). Only for the shown map (else 409). Sends VIEW to the table. 2 per second. Not stored |
 | PUT | `/campaigns/{id}/live/map` | OWNER/DM; `{mapId}` shows that map to the table, `null` puts it away. Sends MAP_CHANGED and a chat line (not when nothing changes). Not running → 409; a map from elsewhere → 400. The session (in GET `/live` and every session event) carries `activeMap: {id, name, width, height}` |
@@ -252,7 +257,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (`{id}` is the public id; everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|PING|VIEW, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name}`` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|PING|VIEW, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 
@@ -273,6 +278,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
 | V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
 | V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
+| V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |
 | V17 | `player_character`, `campaign` | + created_by_id, claimed_at, reserved_for_id, claim_requested_by_id (all people SET NULL on delete); campaign + max_characters_per_player (1; higher where a player already had more), claims_locked, claims_need_approval, players_create_characters |
 | V16 | `refresh_token` | user_id (CASCADE), token_hash (SHA-256, unique), family_id (one per sign-in), created_at, expires_at, revoked_at, replaced_by_id; expired rows are deleted nightly |
 | V15 | `map_token` (+ `campaign_map.next_*_number`) | map_id, kind (PC / NPC / ENEMY), number (unique per map and kind), player_character_id or npc_id (CASCADE; each at most once per map), name (enemies), x / y (fractions 0..1), size 1..6, rotation, hidden, locked, hp, max_hp, conditions (newline-separated), version; cascades with the map |
