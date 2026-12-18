@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -151,7 +152,7 @@ public class MapTokenService {
                 }
                 CreatureSize size = request.creatureSize() == null ? CreatureSize.MEDIUM : request.creatureSize();
                 double square = map.getGridCell() == null ? ENEMY_SPACING : map.getGridCell() / map.getWidth();
-                double stepX = square * size.squares();
+                double stepX = square * spacing(size, map);
                 for (int i = 0; i < count; i++) {
                     // Lay them out in rows of five beside the first one, as far apart as they are wide.
                     double ex = clamp(x + (i % 5) * stepX);
@@ -558,6 +559,22 @@ public class MapTokenService {
     static boolean ownedBy(MapToken token, User user) {
         return token.getKind() == TokenKind.PC && token.getCharacter().getOwner() != null
                 && Objects.equals(token.getCharacter().getOwner().getId(), user.getId());
+    }
+
+    /**
+     * How far apart, in this map's squares, tokens of a size stand side by side: a Medium one takes half of
+     * a 10 ft square. The same rules as gridSquares and centres in the page's grid.ts, so they line up.
+     */
+    private static double spacing(CreatureSize size, CampaignMap map) {
+        if (map.getGridCell() == null) {
+            return size.squares();
+        }
+        String unit = map.getGridUnit().strip().toLowerCase(Locale.ROOT);
+        double usual = unit.matches("(ft|foot|feet|')\\.?") ? 5
+                : unit.matches("(m|met(er|re)s?)\\.?") ? 1.5
+                : map.getGridDistance();
+        double squares = size.squares() * usual / map.getGridDistance();
+        return squares < 1 ? 1 / Math.floor(1 / squares + 1e-6) : Math.ceil(squares * 2 - 1e-6) / 2;
     }
 
     /** {@code squares} null: the usual number for that size. */

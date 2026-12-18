@@ -20,7 +20,7 @@ export interface MapTokenResponse {
     x: number;
     y: number;
     creatureSize: CreatureSize;
-    /** Squares along each side: 0.5 (Tiny) to 6. */
+    /** 5 ft squares along each side: 0.5 (Tiny) to 6. The map's grid may have other squares: see gridSquares. */
     size: number;
     /** GM only: the character's or NPC's own size, or the one an enemy was added with. */
     normalSize: CreatureSize | null;

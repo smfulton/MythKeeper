@@ -175,10 +175,10 @@ export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: 
                         <select
                             value={token.size}
                             onChange={e => onUpdate({ creatureSize: "GARGANTUAN", size: Number(e.target.value) })}
-                            aria-label="Squares it takes up"
+                            aria-label="How wide it is"
                             className={sizeInput}
                         >
-                            {GARGANTUAN_SQUARES.map(size => <option key={size} value={size}>{size} × {size}</option>)}
+                            {GARGANTUAN_SQUARES.map(size => <option key={size} value={size}>{size * 5} ft</option>)}
                         </select>
                     )}
                     {resized && (

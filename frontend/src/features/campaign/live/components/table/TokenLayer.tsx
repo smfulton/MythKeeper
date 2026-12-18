@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { TOKEN_COLORS, type MapTokenResponse, type TokenMove } from "../../../maps/tokens/token";
 import type { MapGrid } from "../../../maps/types/map";
 import { sizeLabel } from "../../../types/creatureSize";
-import { snapCentre } from "../../utils/grid";
+import { gridSquares, snapCentre } from "../../utils/grid";
 
 interface Props {
     tokens: MapTokenResponse[];
@@ -136,7 +136,7 @@ export default function TokenLayer({ tokens, width, height, scale, selected, can
     return (
         <>
             {drawn.map(token => {
-                const diameter = Math.max(unit * token.size, MIN_SCREEN_SIZE / scale);
+                const diameter = Math.max(unit * (grid ? gridSquares(token.size, grid) : token.size), MIN_SCREEN_SIZE / scale);
                 const moving = offset?.ids.has(token.id);
                 const left = token.x * width + (moving ? offset!.dx : 0);
                 const top = token.y * height + (moving ? offset!.dy : 0);

@@ -117,8 +117,11 @@ Tiny wasn't possible, the names weren't shown, and every token started at 1.
 - **Who can change it:** the GM for any token. Players set their own character's size on the character, not
   on the token.
 - **Snapping:** odd sizes to the middle of a square, even sizes to a corner (as now), Tiny to a quarter of a square.
-  A token that is resized lines up with its new squares at once (unless it is locked), and going back puts it
-  where it was. Arrow keys move any size one whole square.
+  A token that is resized lines up with its new squares at once (unless it is locked). Arrow keys move any size
+  one whole square.
+- **Scale:** the sizes are real distances, so tokens follow what a square of the map stands for: on a 10 ft grid
+  Medium is half a square, Large one, Huge one and a half (its edges on half squares) and Gargantuan two by two.
+  In metres, 1.5 m counts as 5 ft. With any other unit a square is one Medium creature.
 - **Overlaps:** larger tokens are drawn first, so a small one in the same place stays on top.
 - **Small screens:** tokens keep their minimum readable size when zoomed out, so Tiny may look bigger than it is.
 - **Data (migration V21):** a size name on `player_character`, `npc` and `map_token`, next to the token's number

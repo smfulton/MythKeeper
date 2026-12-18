@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MapGrid } from "../../maps/types/map";
 import { CREATURE_SIZES } from "../../types/creatureSize";
-import { gridFromBox, measurement, snapCentre, snapHalf, snapResized, squaresBetween, type MapPoint } from "./grid";
+import { gridFromBox, gridSquares, measurement, snapCentre, snapHalf, snapResized, squaresBetween, type MapPoint } from "./grid";
 
 const map = { width: 1000, height: 500 };
 const grid: MapGrid = { cell: 50, offsetX: 10, offsetY: 0, visible: true, snap: true, distance: 5, unit: "ft", diagonals: "EQUAL" };
@@ -27,6 +27,25 @@ describe("grid", () => {
         const places = [[112, 52], [158, 52], [112, 98], [158, 98]].map(([x, y]) => snapCentre(at(x, y), 0.5, grid, map));
         expect(places.map(p => [Math.round(p.x * 10000) / 10, Math.round(p.y * 5000) / 10])).toEqual(
             [[122.5, 62.5], [147.5, 62.5], [122.5, 87.5], [147.5, 87.5]]);
+    });
+
+    it("sizes tokens by what a square stands for", () => {
+        const covered = (distance: number, unit: string) => CREATURE_SIZES.map(({ squares }) => gridSquares(squares, { ...grid, distance, unit }));
+        expect(covered(5, "ft")).toEqual([0.5, 1, 1, 2, 3, 4]);
+        expect(covered(10, "ft")).toEqual([0.25, 0.5, 0.5, 1, 1.5, 2]);
+        expect(covered(2.5, "Feet")).toEqual([1, 2, 2, 4, 6, 8]);
+        expect(covered(1.5, "m")).toEqual([0.5, 1, 1, 2, 3, 4]);
+        expect(covered(3, "metres")).toEqual([0.25, 0.5, 0.5, 1, 1.5, 2]);
+        expect(covered(10, "hexes")).toEqual([0.5, 1, 1, 2, 3, 4]);
+    });
+
+    it("snaps by what a square stands for", () => {
+        const big = { ...grid, distance: 10 };
+        expectPlace(snapCentre(at(120, 60), 1, big, map), 122.5, 62.5); // Medium: four to a square
+        expectPlace(snapCentre(at(120, 60), 2, big, map), 135, 75); // Large: one square
+        expectPlace(snapCentre(at(120, 60), 3, big, map), 122.5, 62.5); // Huge: edges on half squares
+        expectPlace(snapCentre(at(120, 60), 4, big, map), 110, 50); // Gargantuan: 2 × 2
+        expectPlace(snapCentre(at(120, 60), 2, { ...grid, distance: 15 }, map), 135, 75); // Large in a 15 ft square
     });
 
     it("lines a resized token up, and back where it was", () => {

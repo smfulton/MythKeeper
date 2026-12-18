@@ -394,6 +394,9 @@ class MapTokenServiceTest {
         assertEquals(0.5, rats.get(0).size());
         assertEquals(0.05, rats.get(1).x() - rats.get(0).x(), 1e-9); // two to a square
         assertEquals(0.3, spacing(service.add(5L, enemies("Giant", 2, CreatureSize.HUGE), gmAccess(), gm)), 1e-9);
+        map.setGridDistance(10); // feet to a square
+        assertEquals(0.05, spacing(service.add(5L, enemies("Orc", 2, CreatureSize.MEDIUM), gmAccess(), gm)), 1e-9);
+        assertEquals(0.15, spacing(service.add(5L, enemies("Giant", 2, CreatureSize.HUGE), gmAccess(), gm)), 1e-9);
         assertEquals(CreatureSize.MEDIUM, service.add(5L, enemies("Orc", 1, (CreatureSize) null), gmAccess(), gm).get(0).creatureSize());
     }
 
