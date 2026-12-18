@@ -50,6 +50,8 @@ public record LiveEvent(
         TOKEN_MOVED,
         TOKEN_UPDATED,
         TOKEN_REMOVED,
+        /** The campaign's characters changed (claimed, released, edited, ...): load them again. */
+        CHARACTERS_CHANGED,
         PING,
         VIEW
     }

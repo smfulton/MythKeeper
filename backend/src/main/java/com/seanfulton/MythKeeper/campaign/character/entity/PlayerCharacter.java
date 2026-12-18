@@ -35,12 +35,34 @@ public class PlayerCharacter {
 
 
 
+    /** The member playing this character; null while it is unclaimed. */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-            name = "owner_id",
-            nullable = false
-    )
+    @JoinColumn(name = "owner_id")
     private User owner;
+
+
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id")
+    private User createdBy;
+
+
+
+    private LocalDateTime claimedAt;
+
+
+
+    /** While unclaimed: the only member who may claim it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reserved_for_id")
+    private User reservedFor;
+
+
+
+    /** While unclaimed: the player whose claim waits for the GM. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "claim_requested_by_id")
+    private User claimRequestedBy;
 
 
 
@@ -75,6 +97,21 @@ public class PlayerCharacter {
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;
+
+
+
+    /** Gives the character to a member or, with null, back to the unclaimed pool. */
+    public void changeOwner(User newOwner) {
+
+        owner = newOwner;
+
+        claimedAt = newOwner == null ? null : LocalDateTime.now();
+
+        reservedFor = null;
+
+        claimRequestedBy = null;
+
+    }
 
 
 

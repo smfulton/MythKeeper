@@ -33,6 +33,21 @@ public class Campaign {
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
 
+    /** How many characters one player may have here. GMs can go over it by assigning. */
+    @Column(name = "max_characters_per_player", nullable = false)
+    private int maxCharactersPerPlayer = 1;
+
+    /** While true, players can neither claim nor release characters. */
+    @Column(name = "claims_locked", nullable = false)
+    private boolean claimsLocked;
+
+    /** When true, a claim waits until a GM approves it. */
+    @Column(name = "claims_need_approval", nullable = false)
+    private boolean claimsNeedApproval;
+
+    @Column(name = "players_create_characters", nullable = false)
+    private boolean playersCreateCharacters = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

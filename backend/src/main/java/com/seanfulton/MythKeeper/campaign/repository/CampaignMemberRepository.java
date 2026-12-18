@@ -5,8 +5,11 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
@@ -22,6 +25,14 @@ public interface CampaignMemberRepository
     boolean existsByCampaignAndUser(Campaign campaign, User user);
 
     Optional<CampaignMember> findByCampaignAndUser(Campaign campaign, User user);
+
+    /**
+     * The membership, locked until the transaction ends: one player's claims take turns (so two at
+     * once can't pass the limit), and a claim can't slip past the member being removed.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select cm from CampaignMember cm where cm.campaign = :campaign and cm.user = :user")
+    Optional<CampaignMember> lockByCampaignAndUser(@Param("campaign") Campaign campaign, @Param("user") User user);
 
     @EntityGraph(attributePaths = "user")
     Optional<CampaignMember> findByCampaignAndUser_Username(Campaign campaign, String username);

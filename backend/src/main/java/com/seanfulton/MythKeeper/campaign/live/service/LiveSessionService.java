@@ -226,6 +226,12 @@ public class LiveSessionService {
                 });
     }
 
+    /** Posts a system line to the table if a live session is running; otherwise does nothing. */
+    @Transactional
+    public void announce(Campaign campaign, String text) {
+        sessionRepository.findByCampaignAndEndedAtIsNull(campaign).ifPresent(session -> system(session, text));
+    }
+
     /** A chat line without speaking as anyone. */
     @Transactional
     public LiveMessageResponse post(String rawText, CampaignAccess access, User user) {

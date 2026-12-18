@@ -299,7 +299,7 @@ export default function TablePanel(props: Props) {
                                 {...shared}
                                 kind="PC"
                                 name={character.name}
-                                detail={[character.ownerDisplayName, [character.race, character.className].filter(Boolean).join(" "), `Level ${character.level}`]
+                                detail={[character.ownerDisplayName ?? "Unclaimed", [character.race, character.className].filter(Boolean).join(" "), `Level ${character.level}`]
                                     .filter(Boolean).join(" · ")}
                                 token={token}
                                 isOwn={isOwn}

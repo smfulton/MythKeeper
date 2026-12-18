@@ -1,3 +1,5 @@
+export type ClaimStatus = "UNCLAIMED" | "PENDING" | "CLAIMED";
+
 export interface PlayerCharacterResponse {
     id: number;
     campaignId: number;
@@ -7,10 +9,25 @@ export interface PlayerCharacterResponse {
     className: string | null;
     level: number;
     description: string | null;
-    ownerUsername: string;
-    ownerDisplayName: string;
-    /** Server-computed: the current user may edit or delete this character. */
+    claimStatus: ClaimStatus;
+    /** Null while unclaimed. */
+    ownerUsername: string | null;
+    ownerDisplayName: string | null;
+    claimedAt: string | null;
+    /** While unclaimed: the only member who may claim it. */
+    reservedForUsername: string | null;
+    reservedForDisplayName: string | null;
+    /** While PENDING: whose claim waits for the GM. */
+    requestedByUsername: string | null;
+    requestedByDisplayName: string | null;
+
+    // Server-computed, for the current user.
     editable: boolean;
+    claimable: boolean;
+    /** Release it, or withdraw their own pending claim. */
+    canRelease: boolean;
+    canDelete: boolean;
+
     createdAt: string;
     updatedAt: string;
 }
@@ -21,4 +38,15 @@ export interface PlayerCharacterRequest {
     className: string;
     level: number;
     description: string;
+    /** Creating, GM only: who will play it. Left out: unclaimed. */
+    ownerUsername?: string | null;
+}
+
+/** How players get characters in a campaign. */
+export interface CharacterSettings {
+    /** 1 to 20. */
+    maxPerPlayer: number;
+    claimsLocked: boolean;
+    claimsNeedApproval: boolean;
+    playersCreate: boolean;
 }

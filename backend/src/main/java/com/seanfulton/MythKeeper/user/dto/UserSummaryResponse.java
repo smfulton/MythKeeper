@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.user.dto;
 
+import java.util.List;
+
 import lombok.Builder;
 import lombok.Getter;
 
@@ -19,4 +21,9 @@ public class UserSummaryResponse {
 
     /** ACTIVE quests the user can see, by the same rule as sessions. */
     private long activeQuests;
+
+    /** Campaigns where the user has no character yet and could claim one. */
+    private List<CharacterPick> charactersToPick;
+
+    public record CharacterPick(Long campaignId, String campaignName) {}
 }

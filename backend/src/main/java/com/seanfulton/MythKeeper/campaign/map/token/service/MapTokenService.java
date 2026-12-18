@@ -362,6 +362,21 @@ public class MapTokenService {
         removeAll(tokenRepository.findByCharacter(character));
     }
 
+    /**
+     * Called after a character changes hands: who may move its tokens and see their HP changed,
+     * so everyone gets them again.
+     */
+    @Transactional
+    public void characterOwnerChanged(PlayerCharacter character) {
+        for (MapToken token : tokenRepository.findByCharacter(character)) { // at most one per map
+            token.bumpVersion();
+            MapToken saved = tokenRepository.save(token);
+            // "Was hidden before" for a hidden token, so players hear nothing about it.
+            publish(saved.getMap(), LiveEvent.Type.TOKEN_UPDATED, List.of(saved),
+                    saved.isHidden() ? Set.of(saved.getId()) : Set.of());
+        }
+    }
+
     /** Called before an NPC is deleted, for the same reason. */
     @Transactional
     public void npcDeleted(Npc npc) {

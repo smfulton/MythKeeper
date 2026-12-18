@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { getErrorMessage } from "../../../api/client";
 import CharacterCard from "../../campaign/characters/components/CharacterCard";
 import CharacterForm from "../../campaign/characters/components/CharacterForm";
-import { deleteCharacter, updateCharacter } from "../../campaign/characters/services/characterApi";
+import { deleteCharacter, releaseCharacter, updateCharacter } from "../../campaign/characters/services/characterApi";
 import type {
     PlayerCharacterRequest,
     PlayerCharacterResponse
@@ -87,6 +87,19 @@ export default function MyCharacters() {
         }
     }
 
+    async function handleRelease(character: PlayerCharacterResponse) {
+        if (!window.confirm(`Release ${character.name}? Any changes are kept, and another player can claim it.`)) {
+            return;
+        }
+
+        try {
+            await releaseCharacter(character.campaignId, character.id);
+            load();
+        } catch (err) {
+            setError(getErrorMessage(err, "Could not release the character."));
+        }
+    }
+
     const groups = groupByCampaign(characters);
 
     return (
@@ -108,7 +121,7 @@ export default function MyCharacters() {
             {!loading && !error && characters.length === 0 && (
                 <div className="rounded-xl border border-dashed border-zinc-300 p-6 text-center dark:border-zinc-700">
                     <p className="text-zinc-500">
-                        You have no characters yet. Open a campaign to create one.
+                        You have no characters yet. Open a campaign to claim or create one.
                     </p>
                     <Link
                         to="/campaigns"
@@ -154,6 +167,7 @@ export default function MyCharacters() {
                                     showPlayer={false}
                                     onEdit={() => setEditingId(character.id)}
                                     onDelete={() => handleDelete(character)}
+                                    onRelease={() => handleRelease(character)}
                                 />
                             )
                         )}

@@ -19,6 +19,8 @@ interface Props {
     myRole: CampaignRole;
     myUsername: string;
     /** Called after the signed-in user leaves the campaign. */
+    /** A role changed or a member was removed. */
+    onChanged: () => void;
     onLeft: () => void;
 }
 
@@ -27,7 +29,7 @@ interface Props {
  * owner changes roles (DM/PLAYER) and removes anyone but themself,
  * DM removes players, and any non-owner can leave.
  */
-export default function CampaignMembers({ campaignId, myRole, myUsername, onLeft }: Props) {
+export default function CampaignMembers({ campaignId, myRole, myUsername, onChanged, onLeft }: Props) {
 
     const [members, setMembers] = useState<CampaignMemberResponse[]>([]);
     const [loading, setLoading] = useState(true);
@@ -80,21 +82,23 @@ export default function CampaignMembers({ campaignId, myRole, myUsername, onLeft
         run(member.username, async () => {
             await updateMemberRole(campaignId, member.username, role);
             reload();
+            onChanged();
         }, "Could not change the role.");
     }
 
     function handleRemove(member: CampaignMemberResponse) {
-        if (!window.confirm(`Remove ${member.displayName} from the campaign? Their characters stay in the campaign.`)) {
+        if (!window.confirm(`Remove ${member.displayName} from the campaign? Their characters stay, and other players can claim them.`)) {
             return;
         }
         run(member.username, async () => {
             await removeMember(campaignId, member.username);
             reload();
+            onChanged();
         }, "Could not remove the member.");
     }
 
     function handleLeave() {
-        if (!window.confirm("Leave this campaign? You'll need a new invite to rejoin.")) {
+        if (!window.confirm("Leave this campaign? Your characters there are released, and you'll need a new invite to rejoin.")) {
             return;
         }
         run(myUsername, async () => {

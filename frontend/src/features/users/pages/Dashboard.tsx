@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Compass, ScrollText, Users } from "lucide-react";
+import { ArrowRight, BookOpen, Compass, ScrollText, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../api/client";
 import CampaignPreviewList from "../../campaign/components/CampaignPreviewList";
@@ -80,6 +80,17 @@ export default function Dashboard() {
             </section>
 
             {error && <p className="text-sm text-red-500">{error}</p>}
+
+            {summary?.charactersToPick.map(({ campaignId, campaignName }) => (
+                <Link
+                    key={campaignId}
+                    to={`/campaigns/${campaignId}`}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-indigo-900 transition-colors hover:border-indigo-500 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100"
+                >
+                    <span>Pick your character for <strong className="font-semibold">{campaignName}</strong></span>
+                    <ArrowRight size={18} aria-hidden="true" className="shrink-0" />
+                </Link>
+            ))}
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 <Stat label="Campaigns" value={summary?.campaigns ?? null} icon={BookOpen} to="/campaigns" />
