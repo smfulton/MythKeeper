@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
+import com.seanfulton.MythKeeper.campaign.map.token.entity.MapToken;
 import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
 import com.seanfulton.MythKeeper.user.entity.User;
 
@@ -64,6 +65,15 @@ public class CampaignMap extends PublicEntity {
 
     @Column(nullable = false)
     private int nextEnemyNumber = 1;
+
+    /** The round of the combat on this map; 0 when there is none. */
+    @Column(nullable = false)
+    private int combatRound;
+
+    /** Whose turn it is. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "turn_token_id")
+    private MapToken turnToken;
 
     @Column(nullable = false)
     private LocalDateTime createdAt;

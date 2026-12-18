@@ -23,6 +23,9 @@ public class CampaignResponse {
 
     private CampaignRole role;
 
+    /** False hides the initiative tracker at the live table. */
+    private boolean initiativeEnabled;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

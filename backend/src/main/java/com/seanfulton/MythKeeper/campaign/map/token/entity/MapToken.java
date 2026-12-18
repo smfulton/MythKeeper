@@ -80,6 +80,9 @@ public class MapToken extends PublicEntity {
     @Column(columnDefinition = "TEXT")
     private String conditions;
 
+    /** The score this token acts at, highest first; null when it isn't in the order. */
+    private Integer initiative;
+
     @Column(nullable = false)
     private long version;
 

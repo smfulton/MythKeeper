@@ -242,13 +242,13 @@ class MapTokenServiceTest {
         when(tokenRepository.findByIdAndMap(ogre.getId(), map)).thenReturn(Optional.of(ogre));
 
         // A hidden token's other changes stay with the GM.
-        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, null, true, null, null, null, null, null, null), gmAccess(), gm);
+        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, null, true, null, null, null, null, null, null, null, null), gmAccess(), gm);
         assertTrue(forUser("pip").isEmpty());
 
-        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, false, null, null, null, null, null, null, null), gmAccess(), gm);
+        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, false, null, null, null, null, null, null, null, null, null), gmAccess(), gm);
         assertEquals(LiveEvent.Type.TOKEN_ADDED, forUser("pip").get(0).event().type());
 
-        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, true, null, null, null, null, null, null, null), gmAccess(), gm);
+        service.update(5L, ogre.getId(), new UpdateTokenRequest(null, true, null, null, null, null, null, null, null, null, null), gmAccess(), gm);
         LiveDelivery hidden = forUser("pip").get(1);
         assertEquals(LiveEvent.Type.TOKEN_REMOVED, hidden.event().type());
         assertEquals(List.of(ogre.getPublicId()), hidden.event().removedTokenIds());
@@ -334,17 +334,17 @@ class MapTokenServiceTest {
         when(tokenRepository.findByIdAndMap(mine.getId(), map)).thenReturn(Optional.of(mine));
 
         MapTokenResponse updated = service.update(5L, mine.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of(" Prone ", "prone", "Prone", "", "Concentrating")),
+                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of(" Prone ", "prone", "Prone", "", "Concentrating"), null, null),
                 playerAccess(), pip);
         assertEquals(List.of("Prone", "prone", "Concentrating"), updated.conditions());
 
         assertThrows(ForbiddenException.class, () -> service.update(5L, mine.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, 99, null, null, null), playerAccess(), pip));
+                new UpdateTokenRequest(null, null, null, null, null, 99, null, null, null, null, null), playerAccess(), pip));
 
         MapToken wrens = pcToken(wrensCharacter, 2);
         when(tokenRepository.findByIdAndMap(wrens.getId(), map)).thenReturn(Optional.of(wrens));
         assertThrows(ForbiddenException.class, () -> service.update(5L, wrens.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of("Prone")), playerAccess(), pip));
+                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of("Prone"), null, null), playerAccess(), pip));
     }
 
     @Test
@@ -359,13 +359,13 @@ class MapTokenServiceTest {
         assertEquals(MapTokenResponse.Health.DOWN, service.update(5L, goblin.getId(), hp(-2, null), gmAccess(), gm).health());
 
         MapTokenResponse cleared = service.update(5L, goblin.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, null, null, true, null), gmAccess(), gm);
+                new UpdateTokenRequest(null, null, null, null, null, null, null, true, null, null, null), gmAccess(), gm);
         assertNull(cleared.maxHp());
         assertThrows(BadRequestException.class, () -> service.update(5L, goblin.getId(), hp(3, 0), gmAccess(), gm));
         assertThrows(BadRequestException.class, () -> service.update(5L, goblin.getId(),
-                new UpdateTokenRequest(null, null, null, 7, null, null, null, null, null), gmAccess(), gm));
+                new UpdateTokenRequest(null, null, null, 7, null, null, null, null, null, null, null), gmAccess(), gm));
         assertThrows(BadRequestException.class, () -> service.update(5L, goblin.getId(),
-                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of("x".repeat(31))), gmAccess(), gm));
+                new UpdateTokenRequest(null, null, null, null, null, null, null, null, List.of("x".repeat(31)), null, null), gmAccess(), gm));
     }
 
     // --- Undo ---
@@ -389,11 +389,11 @@ class MapTokenServiceTest {
 
     private RestoreTokenRequest restore(int number) {
         return new RestoreTokenRequest(TokenKind.ENEMY, number, null, null, "Goblin " + number,
-                0.4, 0.4, 1, 0, false, false, 3, 7, List.of("Prone"));
+                0.4, 0.4, 1, 0, false, false, 3, 7, List.of("Prone"), null);
     }
 
     private static UpdateTokenRequest hp(Integer hp, Integer maxHp) {
-        return new UpdateTokenRequest(null, null, null, null, null, hp, maxHp, null, null);
+        return new UpdateTokenRequest(null, null, null, null, null, hp, maxHp, null, null, null, null);
     }
 
     private static MoveTokensRequest moves(MapToken token, double x, double y) {
