@@ -96,7 +96,7 @@ export interface LiveMessageResponse {
     /** Whispers only. */
     recipientUsername: string | null;
     recipientName: string | null;
-    /** Chat or note text; for a roll, its label (may be null). Chat may hold [[inline rolls]]. */
+    /** Chat or note text; for a roll, its label (may be null). Any of them may hold [[inline rolls]]. */
     text: string | null;
     rollExpression: string | null;
     /** The total when the message holds exactly one roll. */
@@ -181,7 +181,7 @@ export const LIVE_COMMANDS: LiveCommandHelp[] = [
 
 export const DICE_HELP =
     "Dice: 1d20+5, 2d6+1d4-1, d% (d100), 2d20kh1 (advantage), 2d20kl1 (disadvantage), 4d6kh3. " +
-    "Inline rolls in chat: I swing [[1d20+5]] for [[1d8+3]].";
+    "Inline rolls work in any message, notes and whispers included: I swing [[1d20+5]] for [[1d8+3]].";
 
 /** The dice in the tray. */
 export const TRAY_DICE = [2, 4, 6, 8, 10, 12, 20, 100] as const;

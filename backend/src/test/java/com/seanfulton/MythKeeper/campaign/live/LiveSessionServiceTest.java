@@ -371,6 +371,53 @@ class LiveSessionServiceTest {
         assertNull(service.post("hello", access(CampaignRole.PLAYER), pip).rollDetail());
     }
 
+    @Test
+    void publicNote_withInlineRolls_rollsThem_andTheSummaryGetsTheResults() {
+        running();
+
+        LiveMessageResponse message = service.post("/pubnote Climbed for [[1d20+5]], fell for [[2d6]]", access(CampaignRole.PLAYER), pip);
+
+        assertEquals("Climbed for [[1d20+5]], fell for [[2d6]]", message.text());
+        assertEquals(List.of(25, 12), message.rollDetail().rolls().stream().map(r -> r.total()).toList());
+        assertEquals("PIP: Climbed for 25 (1d20+5), fell for 12 (2d6)", log.getSummary());
+    }
+
+    @Test
+    void otherNotes_andWhispers_rollInlineToo() {
+        running();
+
+        LiveMessageResponse dmNote = service.post("/dmnote Ambush in [[1d4]] hours", access(CampaignRole.DM), dm);
+        assertEquals(4, dmNote.rollTotal());
+        assertEquals("Ambush in 4 (1d4) hours", log.getGmNotes());
+
+        assertEquals(6, service.post("/note hid [[1d6]] gold", access(CampaignRole.PLAYER), pip).rollTotal());
+        assertEquals(6, service.post("/w gm I take [[1d6]]", access(CampaignRole.PLAYER), pip).rollTotal());
+    }
+
+    @Test
+    void badInlineDiceInANote_isBadRequest_andLeavesTheSummaryAlone() {
+        running();
+
+        assertThrows(BadRequestException.class, () -> service.post("/pubnote [[2d]]", access(CampaignRole.PLAYER), pip));
+        assertNull(log.getSummary());
+    }
+
+    @Test
+    void roll_withInlineRollsInTheLabel_rollsThemLast() {
+        running();
+
+        LiveMessageResponse message = service.post("/roll 1d20+5 Attack for [[1d8+3]]", access(CampaignRole.PLAYER), pip);
+        assertEquals("Attack for [[1d8+3]]", message.text());
+        assertEquals(List.of(25, 11), message.rollDetail().rolls().stream().map(r -> r.total()).toList());
+
+        LiveMessageResponse bracketed = service.post("/roll [[1d20 + 5]] Attack", access(CampaignRole.PLAYER), pip);
+        assertEquals("Attack", bracketed.text());
+        assertEquals(25, bracketed.rollTotal());
+
+        assertThrows(BadRequestException.class,
+                () -> service.post("/roll 10x1d20 Attack [[1d8]]", access(CampaignRole.PLAYER), pip));
+    }
+
     // --- Emotes and whispers ---
 
     @Test
