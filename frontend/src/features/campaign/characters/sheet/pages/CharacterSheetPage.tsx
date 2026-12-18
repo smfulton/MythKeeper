@@ -146,7 +146,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                     <h2 id={`section-${section.key}`} className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                         {section.label}
                     </h2>
-                    <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                         {section.fields.map(field => {
                             const Field = editing ? SheetFieldInput : SheetFieldView;
                             const wide = field.type === "LONG_TEXT" || field.type === "LIST";

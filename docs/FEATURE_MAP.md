@@ -155,7 +155,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 | # | Feature | Notes |
 |---|---|---|
 | 5.0 | ✅ **Claimable characters** | The GM prepares characters and players who joined claim one. The claimer and the GM can edit and release it; a player acts only through the character they claimed. Doesn't need the sheet engine. See the details below |
-| 5.1 | **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost |
+| 5.1 | ✅ **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost. See the details below |
 | 5.2 | **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below) |
 | 5.3 | **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so |
 | 5.4 | **Play tracking** | Resources and tracks used and recovered during play; rests defined by the template (5e: short and long rest) |
@@ -456,12 +456,13 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 13. ✅ **X.21 public IDs**, on `feature/public-ids`: no database number leaves the server, and links are readable. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md).
 14. ✅ **4.3 initiative**, on `feature/initiative`, and **4.8 grid and measuring**, on `feature/grid-measuring`: combat is playable.
 15. ✅ **4.19 creature sizes**, on `feature/token-sizes`: 5th Edition token sizes, Tiny to Gargantuan.
-16. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
-17. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
-18. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
-19. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
-20. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
-21. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
+16. ✅ **5.1 sheet engine**, on `feature/sheet-engine`.
+17. **5.2 5th Edition preset** (with choosing a character's template), then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+18. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
+19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
+20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
+21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
+22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features
 

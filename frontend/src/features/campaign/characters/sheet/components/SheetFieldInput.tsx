@@ -176,7 +176,7 @@ function ListInput({ field, rows, onChange }: { field: SheetField; rows: SheetRo
                                 {columns.map(column => (
                                     <th key={column.key} scope="col" className="pb-1 pr-2 font-medium">{column.label}</th>
                                 ))}
-                                <th scope="col"><span className="sr-only">Remove</span></th>
+                                <th scope="col" aria-label="Remove" />
                             </tr>
                         </thead>
                         <tbody>

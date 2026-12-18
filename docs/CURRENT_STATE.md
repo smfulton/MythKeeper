@@ -17,6 +17,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
 | Player characters (create, list, edit, delete) | ✅ Working |
 | Claimable characters (the GM prepares them; players claim, release; GM assigns, reserves, approves, locks) | ✅ Working (the Characters panel of a campaign) |
+| Character sheets (a template of fields, formulas and roles for any game system; only the Basic template so far; read and edit a sheet, with calculated values) | ✅ Working (**Character sheet** on a character's card) |
 | Public IDs (random ids in links, API, live events and images; readable campaign links; same 404 for missing and forbidden) | ✅ Working |
 | Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
 | NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
@@ -33,7 +34,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 303 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim public-id and creature-size migration tests that run on PostgreSQL); 48 frontend unit tests (Vitest) for the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 356 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim, public-id, character-sheet, and creature-size and sheet migration tests that run on PostgreSQL); 120 frontend unit tests (Vitest) for sheet formulas (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -58,6 +59,7 @@ com.seanfulton.MythKeeper
 ├── user/        UserController (/me), UserService, User entity
 ├── campaign/    Campaign, CampaignMember, CampaignInvite + controllers/services
 │   └── character/   PlayerCharacter CRUD, claiming and its settings (nested under a campaign)
+│       └── sheet/   Sheets: engine/ (Formula, CompiledTemplate, SheetValues; no database), templates, the sheet API
 │   └── map/         Map images (upload, list, image, rename, delete)
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
     └── storage/     StorageService (local disk under app.storage.dir), ImageInspector, file clean-up after commit
@@ -94,7 +96,8 @@ the action rules:
 | See PUBLIC quests | ✅ | ✅ | ✅ (a GM-only quest giver or location is left out) |
 | See GM_ONLY quests and quest GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
 | Add, edit, delete quests | ✅ | ✅ | ❌ |
-| Edit a character | ✅ any | ✅ any | ✅ own only |
+| Edit a character or its sheet | ✅ any | ✅ any | ✅ own only |
+| See a character's whole sheet | ✅ any | ✅ any | ✅ own and unclaimed ones; of others only the profile and the fields the template marks public |
 | Delete a character | ✅ any | ✅ any | ✅ own, if they also made it |
 
 **Transactions.** `spring.jpa.open-in-view=false`, and the services are `@Transactional(readOnly = true)`
@@ -133,6 +136,7 @@ src/
         ├── utils/           campaignPaths: builds every campaign, live and item link
         ├── components/      CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
         ├── characters/      CampaignCharacters panel, CharacterCard, CharacterForm, CharacterGmControls, CharacterSettingsForm, characterApi, types
+        │   └── sheet/       CharacterSheetPage, SheetFieldView / SheetFieldInput, formula and sheetMath (as on the server), sheetApi
         ├── services/        campaignService
         └── types/           campaign.ts (+ PlayerCharacter.ts re-export)
 ```
@@ -140,7 +144,7 @@ src/
 Routes: `/login` and `/register` (public; signed-in users are redirected), then `/` → `/dashboard`,
 `/campaigns`, `/c/:campaignId/:slug?` (workspace), `/c/:campaignId/:slug/{sessions|quests|npcs|locations|characters}/:itemId`
 (the workspace, scrolled to that item; picking a search result goes there), `/c/:campaignId/:slug/live`,
-`/characters`, `/settings`, and `*` → Not Found (all protected; signing in returns to the link). The slug
+`/c/:campaignId/:slug/characters/:characterId/sheet`, `/characters`, `/settings`, and `*` → Not Found (all protected; signing in returns to the link). The slug
 is the campaign's name, only for reading: a missing or old one is replaced in the address bar.
 
 ---
@@ -174,10 +178,12 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/campaigns/{id}/invites` | OWNER/DM; optional `{role, expiresInDays(1–30)}`, defaults PLAYER / 7 days; DM invites owner only |
 | DELETE | `/campaigns/{id}/invites/{inviteId}` | OWNER/DM (DM invites: owner only) → **204** |
 | POST | `/campaigns/join` | `{inviteCode}` (case-insensitive); expired → **410** |
-| GET | `/campaigns/{id}/characters` | Includes `creatureSize` (TINY / SMALL / MEDIUM / LARGE / HUGE / GARGANTUAN), `claimStatus` (UNCLAIMED / PENDING / CLAIMED), who plays it, who it is reserved for, who asked for it, and for the caller `editable`, `claimable`, `canRelease`, `canDelete` |
+| GET | `/campaigns/{id}/characters` | Includes `creatureSize` (TINY / SMALL / MEDIUM / LARGE / HUGE / GARGANTUAN), `claimStatus` (UNCLAIMED / PENDING / CLAIMED), who plays it, who it is reserved for, who asked for it, and for the caller `editable`, `claimable`, `canRelease`, `canDelete`. `summary` is the line its sheet's template makes |
 | POST | `/campaigns/{id}/characters` | → **201**. OWNER/DM: unclaimed, or for `ownerUsername`. Player: for themselves; over the limit → 409, turned off → 403. `creatureSize` defaults to MEDIUM |
 | GET | `/campaigns/{id}/characters/{cid}` | |
 | PUT | `/campaigns/{id}/characters/{cid}` | The player who claimed it, or OWNER/DM. Left out, `creatureSize` stays as it is; tokens already on a map keep their size |
+| GET | `/campaigns/{id}/characters/{cid}/sheet` | `{characterId, characterName, campaignId, campaignName, summary, template {id, name, version, definition}, values, computed, editable, partial}`. `partial`: another player's character, with only its public fields |
+| PATCH | `/campaigns/{id}/characters/{cid}/sheet` | The player who claimed it, or OWNER/DM. `{templateId, templateVersion, values}`: only the changed fields; null empties one. Doesn't fit the template → 400 and nothing is saved; the template has changed → 409 |
 | DELETE | `/campaigns/{id}/characters/{cid}` | OWNER/DM, or the player who both made and plays it → **204** |
 | POST | `/campaigns/{id}/characters/{cid}/claim` | Player. **200**: it is theirs; **202**: waits for the GM. Taken, reserved for someone else, already asked for, over the limit or locked → 409 |
 | POST | `/campaigns/{id}/characters/{cid}/release` | The player who claimed it (locked → 409) or OWNER/DM. Also withdraws the caller's own waiting claim |
@@ -286,6 +292,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
 | V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
 | V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
+| V22 | `sheet_template`, `player_character` | sheet_template: template_key ⚷ (`basic`), name, version, definition (JSONB; the format is in FEATURE_MAP.md, 5.1). player_character + sheet_template_id (every existing one: Basic) and sheet_values (JSONB). Race, class, level and description stay in their columns; a sheet's "profile" fields show those |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |
 | V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |
