@@ -24,5 +24,6 @@ public record RestoreTokenRequest(
         boolean locked,
         Integer hp,
         Integer maxHp,
-        List<String> conditions
+        List<String> conditions,
+        Integer initiative
 ) {}

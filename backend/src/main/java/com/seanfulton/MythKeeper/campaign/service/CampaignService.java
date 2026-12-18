@@ -104,6 +104,9 @@ public class CampaignService {
         campaign.setName(request.getName().trim());
         campaign.setDescription(request.getDescription());
         campaign.setSystem(request.getSystem());
+        if (request.getInitiativeEnabled() != null) {
+            campaign.setInitiativeEnabled(request.getInitiativeEnabled());
+        }
 
         return toResponse(campaignRepository.saveAndFlush(campaign), access.role());
     }
@@ -148,6 +151,7 @@ public class CampaignService {
                 .system(campaign.getSystem())
                 .ownerUsername(campaign.getOwner().getUsername())
                 .role(role)
+                .initiativeEnabled(campaign.isInitiativeEnabled())
                 .createdAt(campaign.getCreatedAt())
                 .updatedAt(campaign.getUpdatedAt())
                 .build();

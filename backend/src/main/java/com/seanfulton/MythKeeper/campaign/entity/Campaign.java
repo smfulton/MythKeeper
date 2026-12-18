@@ -49,6 +49,10 @@ public class Campaign extends PublicEntity {
     @Column(name = "players_create_characters", nullable = false)
     private boolean playersCreateCharacters = true;
 
+    /** Off for systems without an initiative order. */
+    @Column(name = "initiative_enabled", nullable = false)
+    private boolean initiativeEnabled = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

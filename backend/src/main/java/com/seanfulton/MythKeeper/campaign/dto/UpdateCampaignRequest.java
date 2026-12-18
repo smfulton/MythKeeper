@@ -18,4 +18,7 @@ public class UpdateCampaignRequest {
 
     @Size(max = 100, message = "System must be 100 characters or fewer")
     private String system;
+
+    /** Null keeps the current choice. */
+    private Boolean initiativeEnabled;
 }

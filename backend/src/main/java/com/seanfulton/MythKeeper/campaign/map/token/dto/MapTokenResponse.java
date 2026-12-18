@@ -30,6 +30,8 @@ public record MapTokenResponse(
         Integer maxHp,
         Health health,
         List<String> conditions,
+        /** The score this token acts at; null when it isn't in the order. */
+        Integer initiative,
         long version
 ) {
     public enum Health {

@@ -8,7 +8,7 @@ function token(id: string, overrides: Partial<MapTokenResponse> = {}): MapTokenR
     return {
         id, mapId: "m", kind: "ENEMY", number: Number(id), code: `E${id}`, name: `Goblin ${id}`,
         characterId: null, npcId: null, ownerUsername: null, x: 0.5, y: 0.5, size: 1, rotation: 0,
-        hidden: false, locked: false, hp: null, maxHp: null, health: null, conditions: [], version: 0,
+        hidden: false, locked: false, hp: null, maxHp: null, health: null, conditions: [], initiative: null, version: 0,
         ...overrides
     };
 }

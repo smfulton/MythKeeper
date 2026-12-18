@@ -8,6 +8,8 @@ export interface CampaignResponse {
     ownerUsername: string;
     /** The current user's role in this campaign. */
     role: CampaignRole;
+    /** Whether the live table shows the initiative tracker. */
+    initiativeEnabled: boolean;
     createdAt: string;
     updatedAt: string;
 }
@@ -18,7 +20,9 @@ export interface CreateCampaignRequest {
     system: string;
 }
 
-export type UpdateCampaignRequest = CreateCampaignRequest;
+export interface UpdateCampaignRequest extends CreateCampaignRequest {
+    initiativeEnabled?: boolean;
+}
 
 export interface CampaignMemberResponse {
     username: string;

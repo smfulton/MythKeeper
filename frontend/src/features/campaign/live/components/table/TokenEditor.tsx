@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
 
 import { COMMON_CONDITIONS, type MapTokenResponse, type UpdateTokenRequest } from "../../../maps/tokens/token";
+import { timedCondition, withCondition } from "../../utils/initiative";
 
 interface Props {
     token: MapTokenResponse;
@@ -18,6 +19,7 @@ const numberInput = "w-14 rounded border border-zinc-300 bg-white px-1 py-0.5 te
 /** Inline controls for the selected token: HP, conditions, hide, lock, size, remove (GM); conditions (own token). */
 export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: Props) {
     const [condition, setCondition] = useState("");
+    const [rounds, setRounds] = useState("");
     // Edits start from the token; the parent remounts this editor (key) when the token changes.
     const [hp, setHp] = useState(token.hp?.toString() ?? "");
     const [maxHp, setMaxHp] = useState(token.maxHp?.toString() ?? "");
@@ -26,12 +28,12 @@ export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: 
 
     function addCondition(name: string) {
         const clean = name.trim();
-        if (!clean || token.conditions.some(existing => existing.toLowerCase() === clean.toLowerCase())) {
-            setCondition("");
+        if (!clean) {
             return;
         }
-        onUpdate({ conditions: [...token.conditions, clean] });
+        onUpdate({ conditions: withCondition(token.conditions, timedCondition(clean, rounds)) });
         setCondition("");
+        setRounds("");
     }
 
     function saveHp() {
@@ -128,11 +130,23 @@ export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: 
                             value={condition}
                             onChange={e => setCondition(e.target.value)}
                             list="mk-conditions"
-                            maxLength={30}
+                            maxLength={24}
                             placeholder="Add condition"
                             aria-label="Add a condition"
                             className="w-28 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                         />
+                        <input
+                            value={rounds}
+                            onChange={e => setRounds(e.target.value)}
+                            inputMode="numeric"
+                            maxLength={3}
+                            placeholder="rounds"
+                            aria-label="Rounds it lasts (optional)"
+                            title="Optional: counts down at the end of each of its turns"
+                            className="w-14 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                        />
+                        {/* Two fields: Enter needs a submit button. */}
+                        <button type="submit" className={small}>Add</button>
                         <datalist id="mk-conditions">
                             {COMMON_CONDITIONS.map(name => <option key={name} value={name} />)}
                         </datalist>

@@ -17,6 +17,8 @@ interface Props {
     collapsed: boolean;
     onCollapsedChange: (collapsed: boolean) => void;
     selected: Set<string>;
+    /** The initiative section, shown above the groups. */
+    initiative?: ReactNode;
     /** Select a token, centre the map on it and flash it. */
     onPick: (tokenId: string) => void;
     /** GM: place a character or NPC in the middle of the screen. */
@@ -237,7 +239,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
  * Place) and edits the selected token here. Collapses to a thin strip.
  */
 export default function TablePanel(props: Props) {
-    const { characters, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, onPick, onPlace, onAddEnemies, onUpdate, onRemove } = props;
+    const { characters, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onRemove } = props;
 
     if (collapsed) {
         return (
@@ -288,6 +290,7 @@ export default function TablePanel(props: Props) {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                {initiative}
                 <Group id="players" title="Players" icon={<Users size={14} />} count={characters.length} tone="text-sky-500">
                     {characters.length === 0 && <Empty>No characters in this campaign yet.</Empty>}
                     {characters.map(character => {

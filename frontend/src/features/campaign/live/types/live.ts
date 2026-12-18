@@ -1,4 +1,4 @@
-import type { MapTokenResponse } from "../../maps/tokens/token";
+import type { CombatResponse, MapTokenResponse } from "../../maps/tokens/token";
 
 export type LiveMessageKind = "CHAT" | "EMOTE" | "ROLL" | "PRIVATE_NOTE" | "PUBLIC_NOTE" | "DM_NOTE" | "SYSTEM";
 
@@ -117,13 +117,15 @@ export interface LiveEvent {
      * carry mapId and the tokens as this user may see them; TOKEN_REMOVED carries removedTokenIds
      * (deleted, or just hidden from players). CHARACTERS_CHANGED carries nothing: load them again.
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "CHARACTERS_CHANGED" | "PING" | "VIEW";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "CHARACTERS_CHANGED" | "PING" | "VIEW";
     campaignId: string;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
     mapId?: string;
     tokens?: MapTokenResponse[];
     removedTokenIds?: string[];
+    /** COMBAT_CHANGED: the round and whose turn it is. */
+    combat?: CombatResponse;
     /** PING and VIEW: a point on a map (fractions 0..1); VIEW also has zoom (a multiple of "fit"). */
     signal?: LiveSignal;
 }

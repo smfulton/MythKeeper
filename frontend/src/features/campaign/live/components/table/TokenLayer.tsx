@@ -16,6 +16,8 @@ interface Props {
     onMoveEnd: (moves: TokenMove[]) => void;
     /** A token to flash (picked in the panel); the key restarts the flash. */
     pulse: { id: string; key: number } | null;
+    /** The token whose turn it is. */
+    actingId: string | null;
 }
 
 /** Smallest a token may look on screen, in pixels. */
@@ -51,7 +53,7 @@ function describe(token: MapTokenResponse): string {
  * tokens move together); a press without a drag selects (Shift adds to the selection). The new
  * place shows at once and is saved on drop.
  */
-export default function TokenLayer({ tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse }: Props) {
+export default function TokenLayer({ tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, actingId }: Props) {
     const drag = useRef<{ startX: number; startY: number; ids: string[]; moved: boolean; additive: boolean; tokenId: string } | null>(null);
     const [offset, setOffset] = useState<{ ids: Set<string>; dx: number; dy: number } | null>(null);
 
@@ -126,6 +128,7 @@ export default function TokenLayer({ tokens, width, height, scale, selected, can
                 const top = token.y * height + (moving ? offset!.dy : 0);
                 const colors = TOKEN_COLORS[token.kind];
                 const isSelected = selected.has(token.id);
+                const isActing = token.id === actingId;
                 const down = token.health === "DOWN";
                 const movable = canMove(token);
 
@@ -135,7 +138,7 @@ export default function TokenLayer({ tokens, width, height, scale, selected, can
                         type="button"
                         data-token={token.id}
                         tabIndex={-1}
-                        aria-label={describe(token)}
+                        aria-label={describe(token) + (isActing ? ", acting now" : "")}
                         title={describe(token)}
                         aria-pressed={isSelected}
                         onPointerDown={event => onPointerDown(event, token)}
@@ -165,6 +168,13 @@ export default function TokenLayer({ tokens, width, height, scale, selected, can
                                 key={pulse.key}
                                 className="token-pulse pointer-events-none absolute inset-0 rounded-full"
                                 style={{ border: `${Math.max(2, 3 / scale)}px solid ${colors.ring}` }}
+                            />
+                        )}
+                        {isActing && (
+                            <span
+                                className="pointer-events-none absolute rounded-full"
+                                style={{ inset: -diameter * 0.2, border: `${Math.max(2, diameter * 0.07)}px solid #fbbf24`, boxShadow: "0 0 8px #fbbf24" }}
+                                aria-hidden
                             />
                         )}
                         <span className={down ? "line-through" : ""}>{token.code}</span>

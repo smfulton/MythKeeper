@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.CombatResponse;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
@@ -65,6 +67,7 @@ public class MapTokenService {
     public static final int MAX_CONDITIONS = 12;
     public static final int MAX_CONDITION_LENGTH = 30;
     public static final int MAX_HP = 100_000;
+    public static final int MAX_INITIATIVE = 1_000;
 
     /** How far apart (as a fraction of the map's width) extra enemies are laid out. */
     private static final double ENEMY_SPACING = 0.04;
@@ -217,7 +220,8 @@ public class MapTokenService {
             }
             boolean onlyConditions = request.name() == null && request.hidden() == null && request.locked() == null
                     && request.size() == null && request.rotation() == null && request.hp() == null
-                    && request.maxHp() == null && request.clearHp() == null;
+                    && request.maxHp() == null && request.clearHp() == null
+                    && request.initiative() == null && request.clearInitiative() == null;
             if (!onlyConditions) {
                 throw new ForbiddenException("Players can only change their token's conditions");
             }
@@ -263,21 +267,37 @@ public class MapTokenService {
         if (request.conditions() != null) {
             token.setConditionList(cleanConditions(request.conditions()));
         }
+        // Hiding the acting token changes what players see; taking it out of the order ends its turn.
+        boolean combatChanged = request.hidden() != null && isTurnOf(map, token);
+        if (Boolean.TRUE.equals(request.clearInitiative())) {
+            combatChanged |= leaveCombat(map, List.of(token));
+            token.setInitiative(null);
+        } else if (request.initiative() != null) {
+            checkInitiative(request.initiative());
+            token.setInitiative(request.initiative());
+        }
         token.bumpVersion();
 
         MapToken saved = tokenRepository.save(token);
         publish(map, LiveEvent.Type.TOKEN_UPDATED, List.of(saved), wasHidden ? Set.of(saved.getId()) : Set.of());
+        if (combatChanged) {
+            publishCombat(map);
+        }
         return toResponse(saved, gm, user.getUsername());
     }
 
     @Transactional
     public void remove(Long mapId, Long tokenId, CampaignAccess access) {
         access.requireOwnerOrDm();
-        CampaignMap map = requireMap(mapId, access.campaign());
+        CampaignMap map = lockMap(mapId, access.campaign());
         MapToken token = tokenRepository.findByIdAndMap(tokenId, map)
                 .orElseThrow(() -> new NotFoundException("Token not found on this map"));
+        boolean combatChanged = leaveCombat(map, List.of(token));
         tokenRepository.delete(token);
         publish(map, LiveEvent.Type.TOKEN_REMOVED, List.of(token), Set.of());
+        if (combatChanged) {
+            publishCombat(map);
+        }
     }
 
     /** Removes every token and starts the numbers again at 1. */
@@ -286,12 +306,16 @@ public class MapTokenService {
         access.requireOwnerOrDm();
         CampaignMap map = lockMap(mapId, access.campaign());
         List<MapToken> tokens = tokenRepository.findByMapOrderByKindAscNumberAsc(map);
+        boolean combatChanged = leaveCombat(map, tokens);
         tokenRepository.deleteAll(tokens);
         map.setNextPcNumber(1);
         map.setNextNpcNumber(1);
         map.setNextEnemyNumber(1);
         mapRepository.save(map);
         publish(map, LiveEvent.Type.TOKEN_REMOVED, tokens, Set.of());
+        if (combatChanged) {
+            publishCombat(map);
+        }
     }
 
     /** The GM's undo of a removal: the token comes back with its old number. */
@@ -347,6 +371,10 @@ public class MapTokenService {
         token.setHp(request.hp());
         token.setMaxHp(request.maxHp());
         token.setConditionList(request.conditions() == null ? List.of() : cleanConditions(request.conditions()));
+        if (request.initiative() != null) {
+            checkInitiative(request.initiative());
+            token.setInitiative(request.initiative());
+        }
 
         MapToken saved = tokenRepository.save(token);
         publish(map, LiveEvent.Type.TOKEN_ADDED, List.of(saved), Set.of());
@@ -390,8 +418,12 @@ public class MapTokenService {
             byMap.computeIfAbsent(token.getMap().getId(), id -> new ArrayList<>()).add(token);
             maps.putIfAbsent(token.getMap().getId(), token.getMap());
         }
+        List<CampaignMap> combatChanged = maps.values().stream()
+                .filter(map -> leaveCombat(map, byMap.get(map.getId())))
+                .toList();
         tokenRepository.deleteAll(tokens);
         byMap.forEach((mapId, list) -> publish(maps.get(mapId), LiveEvent.Type.TOKEN_REMOVED, list, Set.of()));
+        combatChanged.forEach(this::publishCombat);
     }
 
     // --- Who gets told what ---
@@ -400,7 +432,7 @@ public class MapTokenService {
      * Sends a change to every GM (in full) and, if the map is shown live, to each player in the
      * version they may see. {@code previouslyHidden}: tokens of an update that were hidden before it.
      */
-    private void publish(CampaignMap map, LiveEvent.Type type, List<MapToken> tokens, Set<Long> previouslyHidden) {
+    void publish(CampaignMap map, LiveEvent.Type type, List<MapToken> tokens, Set<Long> previouslyHidden) {
         if (tokens.isEmpty()) {
             return;
         }
@@ -503,9 +535,15 @@ public class MapTokenService {
         return number;
     }
 
-    private static boolean ownedBy(MapToken token, User user) {
+    static boolean ownedBy(MapToken token, User user) {
         return token.getKind() == TokenKind.PC && token.getCharacter().getOwner() != null
                 && Objects.equals(token.getCharacter().getOwner().getId(), user.getId());
+    }
+
+    static void checkInitiative(int initiative) {
+        if (initiative < -MAX_INITIATIVE || initiative > MAX_INITIATIVE) {
+            throw new BadRequestException("Initiative must be between -" + MAX_INITIATIVE + " and " + MAX_INITIATIVE);
+        }
     }
 
     private static void checkHp(Integer hp, Integer maxHp) {
@@ -536,6 +574,53 @@ public class MapTokenService {
             throw new BadRequestException("At most " + MAX_CONDITIONS + " conditions per token");
         }
         return List.copyOf(clean);
+    }
+
+    // --- Combat (turns are in CombatService) ---
+
+    /** The combat as the GM or a player may see it: players don't learn that a hidden token is acting. */
+    static CombatResponse combatFor(CampaignMap map, boolean gm) {
+        MapToken turn = map.getTurnToken();
+        boolean visible = turn != null && (gm || !turn.isHidden());
+        return new CombatResponse(map.getPublicId(), map.getCombatRound(), visible ? turn.getPublicId() : null);
+    }
+
+    /** Tells every GM and, if the map is shown live, every player whose turn it is. */
+    void publishCombat(CampaignMap map) {
+        Campaign campaign = map.getCampaign();
+        Set<String> gms = new LinkedHashSet<>();
+        Set<String> players = new LinkedHashSet<>();
+        for (CampaignMember member : memberRepository.findByCampaignOrderByJoinedAtAsc(campaign)) {
+            (Visibility.isGameMaster(member.getRole()) ? gms : players).add(member.getUser().getUsername());
+        }
+        if (!gms.isEmpty()) {
+            events.publishEvent(LiveDelivery.toUsers(LiveEvent.combat(campaign.getPublicId(), combatFor(map, true)), gms));
+        }
+        if (!players.isEmpty() && liveSessionService.isShownToTable(campaign, map.getId())) {
+            events.publishEvent(LiveDelivery.toUsers(LiveEvent.combat(campaign.getPublicId(), combatFor(map, false)), players));
+        }
+    }
+
+    /** Call before tokens leave the order; returns true if the combat changed (then call publishCombat). */
+    private boolean leaveCombat(CampaignMap map, List<MapToken> leaving) {
+        if (map.getCombatRound() == 0) {
+            return false;
+        }
+        List<MapToken> order = TurnOrder.of(tokenRepository.findByMapOrderByKindAscNumberAsc(map));
+        boolean changed = TurnOrder.leave(map, order, leaving);
+        if (changed) {
+            mapRepository.save(map);
+        }
+        return changed;
+    }
+
+    private static boolean isTurnOf(CampaignMap map, MapToken token) {
+        return map.getTurnToken() != null && map.getTurnToken().getId().equals(token.getId());
+    }
+
+    /** For {@link #publish}: the tokens of an update that were hidden and still are. */
+    static Set<Long> hiddenIds(List<MapToken> tokens) {
+        return tokens.stream().filter(MapToken::isHidden).map(MapToken::getId).collect(Collectors.toSet());
     }
 
     private static double clamp(double value) {
@@ -574,6 +659,7 @@ public class MapTokenService {
                 showHp ? token.getMaxHp() : null,
                 health(token),
                 token.conditionList(),
+                token.getInitiative(),
                 token.getVersion()
         );
     }

@@ -53,6 +53,7 @@ export default function CampaignWorkspace() {
 
     const [name, setName] = useState("");
     const [system, setSystem] = useState("");
+    const [initiativeEnabled, setInitiativeEnabled] = useState(true);
     const [description, setDescription] = useState("");
 
     // NPCs, locations and quests show each other's names: a change in one refreshes the others.
@@ -177,6 +178,7 @@ export default function CampaignWorkspace() {
     function resetForm(data: CampaignResponse) {
         setName(data.name);
         setSystem(data.system ?? "");
+        setInitiativeEnabled(data.initiativeEnabled);
         setDescription(data.description ?? "");
     }
 
@@ -192,7 +194,8 @@ export default function CampaignWorkspace() {
             const updated = await updateCampaign(campaign.id, {
                 name: name.trim(),
                 system,
-                description
+                description,
+                initiativeEnabled
             });
             setCampaign(updated);
             resetForm(updated);
@@ -298,6 +301,11 @@ export default function CampaignWorkspace() {
                             className={inputClass}
                             placeholder="Campaign Description"
                         />
+
+                        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+                            <input type="checkbox" checked={initiativeEnabled} onChange={e => setInitiativeEnabled(e.target.checked)} />
+                            Use initiative and turns at the live table
+                        </label>
 
                         {saveError && <p className="text-sm text-red-500">{saveError}</p>}
 
