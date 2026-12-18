@@ -15,7 +15,8 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Campaigns (create, list, view, edit, delete) | ✅ Working |
 | Membership & roles (OWNER / DM / PLAYER) | ✅ Working: change role, remove member, leave |
 | Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
-| Player characters (create, list, edit, delete) | ✅ Working (added in this review) |
+| Player characters (create, list, edit, delete) | ✅ Working |
+| Claimable characters (the GM prepares them; players claim, release; GM assigns, reserves, approves, locks) | ✅ Working (the Characters panel of a campaign) |
 | Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
 | NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
 | Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (in the campaign workspace) |
@@ -30,7 +31,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 246 backend tests (unit tests, the context-load test, and search and live-message visibility tests that run real SQL on PostgreSQL); 28 frontend unit tests (Vitest) for the tabletop's logic and the API client's token renewal. No component tests yet |
+| Tests | 🟡 265 backend tests (unit tests, the context-load test, and search, live-message visibility and simultaneous-claim tests that run real SQL on PostgreSQL); 30 frontend unit tests (Vitest) for the tabletop's logic, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -54,7 +55,7 @@ com.seanfulton.MythKeeper
 ├── auth/        AuthController, AuthService, JwtService, JwtAuthenticationFilter
 ├── user/        UserController (/me), UserService, User entity
 ├── campaign/    Campaign, CampaignMember, CampaignInvite + controllers/services
-│   └── character/   PlayerCharacter CRUD (nested under a campaign)
+│   └── character/   PlayerCharacter CRUD, claiming and its settings (nested under a campaign)
 │   └── map/         Map images (upload, list, image, rename, delete)
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
     └── storage/     StorageService (local disk under app.storage.dir), ImageInspector, file clean-up after commit
@@ -74,7 +75,10 @@ throws 404 (no such campaign) or 403 (not a member). Services enforce the action
 | Remove a member | ✅ anyone but self | ✅ players only | ❌ |
 | Leave the campaign | ❌ (delete it instead) | ✅ | ✅ |
 | Delete campaign | ✅ | ❌ | ❌ |
-| Create a character | ✅ | ✅ | ✅ |
+| Create a character | ✅ unclaimed, or for any member | ✅ same | ✅ for themselves, within the limit, unless the GM turned it off |
+| Claim a character | ❌ (assign it instead) | ❌ (assign it instead) | ✅ unclaimed ones, within the limit |
+| Release a character | ✅ any | ✅ any | ✅ own, unless claims are locked |
+| Assign or reserve a character, answer claims, change the claim settings | ✅ | ✅ | ❌ |
 | See PUBLIC sessions | ✅ | ✅ | ✅ |
 | See GM_ONLY sessions and GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
 | Log, edit, delete sessions | ✅ | ✅ | ❌ |
@@ -87,7 +91,8 @@ throws 404 (no such campaign) or 403 (not a member). Services enforce the action
 | See PUBLIC quests | ✅ | ✅ | ✅ (a GM-only quest giver or location is left out) |
 | See GM_ONLY quests and quest GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
 | Add, edit, delete quests | ✅ | ✅ | ❌ |
-| Edit / delete a character | ✅ any | ✅ any | ✅ own only |
+| Edit a character | ✅ any | ✅ any | ✅ own only |
+| Delete a character | ✅ any | ✅ any | ✅ own, if they also made it |
 
 **Transactions.** `spring.jpa.open-in-view=false`, and the services are `@Transactional(readOnly = true)`
 at class level, with `@Transactional` on writes. Lists use fetch joins / `@EntityGraph` so they don't
@@ -117,7 +122,7 @@ src/
     └── campaign/
         ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (/campaigns/:id)
         ├── components/      CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
-        ├── characters/      CampaignCharacters panel, CharacterCard, CharacterForm, characterApi, types
+        ├── characters/      CampaignCharacters panel, CharacterCard, CharacterForm, CharacterGmControls, CharacterSettingsForm, characterApi, types
         ├── services/        campaignService
         └── types/           campaign.ts (+ PlayerCharacter.ts re-export)
 ```
@@ -141,7 +146,7 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | PUT | `/users/me` | `{displayName}` → the updated user. The username can't be changed |
 | PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Every other device is signed out (their refresh tokens are revoked; their access tokens run out within 15 minutes). The cookie, if sent, keeps this device signed in |
 | GET | `/campaigns/{id}/search?q=` | 2–100 characters, up to 30 results `{kind, id, title, detail, snippet, visibility}`. Full-text (English stemming) or plain-text match, every word must match; exact and prefix title matches rank first. Players never search GM-only items or GM notes |
-| GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests}`. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
+| GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests, charactersToPick}`. `charactersToPick` lists campaigns `{campaignId, campaignName}` where the user has no character and could claim one. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
 | POST | `/campaigns` | Create; the creator becomes OWNER |
@@ -150,16 +155,22 @@ All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` 
 | DELETE | `/campaigns/{id}` | OWNER; cascades members, invites, characters |
 | GET | `/campaigns/{id}/members` | Member only |
 | PATCH | `/campaigns/{id}/members/{username}` | OWNER; `{role: DM\|PLAYER}`; the owner's role is fixed |
-| DELETE | `/campaigns/{id}/members/{username}` | Remove a member, or your own username to leave → **204**. Their characters stay. Their open live connections are closed, so they stop hearing the table at once. |
+| DELETE | `/campaigns/{id}/members/{username}` | Remove a member, or your own username to leave → **204**. Their characters stay, unclaimed; reservations and waiting claims are dropped. Their open live connections are closed, so they stop hearing the table at once. |
 | GET | `/campaigns/{id}/invites` | OWNER/DM; active (unexpired) invites |
 | POST | `/campaigns/{id}/invites` | OWNER/DM; optional `{role, expiresInDays(1–30)}`, defaults PLAYER / 7 days; DM invites owner only |
 | DELETE | `/campaigns/{id}/invites/{inviteId}` | OWNER/DM (DM invites: owner only) → **204** |
 | POST | `/campaigns/join` | `{inviteCode}` (case-insensitive); expired → **410** |
-| GET | `/campaigns/{id}/characters` | Includes `editable` for the caller |
-| POST | `/campaigns/{id}/characters` | Any member → **201** |
+| GET | `/campaigns/{id}/characters` | Includes `claimStatus` (UNCLAIMED / PENDING / CLAIMED), who plays it, who it is reserved for, who asked for it, and for the caller `editable`, `claimable`, `canRelease`, `canDelete` |
+| POST | `/campaigns/{id}/characters` | → **201**. OWNER/DM: unclaimed, or for `ownerUsername`. Player: for themselves; over the limit → 409, turned off → 403 |
 | GET | `/campaigns/{id}/characters/{cid}` | |
-| PUT | `/campaigns/{id}/characters/{cid}` | Owner of the character, or OWNER/DM |
-| DELETE | `/campaigns/{id}/characters/{cid}` | Same rule → **204** |
+| PUT | `/campaigns/{id}/characters/{cid}` | The player who claimed it, or OWNER/DM |
+| DELETE | `/campaigns/{id}/characters/{cid}` | OWNER/DM, or the player who both made and plays it → **204** |
+| POST | `/campaigns/{id}/characters/{cid}/claim` | Player. **200**: it is theirs; **202**: waits for the GM. Taken, reserved for someone else, already asked for, over the limit or locked → 409 |
+| POST | `/campaigns/{id}/characters/{cid}/release` | The player who claimed it (locked → 409) or OWNER/DM. Also withdraws the caller's own waiting claim |
+| PUT | `/campaigns/{id}/characters/{cid}/owner` | OWNER/DM; `{username}`, or null for nobody. Ignores the limit |
+| PUT | `/campaigns/{id}/characters/{cid}/reservation` | OWNER/DM; `{username}`, or null for anyone. Claimed → 409 |
+| POST | `/campaigns/{id}/characters/{cid}/claim/approve`, `.../claim/decline` | OWNER/DM; nobody waiting → 409 |
+| GET / PUT | `/campaigns/{id}/characters/settings` | Member reads, OWNER/DM changes: `{maxPerPlayer (1–20), claimsLocked, claimsNeedApproval, playersCreate}` |
 | GET | `/campaigns/{id}/sessions` | Newest first. Players get PUBLIC only, with `gmNotes` null |
 | POST | `/campaigns/{id}/sessions` | OWNER/DM → **201**; `{title, sessionNumber?, playedOn?, summary?, gmNotes?, visibility?}`. No number = next one; a taken number → 409 |
 | GET | `/campaigns/{id}/sessions/{sid}` | A GM_ONLY session → 404 for players |
@@ -239,7 +250,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V1, V2 | `app_user` | username ⚷, email ⚷, password_hash (BCrypt), display_name, enabled |
 | V3 | `campaign` | name, description, system, owner_id → app_user (RESTRICT) |
 | V4 | `campaign_member` | PK (campaign_id, user_id), role, joined_at; cascades on delete |
-| V5 | `player_character` | campaign_id, owner_id, name, race, class_name, level, description |
+| V5 | `player_character` | campaign_id, owner_id (null = unclaimed, since V17), name, race, class_name, level, description |
 | V6 | `campaign_invite` | invite_code ⚷, role, expires_at; cascades with the campaign |
 | V7 | `game_session` | session_number (unique per campaign), title, played_on, summary, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
 | V8 | `npc` | name, title, status, description, gm_notes, visibility, created_by (SET NULL); cascades with the campaign |
@@ -249,6 +260,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
 | V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
 | V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
+| V17 | `player_character`, `campaign` | + created_by_id, claimed_at, reserved_for_id, claim_requested_by_id (all people SET NULL on delete); campaign + max_characters_per_player (1; higher where a player already had more), claims_locked, claims_need_approval, players_create_characters |
 | V16 | `refresh_token` | user_id (CASCADE), token_hash (SHA-256, unique), family_id (one per sign-in), created_at, expires_at, revoked_at, replaced_by_id; expired rows are deleted nightly |
 | V15 | `map_token` (+ `campaign_map.next_*_number`) | map_id, kind (PC / NPC / ENEMY), number (unique per map and kind), player_character_id or npc_id (CASCADE; each at most once per map), name (enemies), x / y (fractions 0..1), size 1..6, rotation, hidden, locked, hp, max_hp, conditions (newline-separated), version; cascades with the map |
 
@@ -323,7 +335,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | 1 | ~~`application-prod.properties` tracked in git~~ ✅ Resolved: the file (always empty, so no secret was exposed) is removed and gitignored. Prod reads its config from environment variables (see README). | — |
 | 4 | ~~The JWT expires after 1 h with no refresh~~ ✅ Refresh tokens (X.7). The 15-minute access token still lives in `localStorage`; the refresh token is an httpOnly cookie. | Login rate limiting and a "signed-in devices" list are still to do. |
 | 5 | No ownership transfer: the owner can't leave, only delete the campaign. | Add a transfer-ownership action. |
-| 6 | Removed members' characters stay in the campaign but have no active owner. | Let OWNER/DM reassign or archive them. |
+| 6 | ~~Removed members' characters stay in the campaign but have no active owner.~~ ✅ Fixed: they are released, and the GM can assign them. | Done. |
 | 7 | ~~The header always says "Dashboard"; dashboard counts hard-coded to 0~~ ✅ Resolved: per-route titles and `/users/me/summary`. | — |
 | 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
 | 9 | README previously advertised Swagger, TanStack Query, Material UI and Spring Boot 3, none of which are in the project. | README corrected. Swagger is now installed. |

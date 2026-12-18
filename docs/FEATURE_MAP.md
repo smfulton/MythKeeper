@@ -115,7 +115,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 
 | # | Feature | Notes |
 |---|---|---|
-| 5.0 | **Claimable characters** (next) | The GM prepares characters and players who joined claim one. The claimer and the GM can edit and release it; a player acts only through the character they claimed. Doesn't need the sheet engine. See the details below |
+| 5.0 | ✅ **Claimable characters** | The GM prepares characters and players who joined claim one. The claimer and the GM can edit and release it; a player acts only through the character they claimed. Doesn't need the sheet engine. See the details below |
 | 5.1 | **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost |
 | 5.2 | **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below) |
 | 5.3 | **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so |
@@ -167,10 +167,12 @@ belongs to that player for play, while the GM keeps control.
 **Data (V17)**
 - `player_character.owner_id` becomes nullable; `NULL` means unclaimed.
 - New columns: `created_by_id` (filled from `owner_id` for existing rows), `claimed_at`,
-  `reserved_for_id` (nullable) and `claim_status` (`UNCLAIMED` / `PENDING` / `CLAIMED`).
+  `reserved_for_id` and `claim_requested_by_id` (nullable). The status (`UNCLAIMED` / `PENDING` /
+  `CLAIMED`) is worked out from these, so it can't disagree with them.
 - Campaign settings: `max_characters_per_player` (default 1), `claims_locked`, `claims_need_approval`
   and `players_create_characters` (default true).
 - Existing characters stay claimed by their current owner, so nothing changes for current campaigns.
+  Where a player already has several, the campaign's limit starts at that number.
 
 **API**
 - `POST /campaigns/{id}/characters`: the GM may leave out the owner, which creates the character unclaimed.
@@ -179,6 +181,7 @@ belongs to that player for play, while the GM keeps control.
 - `POST .../{cid}/release`, for the claimer or the GM.
 - `PUT .../{cid}/owner {username | null}`, for the GM only: assign, reassign or unassign.
 - `PUT .../{cid}/reservation {username | null}`, for the GM only.
+- `GET` / `PUT .../characters/settings`: read by members, changed by the GM.
 - `POST .../{cid}/claim/approve` and `.../claim/decline`, for the GM.
 - The responses add `claimStatus`, `claimable`, `reservedFor`, `canRelease` and `canDelete` next to `editable`, so
   the page doesn't repeat the permission rules.
@@ -186,8 +189,8 @@ belongs to that player for play, while the GM keeps control.
 **App**
 - The campaign's Characters tab is split into **Mine**, **Available to claim** and **Party**. Each card
   has a Claim button (with a confirmation) and an "Unclaimed" or "Reserved for…" badge.
-- The GM gets a "New party character" button and an assign / reassign / release / reserve menu on each card,
-  plus the new campaign settings.
+- The GM's "Add Character" makes an unclaimed character (or one for a member). The GM also gets assign,
+  reserve and release controls on each card, plus "Claim Settings".
 - My Characters lists claimed characters. The dashboard tells a player "pick your character" when they
   have none and there are characters to claim.
 - In the live session, claiming or releasing posts a system line in chat ("Ana claimed Thorin").
@@ -320,8 +323,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 9. ~~**4.1 + 4.6**: dice roller and live session~~ ✅ done.
 10. ✅ **4.7 live tabletop** (with 3.2 uploads and 3.3 maps), on `feature/live-tabletop`, with the first X.5 frontend tests.
 11. ✅ **X.7 refresh tokens**, on `feature/refresh-tokens`: players stay signed in through a session.
-12. **5.0 claimable characters**: the GM prepares the party and players claim their character. Medium-sized and
-    independent of the sheet engine.
+12. ✅ **5.0 claimable characters**, on `feature/claimable-characters`: the GM prepares the party and players claim
+    their character.
 13. **X.21 public IDs**: before more features are built on numeric IDs. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md).
 14. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
 15. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
