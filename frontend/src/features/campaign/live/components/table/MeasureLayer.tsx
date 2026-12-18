@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { MapGrid } from "../../../maps/types/map";
 import type { LiveMeasure, MeasureShape } from "../../types/live";
-import { measurement, snapCentre, snapHalf, type MapPoint } from "../../utils/grid";
+import { measurement, wholeSquares, type MapPoint } from "../../utils/grid";
 import { pingColor } from "../../utils/tabletop";
 
 interface Props {
@@ -25,32 +25,38 @@ interface Drawn {
     to: MapPoint;
 }
 
+/** Screen pixels the pointer must travel before a press counts as a drag. */
+const DRAG_START_PX = 4;
+
 /**
  * Rulers and areas. With a tool in hand, dragging on the map measures instead of panning; the
- * wheel still zooms. Points snap to the grid when it snaps (hold Alt to choose them freely).
+ * wheel still zooms. A measurement starts exactly where the pointer went down and follows it,
+ * whatever the grid; holding Shift rounds its length to whole squares.
  */
 export default function MeasureLayer({ grid, width, height, scale, tool, shared, myUsername, onMeasure }: Props) {
     const [mine, setMine] = useState<Drawn | null>(null);
     const [dragging, setDragging] = useState(false);
     const map = { width, height };
 
-    function pointAt(event: React.PointerEvent<SVGSVGElement>, shape: MeasureShape, start: boolean): MapPoint {
+    function pointAt(event: React.PointerEvent<SVGSVGElement>): MapPoint {
         const rect = event.currentTarget.getBoundingClientRect();
-        const point = {
+        return {
             x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
             y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
         };
-        if (!grid.snap || event.altKey) {
-            return point;
+    }
+
+    function endAt(event: React.PointerEvent<SVGSVGElement>, { shape, from, to }: Drawn): MapPoint {
+        const point = pointAt(event);
+        const started = to.x !== from.x || to.y !== from.y;
+        if (!started && Math.hypot((point.x - from.x) * width, (point.y - from.y) * height) * scale < DRAG_START_PX) {
+            return from;
         }
-        if (shape === "RULER") {
-            return snapCentre(point, 1, grid, map);
-        }
-        return start ? snapHalf(point, grid, map) : point;
+        return event.shiftKey ? wholeSquares(shape, from, point, grid, map) : point;
     }
 
     function draw(drawn: Drawn, username: string, name: string | null, key: string) {
-        const result = measurement(drawn.shape, drawn.from, drawn.to, grid, map, grid.snap);
+        const result = measurement(drawn.shape, drawn.from, drawn.to, grid, map);
         if (!result) {
             return null;
         }
@@ -98,21 +104,21 @@ export default function MeasureLayer({ grid, width, height, scale, tool, shared,
                 }
                 event.stopPropagation();
                 event.currentTarget.setPointerCapture(event.pointerId);
-                const from = pointAt(event, tool, true);
+                const from = pointAt(event);
                 setMine({ shape: tool, from, to: from });
                 setDragging(true);
             }}
             onPointerMove={event => {
                 if (dragging && mine) {
                     event.stopPropagation();
-                    setMine({ ...mine, to: pointAt(event, mine.shape, false) });
+                    setMine({ ...mine, to: endAt(event, mine) });
                 }
             }}
             onPointerUp={event => {
                 if (dragging && mine) {
                     event.stopPropagation();
                     setDragging(false);
-                    if (measurement(mine.shape, mine.from, mine.to, grid, map, grid.snap)) {
+                    if (measurement(mine.shape, mine.from, mine.to, grid, map)) {
                         onMeasure(mine.shape, mine.from, mine.to);
                     }
                 }

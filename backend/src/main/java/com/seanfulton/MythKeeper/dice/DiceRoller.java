@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.dice;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -129,6 +130,15 @@ public class DiceRoller {
             throw new BadRequestException("At most " + MAX_ROLLS + " inline rolls per message");
         }
         return found;
+    }
+
+    /** Chat text with each [[...]] replaced by its result, for places that only hold plain text: "17 (1d20+5)". */
+    public static String withResults(String text, List<DiceRoll> rolls) {
+        Iterator<DiceRoll> next = rolls.iterator();
+        return INLINE_ROLL.matcher(text).replaceAll(match -> {
+            DiceRoll roll = next.next();
+            return Matcher.quoteReplacement(roll.total() + " (" + roll.expression() + ")");
+        });
     }
 
     /** Rolls every expression of a command. */

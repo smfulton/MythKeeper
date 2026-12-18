@@ -76,6 +76,12 @@ function TextWithRolls({ text, rolls }: { text: string; rolls: DiceRoll[] }) {
     );
 }
 
+/** How many of a roll command's rolls were typed as [[...]] in its label; they come last. */
+function rollsInLabel(message: LiveMessageResponse, rolls: DiceRoll[]): number {
+    const typed = message.text?.match(/\[\[.*?]]/g)?.length ?? 0;
+    return typed < rolls.length ? typed : 0;
+}
+
 /** Who sees a chat line, when it isn't everyone. */
 function AudienceTag({ message, myUsername }: { message: LiveMessageResponse; myUsername: string | undefined }) {
     if (message.audience === "WHISPER") {
@@ -111,6 +117,7 @@ export default function LiveMessageItem({ message, mine, myUsername }: Props) {
 
         case "ROLL": {
             const hidden = message.audience !== "TABLE";
+            const main = rolls.slice(0, rolls.length - rollsInLabel(message, rolls));
             return (
                 <li className={`rounded-lg border p-3 ${hidden
                     ? "border-amber-500/40 bg-amber-500/5"
@@ -120,14 +127,18 @@ export default function LiveMessageItem({ message, mine, myUsername }: Props) {
                         <Dices size={16} className="text-indigo-500" />
                         <Speaker message={message} mine={mine} />
                         <span className="text-zinc-500">rolled</span>
-                        {message.text && <span className="font-medium text-zinc-800 dark:text-zinc-200">{message.text}</span>}
+                        {message.text && (
+                            <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                                <TextWithRolls text={message.text} rolls={rolls.slice(main.length)} />
+                            </span>
+                        )}
                         {message.audience === "GM" && <Tag tone="amber"><EyeOff size={11} /> GM roll</Tag>}
                         {message.audience === "AUTHOR" && <Tag tone="zinc"><Lock size={11} /> only you</Tag>}
                         <span className="ml-auto">{stamp}</span>
                     </div>
                     {rolls.length > 0 ? (
                         <div className="mt-1.5 flex flex-wrap gap-2">
-                            {rolls.map((roll, index) => <RollView key={index} roll={roll} />)}
+                            {main.map((roll, index) => <RollView key={index} roll={roll} />)}
                         </div>
                     ) : (
                         <>
@@ -162,7 +173,7 @@ export default function LiveMessageItem({ message, mine, myUsername }: Props) {
                         <Tag tone="zinc"><Lock size={11} /> Private note · only you</Tag>
                         <span className="ml-auto">{stamp}</span>
                     </div>
-                    <p className="mt-1 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">{message.text}</p>
+                    <p className="mt-1 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300"><TextWithRolls text={message.text ?? ""} rolls={rolls} /></p>
                 </li>
             );
 
@@ -175,7 +186,7 @@ export default function LiveMessageItem({ message, mine, myUsername }: Props) {
                         <Tag tone="sky">Note · added to the session summary</Tag>
                         <span className="ml-auto">{stamp}</span>
                     </div>
-                    <p className="mt-1 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">{message.text}</p>
+                    <p className="mt-1 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300"><TextWithRolls text={message.text ?? ""} rolls={rolls} /></p>
                 </li>
             );
 
@@ -188,7 +199,7 @@ export default function LiveMessageItem({ message, mine, myUsername }: Props) {
                         <Tag tone="violet"><EyeOff size={11} /> DM note · added to GM notes</Tag>
                         <span className="ml-auto">{stamp}</span>
                     </div>
-                    <p className="mt-1 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">{message.text}</p>
+                    <p className="mt-1 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300"><TextWithRolls text={message.text ?? ""} rolls={rolls} /></p>
                 </li>
             );
 

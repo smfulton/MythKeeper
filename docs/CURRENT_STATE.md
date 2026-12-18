@@ -33,7 +33,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 299 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim public-id and creature-size migration tests that run on PostgreSQL); 47 frontend unit tests (Vitest) for the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 303 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim public-id and creature-size migration tests that run on PostgreSQL); 48 frontend unit tests (Vitest) for the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -229,7 +229,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/campaigns/{id}/maps/{mid}/combat/start`, `/previous` | OWNER/DM. Start needs at least one score (else 409) |
 | POST | `/campaigns/{id}/maps/{mid}/combat/next` | `{turnTokenId}` ends that turn; GM or the acting character's player (else 403); 409 if the turn has already moved on. Conditions written "Poisoned (3)" lose a round when their token's turn ends |
 | DELETE | `/campaigns/{id}/maps/{mid}/combat` | OWNER/DM → **204**; ends combat and clears every score |
-| POST | `/campaigns/{id}/live/measure` | Members → **204**; `{mapId, shape: RULER\|CONE\|CIRCLE\|LINE\|CUBE, x, y, toX, toY}`. Same audience, rules and rate limit as a ping; sends MEASURE. Not stored |
+| POST | `/campaigns/{id}/live/measure` | Members → **204**; `{mapId, shape: RULER\|CONE\|CIRCLE\|LINE\|CUBE, x, y, toX, toY}`. Same audience, rules and rate limit as a ping; sends MEASURE. Not stored. The page starts a shape exactly where the pointer went down and never snaps it; Shift rounds its length to whole squares |
 | POST | `/campaigns/{id}/live/ping` | Members → **204**; `{mapId, x, y}` (fractions 0..1). The shown map pings the table (PING); a GM's other map pings GMs only; a player on any other map → 404. 5 per 3 s per user, then **429**. Not stored |
 | POST | `/campaigns/{id}/live/view` | OWNER/DM → **204**; `{mapId, x, y, zoom}` ("look here"; zoom 0.25–32 × fit). Only for the shown map (else 409). Sends VIEW to the table. 2 per second. Not stored |
 | PUT | `/campaigns/{id}/live/map` | OWNER/DM; `{mapId}` shows that map to the table, `null` puts it away. Sends MAP_CHANGED and a chat line (not when nothing changes). Not running → 409; a map from elsewhere → 400. The session (in GET `/live` and every session event) carries `activeMap: {id, name, width, height}` |
@@ -239,7 +239,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 
 | Typed | Stored as | Who can read it | Side effect |
 |---|---|---|---|
-| plain text (may hold `[[1d20+5]]` inline rolls) | CHAT | everyone | inline rolls rolled on the server |
+| plain text | CHAT | everyone | |
 | `/me draws a sword` (`/emote`) | EMOTE | everyone | |
 | `/roll 1d20+5 1d20+5 Attack` (`/r`) | ROLL | everyone | rolled on the server; several rolls and `3x1d20+5` repeats, at most 10 |
 | `/gmroll …` (`/gr`) | ROLL, audience GM | OWNER, DMs and the roller | |
@@ -247,8 +247,12 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | `/w Pip …`, `/w "Two Words" …` (`/whisper`) | CHAT, audience WHISPER | **the sender and the recipient only**: not the DM | name = username, display name or its first word, or a character they play; unclear → 400 |
 | `/w gm …` | CHAT, audience GM | OWNER, DMs and the sender | |
 | `/note …` | PRIVATE_NOTE | **the author only**: not even the DM | |
-| `/pubnote …` | PUBLIC_NOTE | everyone | appended to the entry's summary as "Name: text" |
-| `/dmnote …` | DM_NOTE (OWNER/DM only, else 403) | OWNER and DMs | appended to the entry's GM notes |
+| `/pubnote …` | PUBLIC_NOTE | everyone | appended to the entry's summary as "Name: text", with the results of inline rolls |
+| `/dmnote …` | DM_NOTE (OWNER/DM only, else 403) | OWNER and DMs | appended to the entry's GM notes, with the results of inline rolls |
+
+Every message above may hold inline rolls, `[[1d20+5]]`, rolled on the server: chat, emotes, whispers, notes and
+the label of a roll command (its rolls come last in `rollDetail`). The session log is plain text, so it gets
+`17 (1d20+5)` in their place.
 
 Dice: `NdS` terms joined by `+`/`-`, plus numbers; `d%` = d100; `khK`/`klK` keep the highest/lowest K
 (`2d20kh1` advantage, `4d6kh3`). At most 100 dice per term, 200 in all, 1000 sides, 20 terms, 10 rolls

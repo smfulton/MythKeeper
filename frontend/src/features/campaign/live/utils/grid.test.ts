@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MapGrid } from "../../maps/types/map";
 import { CREATURE_SIZES } from "../../types/creatureSize";
-import { gridFromBox, gridSquares, measurement, snapCentre, snapHalf, snapResized, squaresBetween, type MapPoint } from "./grid";
+import { gridFromBox, gridSquares, measurement, snapCentre, snapResized, squaresBetween, wholeSquares, type MapPoint } from "./grid";
 
 const map = { width: 1000, height: 500 };
 const grid: MapGrid = { cell: 50, offsetX: 10, offsetY: 0, visible: true, snap: true, distance: 5, unit: "ft", diagonals: "EQUAL" };
@@ -60,7 +60,6 @@ describe("grid", () => {
     it("keeps snapped points on the map", () => {
         expectPlace(snapCentre(at(1000, 500), 1, grid, map), 985, 475);
         expectPlace(snapCentre(at(1000, 500), 0.5, grid, map), 997.5, 487.5);
-        expectPlace(snapHalf(at(3, 499), grid, map), 10, 500);
     });
 
     it("counts diagonals by the chosen rule", () => {
@@ -71,18 +70,28 @@ describe("grid", () => {
         expect(squaresBetween(from, to, { ...grid, diagonals: "EXACT" }, map)).toBeCloseTo(5);
     });
 
-    it("labels measurements, in whole squares when asked", () => {
-        expect(measurement("RULER", at(0, 0), at(300, 0), grid, map, true)?.label).toBe("30 ft");
-        expect(measurement("CIRCLE", at(200, 200), at(312, 200), grid, map, true)?.label).toBe("10 ft radius");
-        expect(measurement("CONE", at(200, 200), at(312, 200), grid, map, false)?.label).toBe("11.2 ft cone");
-        expect(measurement("CUBE", at(200, 200), at(100, 180), grid, map, true)).toEqual({
+    it("measures from the exact start, as far as the drag went", () => {
+        expect(measurement("RULER", at(0, 0), at(300, 0), grid, map)?.label).toBe("30 ft");
+        expect(measurement("CIRCLE", at(203, 207), at(315, 207), grid, map)?.label).toBe("11.2 ft radius");
+        const cone = measurement("CONE", at(203, 207), at(315, 207), grid, map);
+        expect(cone?.label).toBe("11.2 ft cone");
+        expect(cone?.path).toMatch(/^M203 207L/);
+        expect(measurement("CUBE", at(200, 200), at(100, 180), grid, map)).toEqual({
             path: "M200 200L100 200L100 100L200 100Z", label: "10 ft cube"
         });
     });
 
     it("draws nothing for a click", () => {
-        expect(measurement("LINE", at(5, 5), at(5, 5), grid, map, true)).toBeNull();
-        expect(measurement("LINE", at(5, 5), at(8, 5), grid, map, true)).toBeNull();
+        expect(measurement("LINE", at(5, 5), at(5, 5), grid, map)).toBeNull();
+    });
+
+    it("rounds a drag to whole squares without moving its start", () => {
+        expectPlace(wholeSquares("CONE", at(203, 207), at(315, 207), grid, map), 303, 207);
+        expectPlace(wholeSquares("CUBE", at(203, 207), at(333, 217), grid, map), 353, 207 + 10 * 150 / 130);
+        expectPlace(wholeSquares("RULER", at(203, 207), at(333, 337), grid, map), 353, 357);
+        // Rounding up would leave the map.
+        expectPlace(wholeSquares("LINE", at(915, 207), at(1000, 207), grid, map), 965, 207);
+        expectPlace(wholeSquares("CIRCLE", at(203, 207), at(203, 207), grid, map), 203, 207);
     });
 
     it("fits a grid to a box drawn over some squares", () => {

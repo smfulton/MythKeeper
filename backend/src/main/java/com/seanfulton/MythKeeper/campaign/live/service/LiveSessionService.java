@@ -285,18 +285,18 @@ public class LiveSessionService {
                     canSpeakAs = false;
                 }
                 case "/pubnote" -> {
-                    note(message, rest, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE);
+                    String noted = note(message, rest, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE);
                     GameSession log = session.getGameSession();
-                    log.setSummary(append(log.getSummary(), name(user) + ": " + rest, "session summary"));
+                    log.setSummary(append(log.getSummary(), name(user) + ": " + noted, "session summary"));
                     canSpeakAs = false;
                 }
                 case "/dmnote" -> {
                     if (!access.isOwnerOrDm()) {
                         throw new ForbiddenException("Only the GM can write DM notes. Use /note for a private note.");
                     }
-                    note(message, rest, LiveMessageKind.DM_NOTE, LiveAudience.GM);
+                    String noted = note(message, rest, LiveMessageKind.DM_NOTE, LiveAudience.GM);
                     GameSession log = session.getGameSession();
-                    log.setGmNotes(append(log.getGmNotes(), rest, "session GM notes"));
+                    log.setGmNotes(append(log.getGmNotes(), noted, "session GM notes"));
                     canSpeakAs = false;
                 }
                 default -> throw new BadRequestException(
@@ -313,20 +313,29 @@ public class LiveSessionService {
         return toResponse(message);
     }
 
-    /** Chat or an emote; [[...]] inside is rolled, in order. */
-    private void chat(LiveMessage message, String text, LiveMessageKind kind, LiveAudience audience) {
+    /** Chat, an emote or a note; [[...]] inside is rolled, in order. Returns the rolls. */
+    private List<DiceRoll> chat(LiveMessage message, String text, LiveMessageKind kind, LiveAudience audience) {
         message.setKind(kind);
         message.setAudience(audience);
         message.setText(text);
         List<String> inline = DiceRoller.inlineExpressions(text);
-        if (!inline.isEmpty()) {
-            setRolls(message, diceRoller.rollAll(inline));
+        if (inline.isEmpty()) {
+            return List.of();
         }
+        List<DiceRoll> rolls = diceRoller.rollAll(inline);
+        setRolls(message, rolls);
+        return rolls;
     }
 
+    /** The command's rolls, then any [[...]] in its label. "/roll [[1d20]]" means "/roll 1d20". */
     private void roll(LiveMessage message, String rest, LiveAudience audience) {
-        DiceRoller.Command command = DiceRoller.parseCommand(rest);
-        List<DiceRoll> rolls = diceRoller.rollAll(command.expressions());
+        DiceRoller.Command command = DiceRoller.parseCommand(rest.replaceFirst("^\\[\\[(.*?)]]", "$1 "));
+        List<String> expressions = new ArrayList<>(command.expressions());
+        expressions.addAll(DiceRoller.inlineExpressions(command.label()));
+        if (expressions.size() > DiceRoller.MAX_ROLLS) {
+            throw new BadRequestException("Roll between 1 and " + DiceRoller.MAX_ROLLS + " times per command");
+        }
+        List<DiceRoll> rolls = diceRoller.rollAll(expressions);
         message.setKind(LiveMessageKind.ROLL);
         message.setAudience(audience);
         message.setText(command.label());
@@ -453,13 +462,12 @@ public class LiveSessionService {
         }
     }
 
-    private static void note(LiveMessage message, String rest, LiveMessageKind kind, LiveAudience audience) {
+    /** A note. Returns its text with the results of its inline rolls, for the session log. */
+    private String note(LiveMessage message, String rest, LiveMessageKind kind, LiveAudience audience) {
         if (rest.isEmpty()) {
             throw new BadRequestException("Write the note after the command, e.g. /note The innkeeper is lying");
         }
-        message.setKind(kind);
-        message.setAudience(audience);
-        message.setText(rest);
+        return DiceRoller.withResults(rest, chat(message, rest, kind, audience));
     }
 
     /** Adds a line to a session log text, keeping it within the form's limit. */
