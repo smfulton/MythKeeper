@@ -49,7 +49,8 @@ export async function restoreToken(campaignId: string, mapId: string, token: Map
         locked: token.locked,
         hp: token.hp,
         maxHp: token.maxHp,
-        conditions: token.conditions
+        conditions: token.conditions,
+        initiative: token.initiative
     });
     return response.data;
 }

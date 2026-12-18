@@ -10,14 +10,16 @@ import type { PlayerCharacterResponse } from "../../characters/types/character";
 import { useMapImage } from "../../maps/hooks/useMapImage";
 import { getMaps } from "../../maps/services/mapApi";
 import type { CampaignMapResponse } from "../../maps/types/map";
-import { TOKEN_DRAG_TYPE, type MapTokenResponse, type TokenDragData, type TokenMove, type UpdateTokenRequest } from "../../maps/tokens/token";
+import { TOKEN_DRAG_TYPE, type CombatResponse, type MapTokenResponse, type TokenDragData, type TokenMove, type UpdateTokenRequest } from "../../maps/tokens/token";
 import { addTokens, getTokens, moveTokens, removeToken, restoreToken, updateToken } from "../../maps/tokens/tokenApi";
+import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startCombat } from "../../maps/tokens/combatApi";
 import { getNpcs } from "../../npcs/services/npcApi";
 import type { NpcResponse } from "../../npcs/types/npc";
 import { getCampaign } from "../../services/campaignService";
 import { canManageCampaign, type CampaignResponse } from "../../types/campaign";
 
 import ChatDock from "../components/table/ChatDock";
+import InitiativePanel from "../components/table/InitiativePanel";
 import MapPicker from "../components/table/MapPicker";
 import MapViewer, { type MapBox, type MapViewerHandle } from "../components/table/MapViewer";
 import PingLayer from "../components/table/PingLayer";
@@ -96,6 +98,9 @@ export default function LiveSessionPage() {
 
     /** The tokens of the map on screen, tagged with that map so a switch never shows stale ones. */
     const [tokenState, setTokenState] = useState<{ mapId: string; tokens: MapTokenResponse[] } | null>(null);
+    /** Whose turn it is on the map on screen (tagged with its map). */
+    const [combatState, setCombatState] = useState<CombatResponse | null>(null);
+    const [combatBusy, setCombatBusy] = useState(false);
     const [tokenReload, setTokenReload] = useState(0);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [pulse, setPulse] = useState<{ id: string; key: number } | null>(null);
@@ -188,10 +193,11 @@ export default function LiveSessionPage() {
             return;
         }
         let cancelled = false;
-        getTokens(campaignId, viewedId)
-            .then(tokens => {
+        Promise.all([getTokens(campaignId, viewedId), getCombat(campaignId, viewedId)])
+            .then(([tokens, combat]) => {
                 if (!cancelled) {
                     setTokenState({ mapId: viewedId, tokens });
+                    setCombatState(combat);
                 }
             })
             .catch(err => {
@@ -205,6 +211,7 @@ export default function LiveSessionPage() {
     }, [campaignId, viewedId, tokenReload, reloadKey]);
 
     const tokens = viewedId != null && tokenState?.mapId === viewedId ? tokenState.tokens : null;
+    const combat = combatState?.mapId === viewedId ? combatState : null;
     // The socket handler is created per render, but events can arrive between renders.
     const viewedIdRef = useRef(viewedId);
     useEffect(() => {
@@ -237,6 +244,11 @@ export default function LiveSessionPage() {
             window.setTimeout(() => setPings(current => current.filter(p => p.key !== shown.key)), PING_MS);
         } else if (event.type === "VIEW" && event.signal) {
             followView(event.signal.mapId, event.signal.x, event.signal.y, event.signal.zoom ?? 1, event.signal.username, event.signal.name);
+        } else if (event.type === "COMBAT_CHANGED" && event.combat) {
+            const changed = event.combat;
+            if (changed.mapId === viewedIdRef.current) {
+                setCombatState(changed);
+            }
         } else if (event.type === "TOKEN_REMOVED" && event.mapId != null) {
             const gone = new Set(event.removedTokenIds ?? []);
             applyTokens(event.mapId, list => list.filter(token => !gone.has(token.id)));
@@ -384,6 +396,23 @@ export default function LiveSessionPage() {
             applyTokens(mapId, list => upsert(list, [saved]));
         } catch (err) {
             fail(err, "Could not change that token.");
+        }
+    }
+
+    /** Runs one step of the combat; its event also reaches everyone else. */
+    async function runCombat(fallback: string, action: (mapId: string) => Promise<void>) {
+        if (viewedId == null || combatBusy) {
+            return;
+        }
+        setCombatBusy(true);
+        setActionError("");
+        try {
+            await action(viewedId);
+        } catch (err) {
+            fail(err, fallback);
+            setTokenReload(key => key + 1);
+        } finally {
+            setCombatBusy(false);
         }
     }
 
@@ -721,6 +750,29 @@ export default function LiveSessionPage() {
                         collapsed={panelCollapsed}
                         onCollapsedChange={setPanelCollapsed}
                         selected={visibleSelection}
+                        initiative={viewedId != null && campaign.initiativeEnabled && (
+                            <InitiativePanel
+                                tokens={tokens ?? []}
+                                combat={combat}
+                                isGm={isGm}
+                                myUsername={myUsername}
+                                busy={combatBusy}
+                                onPick={pick}
+                                onRoll={(ids, dice) => void runCombat("Could not roll initiative.", async mapId => {
+                                    const rolled = await rollInitiative(campaignId, mapId, ids, dice);
+                                    applyTokens(mapId, list => upsert(list, rolled));
+                                })}
+                                onSetScore={(tokenId, initiative) => void handleUpdate(tokenId, initiative == null ? { clearInitiative: true } : { initiative })}
+                                onStart={() => void runCombat("Could not start combat.", async mapId => setCombatState(await startCombat(campaignId, mapId)))}
+                                onNext={() => void runCombat("Could not end the turn.", async mapId => setCombatState(await nextTurn(campaignId, mapId, combat?.turnTokenId ?? null)))}
+                                onPrevious={() => void runCombat("Could not go back.", async mapId => setCombatState(await previousTurn(campaignId, mapId)))}
+                                onEnd={() => void runCombat("Could not end combat.", async mapId => {
+                                    await endCombat(campaignId, mapId);
+                                    setCombatState({ mapId, round: 0, turnTokenId: null });
+                                    applyTokens(mapId, list => list.map(token => ({ ...token, initiative: null })));
+                                })}
+                            />
+                        )}
                         onPick={pick}
                         onPlace={data => void handlePlace(data)}
                         onAddEnemies={handleAddEnemies}
@@ -770,6 +822,7 @@ export default function LiveSessionPage() {
                                     onSelect={handleSelect}
                                     onMoveEnd={moves => void handleMoveEnd(moves)}
                                     pulse={pulse}
+                                    actingId={campaign.initiativeEnabled ? combat?.turnTokenId ?? null : null}
                                 />
                                 <PingLayer pings={visiblePings} width={viewedMap.width} height={viewedMap.height} scale={scale} />
                                 </>

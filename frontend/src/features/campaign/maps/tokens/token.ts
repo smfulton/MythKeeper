@@ -24,8 +24,20 @@ export interface MapTokenResponse {
     hp: number | null;
     maxHp: number | null;
     health: TokenHealth | null;
+    /** May end in the rounds left: "Poisoned (3)". */
     conditions: string[];
+    /** Place in the turn order; null when not in it. */
+    initiative: number | null;
     version: number;
+}
+
+/** Whose turn it is on a map. */
+export interface CombatResponse {
+    mapId: string;
+    /** 0 when no combat is running. */
+    round: number;
+    /** Null also when a token hidden from this player is acting. */
+    turnTokenId: string | null;
 }
 
 export interface AddTokensRequest {
@@ -58,6 +70,8 @@ export interface UpdateTokenRequest {
     maxHp?: number;
     clearHp?: boolean;
     conditions?: string[];
+    initiative?: number;
+    clearInitiative?: boolean;
 }
 
 /** Suggestions only: any name can be typed, so nothing is tied to one game system. */
