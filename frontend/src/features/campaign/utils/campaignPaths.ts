@@ -38,6 +38,11 @@ export function itemPath(campaign: { id: string; name: string }, kind: SearchRes
     return `${campaignPath(campaign)}/${SECTIONS[kind]}/${itemId}`;
 }
 
+/** A character's sheet. */
+export function sheetPath(campaign: { id: string; name: string }, characterId: string): string {
+    return `${itemPath(campaign, "CHARACTER", characterId)}/sheet`;
+}
+
 /** The kind of item a link's section stands for, or null for an unknown one. */
 export function kindOfSection(section: string | undefined): SearchResultKind | null {
     const entry = Object.entries(SECTIONS).find(([, name]) => name === section);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { campaignPath, itemPath, kindOfSection, livePath, slugify, withSlug } from "./campaignPaths";
+import { campaignPath, itemPath, kindOfSection, livePath, slugify, withSlug, sheetPath } from "./campaignPaths";
 
 const campaign = { id: "k3x9QvT2mbZp", name: "Curse of the Hollow King" };
 
@@ -37,5 +37,11 @@ describe("withSlug", () => {
         expect(withSlug("/c/abc/", "New Name")).toBe("/c/abc/new-name");
         expect(withSlug("/c/abc/old/live", "New Name")).toBe("/c/abc/new-name/live");
         expect(withSlug("/c/abc/old/npcs/xyz", "New Name")).toBe("/c/abc/new-name/npcs/xyz");
+    });
+
+    it("keeps the rest of a sheet link when the name changes", () => {
+        const path = sheetPath({ id: "abc", name: "Old Name" }, "xyz");
+        expect(path).toBe("/c/abc/old-name/characters/xyz/sheet");
+        expect(withSlug(path, "New Name")).toBe("/c/abc/new-name/characters/xyz/sheet");
     });
 });

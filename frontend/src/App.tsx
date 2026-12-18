@@ -15,6 +15,7 @@ import Dashboard from "./features/users/pages/Dashboard";
 import CampaignDashboard from "./features/campaign/pages/CampaignDashboard";
 import CampaignWorkspace from "./features/campaign/pages/CampaignWorkspace";
 import LiveSessionPage from "./features/campaign/live/pages/LiveSessionPage";
+import CharacterSheetPage from "./features/campaign/characters/sheet/pages/CharacterSheetPage";
 import MyCharacters from "./features/characters/pages/MyCharacters";
 import Settings from "./features/users/pages/Settings";
 
@@ -42,6 +43,7 @@ export default function App() {
                                 {/* :slug is the campaign's name, for reading only: see campaignPaths */}
                                 <Route path="/c/:campaignId/:slug?" element={<CampaignWorkspace />} />
                                 <Route path="/c/:campaignId/:slug/:section/:itemId" element={<CampaignWorkspace />} />
+                                <Route path="/c/:campaignId/:slug/characters/:characterId/sheet" element={<CharacterSheetPage />} />
                                 <Route path="/c/:campaignId/:slug/live" element={<LiveSessionPage />} />
                                 <Route path="/characters" element={<MyCharacters />} />
                                 <Route path="/settings" element={<Settings />} />
