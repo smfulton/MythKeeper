@@ -1,3 +1,5 @@
+import type { CreatureSize } from "../../types/creatureSize";
+
 export type TokenKind = "PC" | "NPC" | "ENEMY";
 
 export type TokenHealth = "BLOODIED" | "DOWN";
@@ -17,7 +19,11 @@ export interface MapTokenResponse {
     /** Fractions (0..1) of the map's width and height. */
     x: number;
     y: number;
+    creatureSize: CreatureSize;
+    /** Squares along each side: 0.5 (Tiny) to 6. */
     size: number;
+    /** GM only: the character's or NPC's own size, or the one an enemy was added with. */
+    normalSize: CreatureSize | null;
     rotation: number;
     hidden: boolean;
     locked: boolean;
@@ -51,6 +57,8 @@ export interface AddTokensRequest {
     hp?: number;
     maxHp?: number;
     hidden?: boolean;
+    /** Enemies; characters and NPCs bring their own. */
+    creatureSize?: CreatureSize;
 }
 
 export interface TokenMove {
@@ -64,6 +72,8 @@ export interface UpdateTokenRequest {
     name?: string;
     hidden?: boolean;
     locked?: boolean;
+    creatureSize?: CreatureSize;
+    /** Squares; left out, the usual number for the size. */
     size?: number;
     rotation?: number;
     hp?: number;

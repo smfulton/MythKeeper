@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import { TOKEN_COLORS, type MapTokenResponse, type TokenMove } from "../../../maps/tokens/token";
 import type { MapGrid } from "../../../maps/types/map";
+import { sizeLabel } from "../../../types/creatureSize";
 import { snapCentre } from "../../utils/grid";
 
 interface Props {
@@ -27,13 +28,16 @@ interface Props {
 /** Smallest a token may look on screen, in pixels. */
 const MIN_SCREEN_SIZE = 22;
 
-/** Token diameter in map pixels for size 1 on a map without a grid. */
+/** Token diameter in map pixels for one square on a map without a grid. */
 function tokenUnit(width: number, height: number): number {
     return Math.max(16, Math.min(width, height) / 14);
 }
 
 function describe(token: MapTokenResponse): string {
     const parts = [`${token.code} ${token.name}`];
+    if (token.creatureSize !== "MEDIUM") {
+        parts.push(sizeLabel(token.creatureSize));
+    }
     if (token.hp != null && token.maxHp != null) {
         parts.push(`${token.hp}/${token.maxHp} HP`);
     }
@@ -63,6 +67,9 @@ export default function TokenLayer({ tokens, width, height, scale, selected, can
 
     // A little smaller than its squares, so the lines stay visible.
     const unit = grid ? grid.cell * 0.92 : tokenUnit(width, height);
+
+    // Larger ones first, so a smaller token in the same place stays on top.
+    const drawn = [...tokens].sort((a, b) => b.size - a.size);
 
     function onPointerDown(event: React.PointerEvent<HTMLButtonElement>, token: MapTokenResponse) {
         if (event.button !== 0 && event.pointerType === "mouse") {
@@ -128,7 +135,7 @@ export default function TokenLayer({ tokens, width, height, scale, selected, can
 
     return (
         <>
-            {tokens.map(token => {
+            {drawn.map(token => {
                 const diameter = Math.max(unit * token.size, MIN_SCREEN_SIZE / scale);
                 const moving = offset?.ids.has(token.id);
                 const left = token.x * width + (moving ? offset!.dx : 0);

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pencil, Trash2, Undo2 } from "lucide-react";
 
+import { sizeLabel } from "../../types/creatureSize";
 import type { PlayerCharacterResponse } from "../types/character";
 
 interface Props {
@@ -47,6 +48,7 @@ export default function CharacterCard({
                     <p className="text-sm text-zinc-500">
                         Level {character.level}
                         {subtitle && ` · ${subtitle}`}
+                        {character.creatureSize !== "MEDIUM" && ` · ${sizeLabel(character.creatureSize)}`}
                     </p>
                 </div>
 

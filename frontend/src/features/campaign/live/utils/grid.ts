@@ -12,21 +12,32 @@ export interface MapSize {
     height: number;
 }
 
-/** The nearest centre for something `size` squares wide: the middle of a square, or a corner for even sizes. */
+/** The nearest centre for something `size` squares wide: the middle of a square, a corner for even sizes, a quarter's middle for Tiny. */
 export function snapCentre(point: MapPoint, size: number, grid: MapGrid, map: MapSize): MapPoint {
-    const half = size % 2 === 1 ? grid.cell / 2 : 0;
+    const step = size < 1 ? grid.cell / 2 : grid.cell;
+    const half = size < 1 ? grid.cell / 4 : size % 2 === 1 ? grid.cell / 2 : 0;
     const snap = (fraction: number, length: number, offset: number) => {
         const first = offset + half;
-        let place = first + Math.round((fraction * length - first) / grid.cell) * grid.cell;
+        let place = first + Math.round((fraction * length - first) / step) * step;
         // Stay on the map, unless the map is smaller than a square.
         if (place < 0) {
-            place += grid.cell;
+            place += step;
         } else if (place > length) {
-            place -= grid.cell;
+            place -= step;
         }
         return Math.min(1, Math.max(0, place / length));
     };
     return { x: snap(point.x, map.width, grid.offsetX), y: snap(point.y, map.height, grid.offsetY) };
+}
+
+/**
+ * Where a token goes when it changes to `size` squares: the nearest fitting place. Between odd and
+ * even sizes several are equally near; even ones take the corner after the point and odd ones the
+ * square before it, so growing and shrinking back ends where it began.
+ */
+export function snapResized(point: MapPoint, size: number, grid: MapGrid, map: MapSize): MapPoint {
+    const lean = (size % 2 === 0 ? 0.01 : -0.01) * grid.cell;
+    return snapCentre({ x: point.x + lean / map.width, y: point.y + lean / map.height }, size, grid, map);
 }
 
 /** The nearest corner, edge middle or centre of a square: where an area may start. */

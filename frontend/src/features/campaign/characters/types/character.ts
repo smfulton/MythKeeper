@@ -1,3 +1,5 @@
+import type { CreatureSize } from "../../types/creatureSize";
+
 export type ClaimStatus = "UNCLAIMED" | "PENDING" | "CLAIMED";
 
 export interface PlayerCharacterResponse {
@@ -8,6 +10,8 @@ export interface PlayerCharacterResponse {
     race: string | null;
     className: string | null;
     level: number;
+    /** New tokens start with it. */
+    creatureSize: CreatureSize;
     description: string | null;
     claimStatus: ClaimStatus;
     /** Null while unclaimed. */
@@ -37,6 +41,7 @@ export interface PlayerCharacterRequest {
     race: string;
     className: string;
     level: number;
+    creatureSize: CreatureSize;
     description: string;
     /** Creating, GM only: who will play it. Left out: unclaimed. */
     ownerUsername?: string | null;

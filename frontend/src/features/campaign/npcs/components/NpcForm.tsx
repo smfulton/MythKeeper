@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from "react";
 
 import { getErrorMessage } from "../../../../api/client";
+import CreatureSizeSelect from "../../components/CreatureSizeSelect";
+import type { CreatureSize } from "../../types/creatureSize";
 import { VISIBILITY_OPTIONS, type Visibility } from "../../types/visibility";
 import LocationSelect from "../../locations/components/LocationSelect";
 import type { LocationResponse } from "../../locations/types/location";
@@ -32,6 +34,7 @@ export default function NpcForm({ initial, locations, onSubmit, onCancel }: Prop
     const [name, setName] = useState(initial?.name ?? "");
     const [title, setTitle] = useState(initial?.title ?? "");
     const [status, setStatus] = useState<NpcStatus>(initial?.status ?? "ALIVE");
+    const [creatureSize, setCreatureSize] = useState<CreatureSize>(initial?.creatureSize ?? "MEDIUM");
     const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? "PUBLIC");
     const [locationId, setLocationId] = useState<string | null>(initial?.locationId ?? null);
     const [description, setDescription] = useState(initial?.description ?? "");
@@ -45,7 +48,7 @@ export default function NpcForm({ initial, locations, onSubmit, onCancel }: Prop
         setSubmitting(true);
 
         try {
-            await onSubmit({ name: name.trim(), title, status, locationId, description, gmNotes, visibility });
+            await onSubmit({ name: name.trim(), title, status, creatureSize, locationId, description, gmNotes, visibility });
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the NPC."));
             setSubmitting(false);
@@ -92,6 +95,11 @@ export default function NpcForm({ initial, locations, onSubmit, onCancel }: Prop
                             <option key={value} value={value}>{NPC_STATUS_LABELS[value]}</option>
                         ))}
                     </select>
+                </label>
+
+                <label className="block text-sm">
+                    <span className={labelText}>Size (new tokens start with it)</span>
+                    <CreatureSizeSelect value={creatureSize} onChange={setCreatureSize} className={inputClass} />
                 </label>
 
                 <label className="block text-sm">

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { MapGrid } from "../../maps/types/map";
-import { gridFromBox, measurement, snapCentre, snapHalf, squaresBetween, type MapPoint } from "./grid";
+import { CREATURE_SIZES } from "../../types/creatureSize";
+import { gridFromBox, measurement, snapCentre, snapHalf, snapResized, squaresBetween, type MapPoint } from "./grid";
 
 const map = { width: 1000, height: 500 };
 const grid: MapGrid = { cell: 50, offsetX: 10, offsetY: 0, visible: true, snap: true, distance: 5, unit: "ft", diagonals: "EQUAL" };
@@ -13,13 +14,33 @@ function expectPlace(point: MapPoint, x: number, y: number) {
 }
 
 describe("grid", () => {
-    it("snaps odd sizes to the middle of a square and even sizes to a corner", () => {
-        expectPlace(snapCentre(at(120, 60), 1, grid, map), 135, 75);
-        expectPlace(snapCentre(at(120, 60), 2, grid, map), 110, 50);
+    it("snaps odd sizes to the middle of a square, even sizes to a corner and Tiny to a quarter", () => {
+        const places = { TINY: [122.5, 62.5], SMALL: [135, 75], MEDIUM: [135, 75], LARGE: [110, 50], HUGE: [135, 75], GARGANTUAN: [110, 50] };
+        for (const { value, squares } of CREATURE_SIZES) {
+            expectPlace(snapCentre(at(120, 60), squares, grid, map), places[value][0], places[value][1]);
+        }
+        expectPlace(snapCentre(at(120, 60), 5, grid, map), 135, 75);
+        expectPlace(snapCentre(at(120, 60), 6, grid, map), 110, 50);
+    });
+
+    it("fits four Tiny tokens in one square", () => {
+        const places = [[112, 52], [158, 52], [112, 98], [158, 98]].map(([x, y]) => snapCentre(at(x, y), 0.5, grid, map));
+        expect(places.map(p => [Math.round(p.x * 10000) / 10, Math.round(p.y * 5000) / 10])).toEqual(
+            [[122.5, 62.5], [147.5, 62.5], [122.5, 87.5], [147.5, 87.5]]);
+    });
+
+    it("lines a resized token up, and back where it was", () => {
+        const start = at(135, 75);
+        for (const { squares } of CREATURE_SIZES) {
+            const grown = snapResized(start, squares, grid, map);
+            expect(snapCentre(grown, squares, grid, map).x).toBeCloseTo(grown.x);
+            expectPlace(snapResized(grown, 1, grid, map), 135, 75);
+        }
     });
 
     it("keeps snapped points on the map", () => {
         expectPlace(snapCentre(at(1000, 500), 1, grid, map), 985, 475);
+        expectPlace(snapCentre(at(1000, 500), 0.5, grid, map), 997.5, 487.5);
         expectPlace(snapHalf(at(3, 499), grid, map), 10, 500);
     });
 

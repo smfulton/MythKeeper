@@ -4,6 +4,8 @@ import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, EyeOff, Lock, M
 import type { PlayerCharacterResponse } from "../../../characters/types/character";
 import { TOKEN_COLORS, TOKEN_DRAG_TYPE, type MapTokenResponse, type TokenDragData, type TokenKind, type UpdateTokenRequest } from "../../../maps/tokens/token";
 import type { NpcResponse } from "../../../npcs/types/npc";
+import CreatureSizeSelect from "../../../components/CreatureSizeSelect";
+import type { CreatureSize } from "../../../types/creatureSize";
 import { useStoredFlag } from "../../utils/storage";
 import TokenEditor from "./TokenEditor";
 
@@ -23,7 +25,7 @@ interface Props {
     onPick: (tokenId: string) => void;
     /** GM: place a character or NPC in the middle of the screen. */
     onPlace: (data: TokenDragData) => void;
-    onAddEnemies: (name: string, count: number, maxHp: number | null, hidden: boolean) => Promise<string | null>;
+    onAddEnemies: (name: string, count: number, maxHp: number | null, hidden: boolean, size: CreatureSize) => Promise<string | null>;
     onUpdate: (tokenId: string, request: UpdateTokenRequest) => void;
     onRemove: (tokenId: string) => void;
 }
@@ -178,6 +180,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
     const [count, setCount] = useState("1");
     const [maxHp, setMaxHp] = useState("");
     const [hidden, setHidden] = useState(false);
+    const [size, setSize] = useState<CreatureSize>("MEDIUM");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -200,7 +203,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
     async function submit(event: React.FormEvent) {
         event.preventDefault();
         setBusy(true);
-        const problem = await onAdd(name, Number(count) || 1, maxHp.trim() === "" ? null : Number(maxHp), hidden);
+        const problem = await onAdd(name, Number(count) || 1, maxHp.trim() === "" ? null : Number(maxHp), hidden, size);
         setBusy(false);
         if (problem) {
             setError(problem);
@@ -217,6 +220,11 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
                 <div className="flex items-center gap-1 text-xs text-zinc-500">
                     ×<input value={count} onChange={e => setCount(e.target.value)} inputMode="numeric" aria-label="How many" className={`${input} w-10`} />
                     HP<input value={maxHp} onChange={e => setMaxHp(e.target.value)} inputMode="numeric" placeholder="max" aria-label="Max HP" className={`${input} w-14`} />
+                </div>
+                <div className="flex items-center gap-2 text-xs text-zinc-500">
+                    <label className="flex items-center gap-1">
+                        Size <CreatureSizeSelect value={size} onChange={setSize} className={input} />
+                    </label>
                     <label className="flex items-center gap-1" title="Players don't see hidden tokens">
                         <input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} /> hidden
                     </label>
