@@ -105,7 +105,7 @@ public class GameSessionService {
     private GameSession findVisible(Long sessionId, CampaignAccess access) {
         return repository.findByIdAndCampaign(sessionId, access.campaign())
                 .filter(session -> session.getVisibility().isVisibleTo(access.role()))
-                .orElseThrow(() -> new NotFoundException("Session not found: " + sessionId));
+                .orElseThrow(() -> new NotFoundException("Session not found"));
     }
 
     private GameSessionResponse map(GameSession session, CampaignAccess access) {
@@ -113,8 +113,8 @@ public class GameSessionService {
         User author = session.getCreatedBy();
 
         return GameSessionResponse.builder()
-                .id(session.getId())
-                .campaignId(session.getCampaign().getId())
+                .id(session.getPublicId())
+                .campaignId(session.getCampaign().getPublicId())
                 .sessionNumber(session.getSessionNumber())
                 .title(session.getTitle())
                 .playedOn(session.getPlayedOn())

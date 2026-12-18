@@ -57,11 +57,11 @@ class CampaignServiceTest {
     }
 
     @Test
-    void getAccess_nonMember_is403() {
+    void getAccess_nonMember_looksLikeAMissingCampaign() {
         when(campaignRepository.findById(10L)).thenReturn(Optional.of(campaign));
         when(memberRepository.findByCampaignAndUser(campaign, player)).thenReturn(Optional.empty());
 
-        assertThrows(ForbiddenException.class, () -> service.getAccess(10L, player));
+        assertThrows(CampaignNotFoundException.class, () -> service.getAccess(10L, player));
     }
 
     @Test

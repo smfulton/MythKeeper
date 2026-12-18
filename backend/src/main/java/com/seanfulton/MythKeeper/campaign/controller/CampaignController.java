@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.seanfulton.MythKeeper.campaign.dto.CampaignResponse;
 import com.seanfulton.MythKeeper.campaign.dto.CreateCampaignRequest;
 import com.seanfulton.MythKeeper.campaign.dto.UpdateCampaignRequest;
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -50,7 +52,7 @@ public class CampaignController {
 
     @GetMapping("/{id}")
     public CampaignResponse getCampaign(
-            @PathVariable Long id,
+            @PathVariable @PublicId(Campaign.class) Long id,
             Authentication authentication
     ) {
         return campaignService.getCampaignForUser(id, currentUser(authentication));
@@ -58,7 +60,7 @@ public class CampaignController {
 
     @PutMapping("/{id}")
     public CampaignResponse updateCampaign(
-            @PathVariable Long id,
+            @PathVariable @PublicId(Campaign.class) Long id,
             @Valid @RequestBody UpdateCampaignRequest request,
             Authentication authentication
     ) {
@@ -67,7 +69,7 @@ public class CampaignController {
 
     @DeleteMapping("/{id}")
     public void deleteCampaign(
-            @PathVariable Long id,
+            @PathVariable @PublicId(Campaign.class) Long id,
             Authentication authentication
     ) {
         campaignService.deleteCampaign(id, currentUser(authentication));

@@ -23,9 +23,11 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import com.seanfulton.MythKeeper.auth.service.JwtService;
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.live.websocket.LiveStompInterceptor;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
-import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
+import com.seanfulton.MythKeeper.common.exception.CampaignNotFoundException;
+import com.seanfulton.MythKeeper.common.publicid.PublicIdResolver;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.repository.UserRepository;
 
@@ -40,6 +42,9 @@ class LiveStompInterceptorTest {
 
     @Mock
     private CampaignService campaignService;
+
+    @Mock
+    private PublicIdResolver publicIds;
 
     @InjectMocks
     private LiveStompInterceptor interceptor;
@@ -104,11 +109,13 @@ class LiveStompInterceptorTest {
     @Test
     void subscribe_toCampaignTopic_needsMembership() {
         when(userRepository.findByUsername("pip")).thenReturn(Optional.of(pip));
-        interceptor.preSend(frame(StompCommand.SUBSCRIBE, pipPrincipal, "/topic/campaigns/3/live"), null);
+        when(publicIds.resolve(Campaign.class, "mine")).thenReturn(3L);
+        when(publicIds.resolve(Campaign.class, "theirs")).thenReturn(4L);
+        interceptor.preSend(frame(StompCommand.SUBSCRIBE, pipPrincipal, "/topic/campaigns/mine/live"), null);
 
-        when(campaignService.getAccess(eq(4L), any())).thenThrow(new ForbiddenException("Not a campaign member"));
+        when(campaignService.getAccess(eq(4L), any())).thenThrow(new CampaignNotFoundException());
         assertThrows(MessageDeliveryException.class,
-                () -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, pipPrincipal, "/topic/campaigns/4/live"), null));
+                () -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, pipPrincipal, "/topic/campaigns/theirs/live"), null));
     }
 
     @Test

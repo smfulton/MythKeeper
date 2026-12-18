@@ -71,7 +71,6 @@ public class UserService {
 
     public static UserResponse toResponse(User user) {
         return new UserResponse(
-                user.getId(),
                 user.getUsername(),
                 user.getDisplayName()
         );

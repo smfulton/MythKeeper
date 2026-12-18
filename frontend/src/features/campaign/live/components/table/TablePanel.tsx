@@ -16,14 +16,14 @@ interface Props {
     myUsername?: string;
     collapsed: boolean;
     onCollapsedChange: (collapsed: boolean) => void;
-    selected: Set<number>;
+    selected: Set<string>;
     /** Select a token, centre the map on it and flash it. */
-    onPick: (tokenId: number) => void;
+    onPick: (tokenId: string) => void;
     /** GM: place a character or NPC in the middle of the screen. */
     onPlace: (data: TokenDragData) => void;
     onAddEnemies: (name: string, count: number, maxHp: number | null, hidden: boolean) => Promise<string | null>;
-    onUpdate: (tokenId: number, request: UpdateTokenRequest) => void;
-    onRemove: (tokenId: number) => void;
+    onUpdate: (tokenId: string, request: UpdateTokenRequest) => void;
+    onRemove: (tokenId: string) => void;
 }
 
 interface GroupProps {
@@ -103,10 +103,10 @@ interface RowProps {
     selected: boolean;
     /** GM, with a map on screen and this one not on it yet. */
     placeable?: TokenDragData;
-    onPick: (tokenId: number) => void;
+    onPick: (tokenId: string) => void;
     onPlace: (data: TokenDragData) => void;
-    onUpdate: (tokenId: number, request: UpdateTokenRequest) => void;
-    onRemove: (tokenId: number) => void;
+    onUpdate: (tokenId: string, request: UpdateTokenRequest) => void;
+    onRemove: (tokenId: string) => void;
 }
 
 function Row({ kind, name, detail, token, badge, isGm, isOwn, selected, placeable, onPick, onPlace, onUpdate, onRemove }: RowProps) {

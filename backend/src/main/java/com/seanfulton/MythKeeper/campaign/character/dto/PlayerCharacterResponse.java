@@ -9,9 +9,9 @@ import lombok.Getter;
 @Builder
 public class PlayerCharacterResponse {
 
-    private Long id;
+    private String id;
 
-    private Long campaignId;
+    private String campaignId;
 
     private String campaignName;
 

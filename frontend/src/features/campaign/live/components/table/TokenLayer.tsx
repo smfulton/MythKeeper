@@ -9,13 +9,13 @@ interface Props {
     height: number;
     /** The current zoom, so tokens never shrink below a readable size. */
     scale: number;
-    selected: Set<number>;
+    selected: Set<string>;
     /** Whether this user may drag the token (GM: unlocked; player: own unlocked token). */
     canMove: (token: MapTokenResponse) => boolean;
-    onSelect: (tokenId: number, additive: boolean) => void;
+    onSelect: (tokenId: string, additive: boolean) => void;
     onMoveEnd: (moves: TokenMove[]) => void;
     /** A token to flash (picked in the panel); the key restarts the flash. */
-    pulse: { id: number; key: number } | null;
+    pulse: { id: string; key: number } | null;
 }
 
 /** Smallest a token may look on screen, in pixels. */
@@ -52,8 +52,8 @@ function describe(token: MapTokenResponse): string {
  * place shows at once and is saved on drop.
  */
 export default function TokenLayer({ tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse }: Props) {
-    const drag = useRef<{ startX: number; startY: number; ids: number[]; moved: boolean; additive: boolean; tokenId: number } | null>(null);
-    const [offset, setOffset] = useState<{ ids: Set<number>; dx: number; dy: number } | null>(null);
+    const drag = useRef<{ startX: number; startY: number; ids: string[]; moved: boolean; additive: boolean; tokenId: string } | null>(null);
+    const [offset, setOffset] = useState<{ ids: Set<string>; dx: number; dy: number } | null>(null);
 
     const unit = tokenUnit(width, height);
 

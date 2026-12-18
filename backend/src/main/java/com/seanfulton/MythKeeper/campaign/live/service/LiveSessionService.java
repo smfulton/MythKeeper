@@ -121,12 +121,12 @@ public class LiveSessionService {
         options.add(new SpeakerOption(SpeakerKind.USER, null, name(user)));
         for (PlayerCharacter character : characterRepository.findByCampaignOrderByNameAsc(access.campaign())) {
             if (character.getOwner() != null && character.getOwner().getId().equals(user.getId())) {
-                options.add(new SpeakerOption(SpeakerKind.CHARACTER, character.getId(), character.getName()));
+                options.add(new SpeakerOption(SpeakerKind.CHARACTER, character.getPublicId(), character.getName()));
             }
         }
         if (access.isOwnerOrDm()) {
             for (Npc npc : npcRepository.findByCampaignOrderByNameAsc(access.campaign())) {
-                options.add(new SpeakerOption(SpeakerKind.NPC, npc.getId(), npc.getName()));
+                options.add(new SpeakerOption(SpeakerKind.NPC, npc.getPublicId(), npc.getName()));
             }
         }
         return options;
@@ -156,7 +156,7 @@ public class LiveSessionService {
         session = sessionRepository.save(session);
 
         LiveSessionResponse response = toResponse(session);
-        publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.STARTED, campaign.getId(), response, null)));
+        publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.STARTED, campaign.getPublicId(), response, null)));
         LiveMessage started = system(session, name(user) + " started the live session.");
 
         return new LiveStateResponse(response, List.of(toResponse(started)));
@@ -171,7 +171,7 @@ public class LiveSessionService {
         session.setEndedAt(LocalDateTime.now());
         sessionRepository.save(session);
 
-        publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.ENDED, access.campaign().getId(), toResponse(session), null)));
+        publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.ENDED, access.campaign().getPublicId(), toResponse(session), null)));
     }
 
     /**
@@ -197,7 +197,7 @@ public class LiveSessionService {
                 ? name(user) + " put the map away."
                 : name(user) + " showed the map " + map.getName() + ".");
         LiveSessionResponse response = toResponse(session);
-        publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED, campaign.getId(), response, null)));
+        publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED, campaign.getPublicId(), response, null)));
         return response;
     }
 
@@ -222,7 +222,7 @@ public class LiveSessionService {
                     sessionRepository.save(session);
                     system(session, name(user) + " deleted the map " + map.getName() + ".");
                     publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED,
-                            map.getCampaign().getId(), toResponse(session), null)));
+                            map.getCampaign().getPublicId(), toResponse(session), null)));
                 });
     }
 
@@ -422,7 +422,7 @@ public class LiveSessionService {
         }
         switch (speakAs.kind()) {
             case CHARACTER -> {
-                PlayerCharacter character = characterRepository.findByIdAndCampaign(speakAs.id(), access.campaign())
+                PlayerCharacter character = characterRepository.findByPublicIdAndCampaign(speakAs.id(), access.campaign())
                         .orElseThrow(() -> new BadRequestException("Character not found in this campaign"));
                 if (character.getOwner() == null || !character.getOwner().getId().equals(user.getId())) {
                     throw new ForbiddenException("You can only speak as your own characters");
@@ -434,7 +434,7 @@ public class LiveSessionService {
                 if (!access.isOwnerOrDm()) {
                     throw new ForbiddenException("Only the GM can speak as an NPC");
                 }
-                Npc npc = npcRepository.findByIdAndCampaign(speakAs.id(), access.campaign())
+                Npc npc = npcRepository.findByPublicIdAndCampaign(speakAs.id(), access.campaign())
                         .orElseThrow(() -> new BadRequestException("NPC not found in this campaign"));
                 message.setSpeakerName(npc.getName());
                 message.setSpeakerKind(SpeakerKind.NPC);
@@ -491,7 +491,7 @@ public class LiveSessionService {
 
     /** Sends the message to exactly the people allowed to read it. */
     private void deliver(LiveMessage message, Campaign campaign) {
-        LiveEvent event = new LiveEvent(LiveEvent.Type.MESSAGE, campaign.getId(), null, toResponse(message));
+        LiveEvent event = new LiveEvent(LiveEvent.Type.MESSAGE, campaign.getPublicId(), null, toResponse(message));
         switch (message.getAudience()) {
             case TABLE -> publish(LiveDelivery.toTable(event));
             case AUTHOR -> publish(LiveDelivery.toUsers(event, Set.of(message.getAuthor().getUsername())));
@@ -525,15 +525,15 @@ public class LiveSessionService {
         User startedBy = session.getStartedBy();
         CampaignMap map = session.getActiveMap();
         return new LiveSessionResponse(
-                session.getId(),
-                session.getCampaign().getId(),
-                log.getId(),
+                session.getPublicId(),
+                session.getCampaign().getPublicId(),
+                log.getPublicId(),
                 log.getSessionNumber(),
                 log.getTitle(),
                 startedBy == null ? null : name(startedBy),
                 session.getStartedAt(),
                 session.getEndedAt(),
-                map == null ? null : new LiveMapResponse(map.getId(), map.getName(), map.getWidth(), map.getHeight())
+                map == null ? null : new LiveMapResponse(map.getPublicId(), map.getName(), map.getWidth(), map.getHeight())
         );
     }
 
@@ -543,8 +543,8 @@ public class LiveSessionService {
         RollDetail detail = message.getRollDetail() == null ? null
                 : jsonMapper.readValue(message.getRollDetail(), RollDetail.class);
         return new LiveMessageResponse(
-                message.getId(),
-                message.getLiveSession().getId(),
+                message.getPublicId(),
+                message.getLiveSession().getPublicId(),
                 message.getKind(),
                 message.getAudience(),
                 author == null ? null : author.getUsername(),

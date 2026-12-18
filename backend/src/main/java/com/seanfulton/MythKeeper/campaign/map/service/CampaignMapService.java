@@ -179,14 +179,14 @@ public class CampaignMapService {
         Location location = map.getLocation();
         User createdBy = map.getCreatedBy();
         return new CampaignMapResponse(
-                map.getId(),
-                map.getCampaign().getId(),
+                map.getPublicId(),
+                map.getCampaign().getPublicId(),
                 map.getName(),
                 map.getContentType(),
                 map.getSizeBytes(),
                 map.getWidth(),
                 map.getHeight(),
-                location == null ? null : location.getId(),
+                location == null ? null : location.getPublicId(),
                 location == null ? null : location.getName(),
                 createdBy == null ? null : (createdBy.getDisplayName() != null ? createdBy.getDisplayName() : createdBy.getUsername()),
                 map.getCreatedAt(),

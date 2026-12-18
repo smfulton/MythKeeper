@@ -7,6 +7,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 @Entity
@@ -14,7 +15,7 @@ import com.seanfulton.MythKeeper.user.entity.User;
 @Table(name = "campaign")
 @Getter
 @Setter
-public class Campaign {
+public class Campaign extends PublicEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -217,6 +217,7 @@ class GameSessionServiceTest {
     private GameSession session(Long id, int number, Visibility visibility) {
         GameSession session = new GameSession();
         session.setId(id);
+        session.setPublicId("p" + session.getId());
         session.setCampaign(campaign);
         session.setSessionNumber(number);
         session.setTitle("Session " + number);

@@ -1,6 +1,9 @@
 package com.seanfulton.MythKeeper.campaign.map.token.dto;
 
+import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
+import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 
 import jakarta.validation.constraints.NotNull;
 
@@ -11,8 +14,8 @@ import jakarta.validation.constraints.NotNull;
  */
 public record AddTokensRequest(
         @NotNull(message = "Kind is required") TokenKind kind,
-        Long characterId,
-        Long npcId,
+        @PublicId(PlayerCharacter.class) Long characterId,
+        @PublicId(Npc.class) Long npcId,
         String name,
         Integer count,
         double x,

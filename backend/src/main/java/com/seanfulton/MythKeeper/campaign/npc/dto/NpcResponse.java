@@ -12,9 +12,9 @@ import lombok.Getter;
 @Builder
 public class NpcResponse {
 
-    private Long id;
+    private String id;
 
-    private Long campaignId;
+    private String campaignId;
 
     private String name;
 
@@ -23,7 +23,7 @@ public class NpcResponse {
     private NpcStatus status;
 
     /** Null when unset, or when the location is GM-only and the caller is a player. */
-    private Long locationId;
+    private String locationId;
 
     private String locationName;
 

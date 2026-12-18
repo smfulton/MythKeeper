@@ -14,11 +14,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.quest.dto.QuestRequest;
 import com.seanfulton.MythKeeper.campaign.quest.dto.QuestResponse;
+import com.seanfulton.MythKeeper.campaign.quest.entity.Quest;
 import com.seanfulton.MythKeeper.campaign.quest.service.QuestService;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -40,14 +43,14 @@ public class QuestController {
     private final UserService userService;
 
     @GetMapping
-    public List<QuestResponse> getQuests(@PathVariable Long campaignId, Authentication authentication) {
+    public List<QuestResponse> getQuests(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         return questService.getQuests(access(campaignId, currentUser(authentication)));
     }
 
     @GetMapping("/{questId}")
     public QuestResponse getQuest(
-            @PathVariable Long campaignId,
-            @PathVariable Long questId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Quest.class) Long questId,
             Authentication authentication
     ) {
         return questService.getQuest(questId, access(campaignId, currentUser(authentication)));
@@ -56,7 +59,7 @@ public class QuestController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public QuestResponse createQuest(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody QuestRequest request,
             Authentication authentication
     ) {
@@ -66,8 +69,8 @@ public class QuestController {
 
     @PutMapping("/{questId}")
     public QuestResponse updateQuest(
-            @PathVariable Long campaignId,
-            @PathVariable Long questId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Quest.class) Long questId,
             @Valid @RequestBody QuestRequest request,
             Authentication authentication
     ) {
@@ -77,8 +80,8 @@ public class QuestController {
     @DeleteMapping("/{questId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteQuest(
-            @PathVariable Long campaignId,
-            @PathVariable Long questId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Quest.class) Long questId,
             Authentication authentication
     ) {
         questService.deleteQuest(questId, access(campaignId, currentUser(authentication)));

@@ -1,0 +1,51 @@
+import type { SearchResultKind } from "../search/types/search";
+
+/** The part of a campaign's link that names an item, for each kind of item. */
+const SECTIONS: Record<SearchResultKind, string> = {
+    SESSION: "sessions",
+    QUEST: "quests",
+    NPC: "npcs",
+    LOCATION: "locations",
+    CHARACTER: "characters"
+};
+
+const MAX_SLUG_LENGTH = 60;
+
+/** "Curse of the Hollow King!" → "curse-of-the-hollow-king". Only there to make links readable. */
+export function slugify(name: string): string {
+    const slug = name
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/['’]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, MAX_SLUG_LENGTH)
+        .replace(/^-+|-+$/g, "");
+    return slug || "campaign";
+}
+
+/** A campaign's page. The app finds the campaign by its id and ignores the name in the link. */
+export function campaignPath(campaign: { id: string; name: string }): string {
+    return `/c/${campaign.id}/${slugify(campaign.name)}`;
+}
+
+export function livePath(campaign: { id: string; name: string }): string {
+    return `${campaignPath(campaign)}/live`;
+}
+
+/** A link straight to one item in the campaign's workspace. */
+export function itemPath(campaign: { id: string; name: string }, kind: SearchResultKind, itemId: string): string {
+    return `${campaignPath(campaign)}/${SECTIONS[kind]}/${itemId}`;
+}
+
+/** The kind of item a link's section stands for, or null for an unknown one. */
+export function kindOfSection(section: string | undefined): SearchResultKind | null {
+    const entry = Object.entries(SECTIONS).find(([, name]) => name === section);
+    return entry ? (entry[0] as SearchResultKind) : null;
+}
+
+/** The same page of the campaign with the right name in the link: /c/{id}/{slug}/... */
+export function withSlug(pathname: string, name: string): string {
+    const [, prefix, id, , ...rest] = pathname.split("/");
+    return ["", prefix, id, slugify(name), ...rest.filter(part => part !== "")].join("/");
+}

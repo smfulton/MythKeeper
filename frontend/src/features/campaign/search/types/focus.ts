@@ -3,6 +3,6 @@
  * the same result twice still re-reveals it after the user closed or filtered it away.
  */
 export interface SearchFocus {
-    id: number;
-    key: number;
+    id: string;
+    key: string;
 }

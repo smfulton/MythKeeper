@@ -4,28 +4,29 @@ import { Link } from "react-router-dom";
 import type { CampaignMapResponse } from "../../../maps/types/map";
 
 interface Props {
-    campaignId: number;
+    /** The campaign's page, where maps are uploaded. */
+    campaignLink: string;
     maps: CampaignMapResponse[];
     /** The map the GM is looking at (their preview, or what the players see). */
-    viewedId: number | null;
+    viewedId: string | null;
     /** The map the players see. */
-    activeId: number | null;
+    activeId: string | null;
     busy: boolean;
     /** False between sessions: the GM can set maps up, but not show them yet. */
     canShow: boolean;
-    onView: (mapId: number | null) => void;
-    onShow: (mapId: number | null) => void;
+    onView: (mapId: string | null) => void;
+    onShow: (mapId: string | null) => void;
 }
 
 /**
  * GM only. Picking a map previews it on your own screen; "Show to players" puts it on
  * everyone's. So you can look ahead without moving the table.
  */
-export default function MapPicker({ campaignId, maps, viewedId, activeId, busy, canShow, onView, onShow }: Props) {
+export default function MapPicker({ campaignLink, maps, viewedId, activeId, busy, canShow, onView, onShow }: Props) {
     if (maps.length === 0) {
         return (
             <Link
-                to={`/campaigns/${campaignId}`}
+                to={campaignLink}
                 className="flex items-center gap-1 rounded-md border border-dashed border-zinc-300 px-2 py-1 text-xs text-zinc-500 hover:text-zinc-900 dark:border-zinc-700 dark:hover:text-zinc-100"
             >
                 <MapIcon size={14} /> Upload maps in the campaign
@@ -42,7 +43,7 @@ export default function MapPicker({ campaignId, maps, viewedId, activeId, busy, 
                 <span className="sr-only">Map</span>
                 <select
                     value={viewedId ?? ""}
-                    onChange={e => onView(e.target.value === "" ? null : Number(e.target.value))}
+                    onChange={e => onView(e.target.value === "" ? null : e.target.value)}
                     className="max-w-44 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                 >
                     <option value="">No map</option>

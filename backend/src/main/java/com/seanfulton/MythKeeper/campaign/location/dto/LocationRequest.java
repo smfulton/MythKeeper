@@ -1,7 +1,9 @@
 package com.seanfulton.MythKeeper.campaign.location.dto;
 
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.entity.LocationType;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -22,6 +24,7 @@ public class LocationRequest {
     @Size(max = 100, message = "Location name must be 100 characters or fewer")
     private String name;
 
+    @PublicId(Location.class)
     private Long parentId;
 
     private LocationType type;

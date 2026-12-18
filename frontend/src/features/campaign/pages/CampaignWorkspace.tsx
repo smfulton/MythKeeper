@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { getErrorMessage } from "../../../api/client";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -20,6 +20,8 @@ import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignQuests from "../quests/components/CampaignQuests";
 import CampaignSearch from "../search/components/CampaignSearch";
 import { searchTargetId, type SearchResultKind } from "../search/types/search";
+import { useCurrentSlug } from "../hooks/useCurrentSlug";
+import { itemPath, kindOfSection, livePath } from "../utils/campaignPaths";
 import LiveBanner from "../live/components/LiveBanner";
 import { getLiveState, startLiveSession } from "../live/services/liveApi";
 import type { LiveSessionResponse } from "../live/types/live";
@@ -36,7 +38,8 @@ const inputClass = `
 
 export default function CampaignWorkspace() {
 
-    const { id } = useParams();
+    const { campaignId = "", section, itemId } = useParams();
+    const { state: linkState } = useLocation();
     const navigate = useNavigate();
     const { user } = useAuth();
 
@@ -64,38 +67,53 @@ export default function CampaignWorkspace() {
     const [liveStarting, setLiveStarting] = useState(false);
     const [liveError, setLiveError] = useState("");
 
-    // The search result being jumped to; panels that can hide items reveal it.
-    const [focus, setFocus] = useState<{ kind: SearchResultKind; id: number; key: number } | null>(null);
+    // The item this link opens, if any; panels that can hide items reveal it. Picking the same
+    // search result again gives a new `jump`, so it is revealed again.
+    const focusKind = kindOfSection(section);
+    const jump = (linkState as { jump?: number } | null)?.jump ?? 0;
+    const focusKey = focusKind && itemId ? `${focusKind}-${itemId}-${jump}` : null;
+    const [missingKey, setMissingKey] = useState<string | null>(null);
 
-    function jumpTo(kind: SearchResultKind, id: number) {
-        setFocus({ kind, id, key: Date.now() });
+    function jumpTo(kind: SearchResultKind, id: string) {
+        if (campaign) {
+            navigate(itemPath(campaign, kind, id), { state: { jump: Date.now() } });
+        }
+    }
 
-        // After the panel has re-rendered to reveal it: scroll there and flash it.
-        window.setTimeout(() => {
-            const element = document.getElementById(searchTargetId(kind, id));
+    const focusFor = (kind: SearchResultKind) =>
+        (focusKey && itemId && focusKind === kind ? { id: itemId, key: focusKey } : null);
+
+    // The header shows the campaign's name instead of the generic "Campaign".
+    usePageTitle(campaign?.name);
+    useCurrentSlug(campaign?.name);
+
+    // Scroll to the linked item and flash it, once its panel has loaded and revealed it.
+    const loaded = campaign !== null;
+    useEffect(() => {
+        if (!loaded || !focusKey || !focusKind || !itemId) {
+            return;
+        }
+        let tries = 0;
+        const timer = window.setInterval(() => {
+            const element = document.getElementById(searchTargetId(focusKind, itemId));
+            tries += 1;
             if (!element) {
+                if (tries === 50) {
+                    window.clearInterval(timer);
+                    setMissingKey(focusKey);
+                }
                 return;
             }
+            window.clearInterval(timer);
             element.scrollIntoView({ behavior: "smooth", block: "center" });
             element.classList.remove("search-flash");
             void element.offsetWidth; // restart the animation when the same item is picked again
             element.classList.add("search-flash");
-        }, 80);
-    }
-
-    const focusFor = (kind: SearchResultKind) => (focus?.kind === kind ? focus : null);
-
-    // The header shows the campaign's name instead of the generic "Campaign".
-    usePageTitle(campaign?.name);
-
-    const campaignId = Number(id);
-    const validId = Number.isInteger(campaignId) && campaignId > 0;
+        }, 100);
+        return () => window.clearInterval(timer);
+    }, [loaded, focusKey, focusKind, itemId]);
 
     useEffect(() => {
-        if (!validId) {
-            return;
-        }
-
         let cancelled = false;
 
         getCampaign(campaignId)
@@ -108,7 +126,7 @@ export default function CampaignWorkspace() {
             })
             .catch(err => {
                 if (!cancelled) {
-                    // 403 (not a member) and 404 both land here with the server's message.
+                    // A missing campaign and someone else's look the same: 404.
                     setLoadError(getErrorMessage(err, "Campaign not found"));
                 }
             })
@@ -121,12 +139,9 @@ export default function CampaignWorkspace() {
         return () => {
             cancelled = true;
         };
-    }, [campaignId, validId]);
+    }, [campaignId]);
 
     useEffect(() => {
-        if (!validId) {
-            return;
-        }
         let cancelled = false;
         getLiveState(campaignId)
             .then(state => {
@@ -140,15 +155,18 @@ export default function CampaignWorkspace() {
         return () => {
             cancelled = true;
         };
-    }, [campaignId, validId]);
+    }, [campaignId]);
 
     /** Starts a live session (from a log entry, or the next new one) and opens it. */
-    async function startLive(gameSessionId: number | null) {
+    async function startLive(gameSessionId: string | null) {
+        if (!campaign) {
+            return;
+        }
         setLiveStarting(true);
         setLiveError("");
         try {
             await startLiveSession(campaignId, gameSessionId);
-            navigate(`/campaigns/${campaignId}/live`);
+            navigate(livePath(campaign));
         } catch (err) {
             setLiveError(getErrorMessage(err, "Could not start the live session."));
             setLiveStarting(false);
@@ -215,7 +233,7 @@ export default function CampaignWorkspace() {
         }
     }
 
-    if (loading && validId) {
+    if (loading) {
         return <div className="p-6 text-zinc-500">Loading campaign...</div>;
     }
 
@@ -247,6 +265,12 @@ export default function CampaignWorkspace() {
             >
                 ← All campaigns
             </Link>
+
+            {focusKey && missingKey === focusKey && (
+                <p role="status" className="rounded-md border border-zinc-300 p-3 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+                    The item this link opens was deleted, or you can't see it.
+                </p>
+            )}
 
             <section>
                 {editing && canManage ? (
@@ -339,7 +363,7 @@ export default function CampaignWorkspace() {
             </section>
 
             <LiveBanner
-                campaignId={campaign.id}
+                campaign={campaign}
                 session={liveSession}
                 canManage={canManage}
                 starting={liveStarting}

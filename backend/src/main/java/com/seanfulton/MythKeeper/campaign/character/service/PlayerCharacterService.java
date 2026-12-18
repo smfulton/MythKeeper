@@ -27,6 +27,7 @@ import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignRepository;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
+import com.seanfulton.MythKeeper.common.exception.CampaignNotFoundException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
@@ -386,7 +387,7 @@ public class PlayerCharacterService {
 
     private void lockMembership(Campaign campaign, User user) {
         memberRepository.lockByCampaignAndUser(campaign, user)
-                .orElseThrow(() -> new ForbiddenException("Not a campaign member"));
+                .orElseThrow(CampaignNotFoundException::new);
     }
 
     private User lockMember(Campaign campaign, String username) {
@@ -421,11 +422,11 @@ public class PlayerCharacterService {
     /** Open live pages load the characters and the "speak as" choices again. */
     private void tellTable(Campaign campaign) {
         events.publishEvent(LiveDelivery.toTable(
-                new LiveEvent(LiveEvent.Type.CHARACTERS_CHANGED, campaign.getId(), null, null)));
+                new LiveEvent(LiveEvent.Type.CHARACTERS_CHANGED, campaign.getPublicId(), null, null)));
     }
 
     private static NotFoundException notFound(Long characterId) {
-        return new NotFoundException("Character not found: " + characterId);
+        return new NotFoundException("Character not found");
     }
 
     private static boolean isSame(User a, User b) {
@@ -449,8 +450,8 @@ public class PlayerCharacterService {
         User reservedFor = character.getReservedFor();
         User requestedBy = character.getClaimRequestedBy();
         return PlayerCharacterResponse.builder()
-                .id(character.getId())
-                .campaignId(character.getCampaign().getId())
+                .id(character.getPublicId())
+                .campaignId(character.getCampaign().getPublicId())
                 .campaignName(character.getCampaign().getName())
                 .name(character.getName())
                 .race(character.getRace())

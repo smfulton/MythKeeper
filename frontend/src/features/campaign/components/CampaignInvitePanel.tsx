@@ -14,7 +14,7 @@ import type {
 } from "../types/campaign";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     /** OWNER or DM; only the owner can issue or revoke DM invites. */
     myRole: CampaignRole;
 }
@@ -39,7 +39,7 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
     const [expiresInDays, setExpiresInDays] = useState(7);
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState("");
-    const [copiedId, setCopiedId] = useState<number | null>(null);
+    const [copiedId, setCopiedId] = useState<string | null>(null);
 
     const [reloadKey, setReloadKey] = useState(0);
     const reload = () => setReloadKey(key => key + 1);

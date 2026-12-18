@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.campaign.character.entity;
 import java.time.LocalDateTime;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import jakarta.persistence.*;
@@ -17,7 +18,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class PlayerCharacter {
+public class PlayerCharacter extends PublicEntity {
 
 
     @Id

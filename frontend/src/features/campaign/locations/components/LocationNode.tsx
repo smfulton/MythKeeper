@@ -6,13 +6,13 @@ import { NPC_STATUS_LABELS } from "../../npcs/types/npc";
 import { LOCATION_TYPE_LABELS, type LocationResponse } from "../types/location";
 
 export interface TreeState {
-    children: Map<number | null, LocationResponse[]>;
+    children: Map<string | null, LocationResponse[]>;
     /** Locations whose details are showing. */
-    openIds: Set<number>;
+    openIds: Set<string>;
     /** Locations whose sub-locations are hidden. */
-    collapsedIds: Set<number>;
-    toggleOpen: (id: number) => void;
-    toggleCollapsed: (id: number) => void;
+    collapsedIds: Set<string>;
+    toggleOpen: (id: string) => void;
+    toggleCollapsed: (id: string) => void;
     onAddChild: (location: LocationResponse) => void;
     onEdit: (location: LocationResponse) => void;
     onDelete: (location: LocationResponse) => void;

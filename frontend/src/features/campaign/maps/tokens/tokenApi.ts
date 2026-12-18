@@ -2,39 +2,39 @@ import { api } from "../../../../api/client";
 
 import type { AddTokensRequest, MapTokenResponse, TokenMove, UpdateTokenRequest } from "./token";
 
-const base = (campaignId: number, mapId: number) => `/v1/campaigns/${campaignId}/maps/${mapId}/tokens`;
+const base = (campaignId: string, mapId: string) => `/v1/campaigns/${campaignId}/maps/${mapId}/tokens`;
 
-export async function getTokens(campaignId: number, mapId: number): Promise<MapTokenResponse[]> {
+export async function getTokens(campaignId: string, mapId: string): Promise<MapTokenResponse[]> {
     return (await api.get<MapTokenResponse[]>(base(campaignId, mapId))).data;
 }
 
-export async function addTokens(campaignId: number, mapId: number, request: AddTokensRequest): Promise<MapTokenResponse[]> {
+export async function addTokens(campaignId: string, mapId: string, request: AddTokensRequest): Promise<MapTokenResponse[]> {
     return (await api.post<MapTokenResponse[]>(base(campaignId, mapId), request)).data;
 }
 
-export async function moveTokens(campaignId: number, mapId: number, moves: TokenMove[]): Promise<MapTokenResponse[]> {
+export async function moveTokens(campaignId: string, mapId: string, moves: TokenMove[]): Promise<MapTokenResponse[]> {
     return (await api.put<MapTokenResponse[]>(`${base(campaignId, mapId)}/positions`, { moves })).data;
 }
 
 export async function updateToken(
-    campaignId: number,
-    mapId: number,
-    tokenId: number,
+    campaignId: string,
+    mapId: string,
+    tokenId: string,
     request: UpdateTokenRequest
 ): Promise<MapTokenResponse> {
     return (await api.patch<MapTokenResponse>(`${base(campaignId, mapId)}/${tokenId}`, request)).data;
 }
 
-export async function removeToken(campaignId: number, mapId: number, tokenId: number): Promise<void> {
+export async function removeToken(campaignId: string, mapId: string, tokenId: string): Promise<void> {
     await api.delete(`${base(campaignId, mapId)}/${tokenId}`);
 }
 
-export async function clearTokens(campaignId: number, mapId: number): Promise<void> {
+export async function clearTokens(campaignId: string, mapId: string): Promise<void> {
     await api.delete(base(campaignId, mapId));
 }
 
 /** The GM's undo of a removal: puts the token back with its number. */
-export async function restoreToken(campaignId: number, mapId: number, token: MapTokenResponse): Promise<MapTokenResponse> {
+export async function restoreToken(campaignId: string, mapId: string, token: MapTokenResponse): Promise<MapTokenResponse> {
     const response = await api.post<MapTokenResponse>(`${base(campaignId, mapId)}/restore`, {
         kind: token.kind,
         number: token.number,

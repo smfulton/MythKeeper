@@ -6,6 +6,7 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import jakarta.persistence.*;
@@ -20,7 +21,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class Quest {
+public class Quest extends PublicEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

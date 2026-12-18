@@ -21,9 +21,12 @@ import com.seanfulton.MythKeeper.campaign.character.dto.ClaimStatus;
 import com.seanfulton.MythKeeper.campaign.character.dto.CreatePlayerCharacterRequest;
 import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
 import com.seanfulton.MythKeeper.campaign.character.dto.UpdatePlayerCharacterRequest;
+import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -48,7 +51,7 @@ public class PlayerCharacterController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PlayerCharacterResponse createCharacter(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody CreatePlayerCharacterRequest request,
             Authentication authentication
     ) {
@@ -60,7 +63,7 @@ public class PlayerCharacterController {
 
     @GetMapping
     public List<PlayerCharacterResponse> getCharacters(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             Authentication authentication
     ) {
         User user = currentUser(authentication);
@@ -71,8 +74,8 @@ public class PlayerCharacterController {
 
     @GetMapping("/{characterId}")
     public PlayerCharacterResponse getCharacter(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             Authentication authentication
     ) {
         User user = currentUser(authentication);
@@ -83,8 +86,8 @@ public class PlayerCharacterController {
 
     @PutMapping("/{characterId}")
     public PlayerCharacterResponse updateCharacter(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             @Valid @RequestBody UpdatePlayerCharacterRequest request,
             Authentication authentication
     ) {
@@ -98,8 +101,8 @@ public class PlayerCharacterController {
     @DeleteMapping("/{characterId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCharacter(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             Authentication authentication
     ) {
         User user = currentUser(authentication);
@@ -111,8 +114,8 @@ public class PlayerCharacterController {
     @Operation(summary = "Claim an unclaimed character (player). 200: it is yours; 202: a GM has to approve it first")
     @PostMapping("/{characterId}/claim")
     public ResponseEntity<PlayerCharacterResponse> claim(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             Authentication authentication
     ) {
         User user = currentUser(authentication);
@@ -128,8 +131,8 @@ public class PlayerCharacterController {
     @Operation(summary = "Release a character, or withdraw your pending claim (its player, or a GM)")
     @PostMapping("/{characterId}/release")
     public PlayerCharacterResponse release(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             Authentication authentication
     ) {
         User user = currentUser(authentication);
@@ -141,8 +144,8 @@ public class PlayerCharacterController {
     @Operation(summary = "Assign a character to a member, or to nobody (GM)")
     @PutMapping("/{characterId}/owner")
     public PlayerCharacterResponse assign(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             @RequestBody CharacterMemberRequest request,
             Authentication authentication
     ) {
@@ -156,8 +159,8 @@ public class PlayerCharacterController {
     @Operation(summary = "Reserve an unclaimed character for one member, or for nobody (GM)")
     @PutMapping("/{characterId}/reservation")
     public PlayerCharacterResponse reserve(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             @RequestBody CharacterMemberRequest request,
             Authentication authentication
     ) {
@@ -171,8 +174,8 @@ public class PlayerCharacterController {
     @Operation(summary = "Approve a pending claim (GM)")
     @PostMapping("/{characterId}/claim/approve")
     public PlayerCharacterResponse approveClaim(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             Authentication authentication
     ) {
         User user = currentUser(authentication);
@@ -184,8 +187,8 @@ public class PlayerCharacterController {
     @Operation(summary = "Decline a pending claim (GM)")
     @PostMapping("/{characterId}/claim/decline")
     public PlayerCharacterResponse declineClaim(
-            @PathVariable Long campaignId,
-            @PathVariable Long characterId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
             Authentication authentication
     ) {
         User user = currentUser(authentication);
@@ -196,14 +199,14 @@ public class PlayerCharacterController {
 
     @Operation(summary = "How players get characters in this campaign")
     @GetMapping("/settings")
-    public CharacterSettings getSettings(@PathVariable Long campaignId, Authentication authentication) {
+    public CharacterSettings getSettings(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         return CharacterSettings.of(campaignService.getAccess(campaignId, currentUser(authentication)).campaign());
     }
 
     @Operation(summary = "Change how players get characters (GM)")
     @PutMapping("/settings")
     public CharacterSettings updateSettings(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody CharacterSettings request,
             Authentication authentication
     ) {

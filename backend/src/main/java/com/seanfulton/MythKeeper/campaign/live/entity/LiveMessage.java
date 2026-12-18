@@ -2,6 +2,7 @@ package com.seanfulton.MythKeeper.campaign.live.entity;
 
 import java.time.LocalDateTime;
 
+import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import jakarta.persistence.*;
@@ -15,7 +16,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class LiveMessage {
+public class LiveMessage extends PublicEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

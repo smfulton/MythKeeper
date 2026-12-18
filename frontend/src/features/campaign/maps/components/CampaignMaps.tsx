@@ -11,7 +11,7 @@ import MapThumbnail from "./MapThumbnail";
 import MapUploadForm from "./MapUploadForm";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     /** Bumped by the workspace when locations change, so names and the picker stay current. */
     refreshKey: number;
 }
@@ -31,7 +31,7 @@ export default function CampaignMaps({ campaignId, refreshKey }: Props) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [uploading, setUploading] = useState(false);
-    const [editing, setEditing] = useState<{ id: number; name: string; locationId: number | null } | null>(null);
+    const [editing, setEditing] = useState<{ id: string; name: string; locationId: string | null } | null>(null);
     const [viewing, setViewing] = useState<{ url: string; name: string } | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
 

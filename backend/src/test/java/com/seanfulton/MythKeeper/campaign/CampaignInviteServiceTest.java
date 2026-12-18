@@ -198,6 +198,7 @@ class CampaignInviteServiceTest {
     private CampaignInvite invite(CampaignRole role, LocalDateTime expiresAt) {
         CampaignInvite invite = new CampaignInvite();
         invite.setId(5L);
+        invite.setPublicId("p" + invite.getId());
         invite.setCampaign(campaign);
         invite.setInviteCode("ABCDE12345");
         invite.setRole(role);

@@ -2,7 +2,10 @@ package com.seanfulton.MythKeeper.campaign.map.token.dto;
 
 import java.util.List;
 
+import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
+import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 
 import jakarta.validation.constraints.NotNull;
 
@@ -10,8 +13,8 @@ import jakarta.validation.constraints.NotNull;
 public record RestoreTokenRequest(
         @NotNull TokenKind kind,
         int number,
-        Long characterId,
-        Long npcId,
+        @PublicId(PlayerCharacter.class) Long characterId,
+        @PublicId(Npc.class) Long npcId,
         String name,
         double x,
         double y,

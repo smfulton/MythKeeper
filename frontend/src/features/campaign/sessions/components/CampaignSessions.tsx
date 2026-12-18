@@ -13,7 +13,7 @@ import {
 import type { GameSessionRequest, GameSessionResponse } from "../types/session";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     /** OWNER or DM: may log, edit and delete sessions. */
     canManage: boolean;
     /** Starts a live session from an entry; left out while one is already running. */
@@ -27,7 +27,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive }: 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [creating, setCreating] = useState(false);
-    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
 
     // Bumping this re-runs the fetch effect after a create / update / delete.
     const [reloadKey, setReloadKey] = useState(0);
@@ -65,7 +65,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive }: 
         load();
     }
 
-    async function handleUpdate(sessionId: number, request: GameSessionRequest) {
+    async function handleUpdate(sessionId: string, request: GameSessionRequest) {
         await updateSession(campaignId, sessionId, request);
         setEditingId(null);
         load();

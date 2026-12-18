@@ -13,7 +13,7 @@ import type { SearchFocus } from "../../search/types/focus";
 import { QUEST_STATUS_LABELS, type QuestRequest, type QuestResponse, type QuestStatus } from "../types/quest";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     /** OWNER or DM: may add, edit and delete quests. */
     canManage: boolean;
     /** Bumped by the workspace when NPCs or locations change, so linked names stay current. */
@@ -35,7 +35,7 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [creating, setCreating] = useState(false);
-    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
     const [filter, setFilter] = useState<Filter>("ACTIVE");
 
     // Bumping this re-runs the fetch effect after a create / update / delete.
@@ -83,7 +83,7 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
         load();
     }
 
-    async function handleUpdate(questId: number, request: QuestRequest) {
+    async function handleUpdate(questId: string, request: QuestRequest) {
         await updateQuest(campaignId, questId, request);
         setEditingId(null);
         load();
@@ -103,7 +103,7 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
     }
 
     // A quest picked in search: switch to "All" if the current tab hides it (once per jump).
-    const [revealedKey, setRevealedKey] = useState<number | null>(null);
+    const [revealedKey, setRevealedKey] = useState<string | null>(null);
     if (focus && focus.key !== revealedKey && quests.length > 0) {
         setRevealedKey(focus.key);
         const target = quests.find(quest => quest.id === focus.id);

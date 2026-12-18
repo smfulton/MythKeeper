@@ -14,11 +14,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcRequest;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcResponse;
+import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.campaign.npc.service.NpcService;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -40,14 +43,14 @@ public class NpcController {
     private final UserService userService;
 
     @GetMapping
-    public List<NpcResponse> getNpcs(@PathVariable Long campaignId, Authentication authentication) {
+    public List<NpcResponse> getNpcs(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         return npcService.getNpcs(access(campaignId, currentUser(authentication)));
     }
 
     @GetMapping("/{npcId}")
     public NpcResponse getNpc(
-            @PathVariable Long campaignId,
-            @PathVariable Long npcId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Npc.class) Long npcId,
             Authentication authentication
     ) {
         return npcService.getNpc(npcId, access(campaignId, currentUser(authentication)));
@@ -56,7 +59,7 @@ public class NpcController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public NpcResponse createNpc(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody NpcRequest request,
             Authentication authentication
     ) {
@@ -66,8 +69,8 @@ public class NpcController {
 
     @PutMapping("/{npcId}")
     public NpcResponse updateNpc(
-            @PathVariable Long campaignId,
-            @PathVariable Long npcId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Npc.class) Long npcId,
             @Valid @RequestBody NpcRequest request,
             Authentication authentication
     ) {
@@ -77,8 +80,8 @@ public class NpcController {
     @DeleteMapping("/{npcId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteNpc(
-            @PathVariable Long campaignId,
-            @PathVariable Long npcId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Npc.class) Long npcId,
             Authentication authentication
     ) {
         npcService.deleteNpc(npcId, access(campaignId, currentUser(authentication)));

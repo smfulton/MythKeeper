@@ -1,7 +1,9 @@
 package com.seanfulton.MythKeeper.campaign.npc.dto;
 
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.npc.entity.NpcStatus;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -28,6 +30,7 @@ public class NpcRequest {
     private NpcStatus status;
 
     /** A location in the same campaign, or null for none. */
+    @PublicId(Location.class)
     private Long locationId;
 
     @Size(max = 20000, message = "Description must be 20,000 characters or fewer")

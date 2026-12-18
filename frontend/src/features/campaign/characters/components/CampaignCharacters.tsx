@@ -29,7 +29,7 @@ import type {
 import { groupCharacters } from "../utils/groupCharacters";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     canManage: boolean;
     myUsername: string;
     /** Changes when members change: a member who leaves gives up their characters. */
@@ -47,9 +47,9 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
     const [members, setMembers] = useState<CampaignMemberResponse[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [busyId, setBusyId] = useState<number | null>(null);
+    const [busyId, setBusyId] = useState<string | null>(null);
     const [open, setOpen] = useState<"create" | "settings" | null>(null);
-    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
 
     // Bumping this re-runs the fetch effect after a change.
     const [reloadKey, setReloadKey] = useState(0);
@@ -92,7 +92,7 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
         load();
     }
 
-    async function handleUpdate(characterId: number, request: PlayerCharacterRequest) {
+    async function handleUpdate(characterId: string, request: PlayerCharacterRequest) {
         await updateCharacter(campaignId, characterId, request);
         setEditingId(null);
         load();

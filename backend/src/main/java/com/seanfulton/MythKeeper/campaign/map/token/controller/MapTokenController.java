@@ -15,14 +15,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.AddTokensRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MoveTokensRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.RestoreTokenRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.UpdateTokenRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.entity.MapToken;
 import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -46,7 +50,7 @@ public class MapTokenController {
 
     @Operation(summary = "A map's tokens (OWNER/DM: all, with HP; players: the shown map's visible tokens)")
     @GetMapping
-    public List<MapTokenResponse> list(@PathVariable Long campaignId, @PathVariable Long mapId, Authentication authentication) {
+    public List<MapTokenResponse> list(@PathVariable @PublicId(Campaign.class) Long campaignId, @PathVariable @PublicId(CampaignMap.class) Long mapId, Authentication authentication) {
         User user = currentUser(authentication);
         return tokenService.list(mapId, access(campaignId, user), user);
     }
@@ -55,8 +59,8 @@ public class MapTokenController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public List<MapTokenResponse> add(
-            @PathVariable Long campaignId,
-            @PathVariable Long mapId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
             @Valid @RequestBody AddTokensRequest request,
             Authentication authentication
     ) {
@@ -67,8 +71,8 @@ public class MapTokenController {
     @Operation(summary = "Move tokens (OWNER/DM: any unlocked token; players: their own character's)")
     @PutMapping("/positions")
     public List<MapTokenResponse> move(
-            @PathVariable Long campaignId,
-            @PathVariable Long mapId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
             @Valid @RequestBody MoveTokensRequest request,
             Authentication authentication
     ) {
@@ -79,9 +83,9 @@ public class MapTokenController {
     @Operation(summary = "Change a token: name, hidden, locked, size, rotation, HP, conditions (players: their own token's conditions)")
     @PatchMapping("/{tokenId}")
     public MapTokenResponse update(
-            @PathVariable Long campaignId,
-            @PathVariable Long mapId,
-            @PathVariable Long tokenId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
+            @PathVariable @PublicId(MapToken.class) Long tokenId,
             @RequestBody UpdateTokenRequest request,
             Authentication authentication
     ) {
@@ -92,14 +96,14 @@ public class MapTokenController {
     @Operation(summary = "Remove a token (OWNER/DM)")
     @DeleteMapping("/{tokenId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remove(@PathVariable Long campaignId, @PathVariable Long mapId, @PathVariable Long tokenId, Authentication authentication) {
+    public void remove(@PathVariable @PublicId(Campaign.class) Long campaignId, @PathVariable @PublicId(CampaignMap.class) Long mapId, @PathVariable @PublicId(MapToken.class) Long tokenId, Authentication authentication) {
         tokenService.remove(mapId, tokenId, access(campaignId, currentUser(authentication)));
     }
 
     @Operation(summary = "Remove every token and restart the numbers (OWNER/DM)")
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void clear(@PathVariable Long campaignId, @PathVariable Long mapId, Authentication authentication) {
+    public void clear(@PathVariable @PublicId(Campaign.class) Long campaignId, @PathVariable @PublicId(CampaignMap.class) Long mapId, Authentication authentication) {
         tokenService.clear(mapId, access(campaignId, currentUser(authentication)));
     }
 
@@ -107,8 +111,8 @@ public class MapTokenController {
     @PostMapping("/restore")
     @ResponseStatus(HttpStatus.CREATED)
     public MapTokenResponse restore(
-            @PathVariable Long campaignId,
-            @PathVariable Long mapId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
             @Valid @RequestBody RestoreTokenRequest request,
             Authentication authentication
     ) {

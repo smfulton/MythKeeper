@@ -7,6 +7,7 @@ import java.util.List;
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
+import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
 
 import jakarta.persistence.*;
 
@@ -24,7 +25,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class MapToken {
+public class MapToken extends PublicEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,7 +1,7 @@
 export type CampaignRole = "OWNER" | "DM" | "PLAYER";
 
 export interface CampaignResponse {
-    id: number;
+    id: string;
     name: string;
     description: string | null;
     system: string | null;
@@ -28,7 +28,7 @@ export interface CampaignMemberResponse {
 }
 
 export interface CampaignInviteResponse {
-    id: number;
+    id: string;
     inviteCode: string;
     role: CampaignRole;
     expiresAt: string | null;

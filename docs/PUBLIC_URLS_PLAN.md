@@ -1,12 +1,12 @@
 # MythKeeper: Public URLs & Anti-Enumeration Plan
 
-_Feature X.21 in [FEATURE_MAP.md](FEATURE_MAP.md). Written 2026-12-15. Status: ⬜ planned._
+_Feature X.21 in [FEATURE_MAP.md](FEATURE_MAP.md). Written 2026-12-15. Status: ✅ built 2026-12-18 on `feature/public-ids`. E3 to E5 wait for X.12 and X.15._
 
 ## Why
 
-Today URLs and API paths use database numbers: `/campaigns/14/live`, `/api/v1/campaigns/14/npcs/52`.
-Access is already enforced on the server (`campaignService.getAccess` on every campaign request), so
-this is **not** a hole. Changing the IDs is about two things:
+Before this feature, URLs and API paths used database numbers: `/campaigns/14/live`, `/api/v1/campaigns/14/npcs/52`.
+Access was already enforced on the server (`campaignService.getAccess` on every campaign request), so
+this was **not** a hole. Changing the IDs is about two things:
 
 1. **Information leaks.** Counting numbers reveal how many campaigns, users and maps exist and how fast
    they grow. Non-members get **403** for a campaign that exists and **404** for one that doesn't, so
@@ -33,14 +33,17 @@ Obscurity is a **second layer**. Every rule below assumes the permission checks 
   The column is `CHAR(12) UNIQUE NOT NULL` and indexed. It is created in the entity (`@PrePersist`),
   never changes and is never reused.
 - Tables that get one: `campaign`, `player_character`, `npc`, `location`, `quest`, `game_session`,
-  `campaign_map`, `map_token`, `live_session` and `campaign_invite` (as its id, separate from the
-  invite code). The uploaded-files table gets one too, used in image URLs. `app_user` gets one for
-  internal links, but the public face of a user stays their username.
+  `campaign_map`, `map_token`, `live_session`, `live_message` and `campaign_invite` (as its id, separate
+  from the invite code). There is no uploaded-files table: a map is its file, so the map's id is used in
+  image URLs. `app_user` needs none, because users are only ever known by their username; the numeric
+  id was removed from the user response.
 - The bigint `id` stays the primary key and every foreign key, so joins, indexes and migrations
   don't change.
-- One shared helper, `PublicIds.newId()`, plus a `PublicIdConverter` for path variables.
+- One shared helper, `PublicIds.newId()`, and an annotation for ids coming in: `@PublicId(Npc.class) Long npcId`
+  works on path variables, request parameters and body fields, and hands the service the database id. An
+  unknown id becomes one that no row has, so the service still checks access first and answers 404.
 
-### Readable campaign URLs (optional slug)
+### Readable campaign URLs
 
 - Page URLs: `/c/k3x9QvT2mbZp/curse-of-the-hollow-king`. The slug comes from the current name and is
   only decoration: the app looks up the campaign by public ID and ignores the slug.
@@ -67,7 +70,7 @@ Obscurity is a **second layer**. Every rule below assumes the permission checks 
 
 ### Images and uploads
 
-- Image URLs use the file's public ID: `/api/v1/campaigns/{c}/files/{fileId}`, never a map or
+- Image URLs use the file's public ID: `/api/v1/campaigns/{c}/maps/{mapId}/image`, never a
   storage number or a disk path. They are still checked against membership (as now).
 - Stored file names on disk or S3 (X.11) are random and never come from the user.
 - Responses set `Cache-Control: private` and `Content-Disposition` with a safe name.
@@ -75,8 +78,9 @@ Obscurity is a **second layer**. Every rule below assumes the permission checks 
 ### JSON responses
 
 - DTOs expose `id` = the public ID (string). The bigint never leaves the server.
-- An ArchUnit test (or a simple reflection test over every `*Response` record) fails the build if a
-  response has a `Long id` or a `*Id` number field.
+- `NoDatabaseIdsTest` follows every type the controllers return or accept, and the live events. It fails
+  if one has a number called an id, or takes one without `@PublicId`.
+- Live messages were ordered by their number in the app; they are now ordered by time.
 - The frontend types change `id: number` → `id: string`. TypeScript then points at every place that
   needs updating.
 
@@ -85,27 +89,22 @@ Obscurity is a **second layer**. Every rule below assumes the permission checks 
 | # | Fix | Today |
 |---|---|---|
 | E1 | 404 for non-members, as above | 403 "Not a campaign member" |
-| E2 | **Login timing:** for an unknown username, still run a BCrypt check against a dummy hash, so the response takes the same time | Returns at once for an unknown user, so a stopwatch reveals real usernames |
+| E2 | **Login timing:** for an unknown username, still run a BCrypt check against a dummy hash, so the response takes the same time. A disabled account is only mentioned after the right password | Returns at once for an unknown user, so a stopwatch reveals real usernames |
 | E3 | **Sign-up:** "username taken" can't be hidden (people pick usernames), but "email already exists" can: once email exists (X.12), say "check your email" for both cases and send a "you already have an account" mail | Says "Email already exists" |
 | E4 | **Rate limits** (with X.15) on login, register, refresh, invite joins and 404s per user / IP, so guessing is slow even where a leak remains | None |
 | E5 | **Invite codes:** check the length and alphabet give at least about 40 bits; limit join attempts per user (E4); expired and revoked codes give the same message as wrong ones | Uses `SecureRandom`; length to confirm |
-| E6 | **Error bodies:** a generic message for 500s and no stack traces, SQL or class names in production (`server.error.include-*=never`) | To check under the prod profile |
+| E6 | **Error bodies:** a generic message for 500s and no stack traces, SQL or class names in production (`spring.web.error.include-*`) | To check under the prod profile |
 | E7 | **Swagger UI off in production** (`springdoc.api-docs.enabled=false` in the prod profile) or behind a sign-in | On everywhere |
 | E8 | **Usernames in URLs:** `/members/{username}` stays (usernames are public inside a campaign), but only members can call it, with 404 otherwise | Member-only |
-| E9 | **Security headers** for public production: CSP, `X-Content-Type-Options`, `Referrer-Policy: same-origin` (so campaign URLs aren't sent to other sites), HSTS | Not set |
+| E9 | **Security headers** for public production: CSP, `X-Content-Type-Options`, `Referrer-Policy: same-origin` (so campaign URLs aren't sent to other sites), HSTS | Set on the API. The page that serves the built frontend needs its own (X.14) |
 
-## Migration (V18, after claimable characters takes V17)
+## Migration (V18)
 
-1. Add a nullable `public_id` to each table, fill existing rows in SQL with random values from
-   the same alphabet, then set `NOT NULL` and `UNIQUE`. A small PL/pgSQL function generates them and
-   is dropped afterwards.
-2. Deploy the backend so it **accepts both** a public ID and the old number for one release.
-   Responses already return public IDs. Old bookmarks of `/campaigns/14` are redirected by the app to
-   the new URL when the user is a member. Otherwise they get the normal 404.
-3. Next release: remove number lookups. Old numeric URLs return 404.
+V18 adds `public_id` to each table, fills existing rows with random values from the same alphabet, and
+makes it `NOT NULL` and `UNIQUE`. A small PL/pgSQL function generates them and is dropped afterwards.
 
-Because there are no outside users yet, steps 2 and 3 can be one release if you prefer. Then old
-bookmarks just stop working.
+Because there were no outside users yet, it is one release: numeric ids stopped working at once, in the
+API and in page links.
 
 ## Build steps (one branch: `feature/public-ids`)
 
@@ -116,8 +115,7 @@ bookmarks just stop working.
 4. DTOs expose public IDs, plus the "no numbers in responses" test.
 5. WebSocket topic and subscription check.
 6. File and image URLs.
-7. Frontend: `id: string`, `/c/:publicId/:slug?` routes, slug fixing on load, item deep links,
-   redirects from old URLs.
+7. Frontend: `id: string`, `/c/:publicId/:slug?` routes, slug fixing on load, item deep links.
 8. E2 login timing, E6 error bodies, E7 Swagger off in prod, E9 headers. E3–E5 go with X.12 and X.15.
 9. Smoke test: walk every page and API as a member, a non-member and a signed-out user. Check that
    no number shows anywhere (scan responses for `"id":\s*\d`), and that 404 is identical for

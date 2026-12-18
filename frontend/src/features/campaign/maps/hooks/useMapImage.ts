@@ -11,9 +11,9 @@ export type MapImageState =
  * Loads a map's picture with the login token and returns an object URL for <img>. The URL
  * is freed when the map changes or the component goes away. A null mapId means no map.
  */
-export function useMapImage(campaignId: number, mapId: number | null): MapImageState | null {
+export function useMapImage(campaignId: string, mapId: string | null): MapImageState | null {
     // Keyed by map, so switching maps shows "loading" at once without resetting state in the effect.
-    const [loaded, setLoaded] = useState<{ mapId: number; state: MapImageState } | null>(null);
+    const [loaded, setLoaded] = useState<{ mapId: string; state: MapImageState } | null>(null);
 
     useEffect(() => {
         if (mapId == null) {

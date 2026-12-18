@@ -135,7 +135,7 @@ public class LocationService {
     /** Scoped to the campaign: an id from another campaign reads as 404. Ignores visibility (GM-only writes). */
     private Location find(Long locationId, Campaign campaign) {
         return repository.findByIdAndCampaign(locationId, campaign)
-                .orElseThrow(() -> new NotFoundException("Location not found: " + locationId));
+                .orElseThrow(() -> new NotFoundException("Location not found"));
     }
 
     private View view(CampaignAccess access) {
@@ -163,7 +163,7 @@ public class LocationService {
                     .filter(npc -> npc.getLocation() != null)
                     .collect(Collectors.groupingBy(
                             npc -> npc.getLocation().getId(),
-                            Collectors.mapping(npc -> new NpcSummary(npc.getId(), npc.getName(), npc.getStatus()),
+                            Collectors.mapping(npc -> new NpcSummary(npc.getPublicId(), npc.getName(), npc.getStatus()),
                                     Collectors.toList())));
         }
 
@@ -174,7 +174,7 @@ public class LocationService {
         Location findVisible(Long id) {
             Location location = byId.get(id);
             if (location == null || !isVisible(location)) {
-                throw new NotFoundException("Location not found: " + id);
+                throw new NotFoundException("Location not found");
             }
             return location;
         }
@@ -184,12 +184,12 @@ public class LocationService {
         }
 
         /** Nearest ancestor the caller can see (the parent itself for the OWNER/DM). */
-        Long visibleParentId(Location location) {
+        String visibleParentId(Location location) {
             Set<Long> seen = new HashSet<>();
             Location current = parentOf(location);
             while (current != null && seen.add(current.getId())) {
                 if (isVisible(current)) {
-                    return current.getId();
+                    return current.getPublicId();
                 }
                 current = parentOf(current);
             }
@@ -203,8 +203,8 @@ public class LocationService {
         LocationResponse map(Location location) {
             boolean gm = access.isOwnerOrDm();
             return LocationResponse.builder()
-                    .id(location.getId())
-                    .campaignId(access.campaign().getId())
+                    .id(location.getPublicId())
+                    .campaignId(access.campaign().getPublicId())
                     .parentId(visibleParentId(location))
                     .name(location.getName())
                     .type(location.getType())

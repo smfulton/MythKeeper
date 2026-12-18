@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../../../contexts/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
 import Input from "../../../components/ui/Input";
 import axios from "axios";
@@ -11,6 +11,7 @@ export default function Login() {
     const { login } = useAuth();
 
     const navigate = useNavigate();
+    const { state } = useLocation();
 
 
     const [username, setUsername] =
@@ -45,7 +46,7 @@ export default function Login() {
             );
 
 
-            navigate("/dashboard");
+            navigate((state as { from?: string } | null)?.from ?? "/dashboard");
 
 
         } catch (error) {

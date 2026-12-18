@@ -1,13 +1,9 @@
 package com.seanfulton.MythKeeper.common.exception;
 
-public class CampaignNotFoundException
-        extends RuntimeException {
+/** Also thrown when the campaign exists but the user isn't a member: both look the same to them. */
+public class CampaignNotFoundException extends RuntimeException {
 
-    public CampaignNotFoundException(
-            Long campaignId
-    ) {
-        super(
-            "Campaign not found: " + campaignId
-        );
+    public CampaignNotFoundException() {
+        super("Campaign not found");
     }
 }

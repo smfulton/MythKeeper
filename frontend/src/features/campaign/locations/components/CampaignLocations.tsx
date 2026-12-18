@@ -18,7 +18,7 @@ import {
 } from "../types/location";
 
 interface Props {
-    campaignId: number;
+    campaignId: string;
     /** OWNER or DM: may add, edit, move and delete locations. */
     canManage: boolean;
     /** Bumped by the workspace when NPCs change, so "NPCs here" stays current. */
@@ -30,8 +30,8 @@ interface Props {
 }
 
 /** The location and every place above it. */
-function selfAndAncestorIds(locations: LocationResponse[], id: number): Set<number> {
-    const ids = new Set<number>();
+function selfAndAncestorIds(locations: LocationResponse[], id: string): Set<string> {
+    const ids = new Set<string>();
     const byId = new Map(locations.map(location => [location.id, location]));
     let current = byId.get(id);
     while (current && !ids.has(current.id)) {
@@ -42,11 +42,11 @@ function selfAndAncestorIds(locations: LocationResponse[], id: number): Set<numb
 }
 
 type FormState =
-    | { mode: "create"; parentId: number | null }
+    | { mode: "create"; parentId: string | null }
     | { mode: "edit"; location: LocationResponse }
     | null;
 
-function toggle(set: Set<number>, id: number): Set<number> {
+function toggle(set: Set<string>, id: string): Set<string> {
     const next = new Set(set);
     if (next.has(id)) {
         next.delete(id);
@@ -63,8 +63,8 @@ export default function CampaignLocations({ campaignId, canManage, refreshKey, o
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [form, setForm] = useState<FormState>(null);
-    const [openIds, setOpenIds] = useState<Set<number>>(new Set());
-    const [collapsedIds, setCollapsedIds] = useState<Set<number>>(new Set());
+    const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+    const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
     const formRef = useRef<HTMLDivElement>(null);
 
     // Bumping this re-runs the fetch effect after a create / update / delete.
@@ -150,7 +150,7 @@ export default function CampaignLocations({ campaignId, canManage, refreshKey, o
     }
 
     // A location picked in search: open its details and expand every place above it (once per jump).
-    const [revealedKey, setRevealedKey] = useState<number | null>(null);
+    const [revealedKey, setRevealedKey] = useState<string | null>(null);
     if (focus && focus.key !== revealedKey && locations.length > 0) {
         setRevealedKey(focus.key);
         const path = selfAndAncestorIds(locations, focus.id);

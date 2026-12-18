@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
 import { Radio } from "lucide-react";
 
+import type { CampaignResponse } from "../../types/campaign";
+import { livePath } from "../../utils/campaignPaths";
 import type { LiveSessionResponse } from "../types/live";
 
 interface Props {
-    campaignId: number;
+    campaign: CampaignResponse;
     session: LiveSessionResponse | null;
     canManage: boolean;
     starting: boolean;
@@ -13,7 +15,7 @@ interface Props {
 }
 
 /** Top of the campaign workspace: join the running live session, or (GM) start one. */
-export default function LiveBanner({ campaignId, session, canManage, starting, error, onStartNext }: Props) {
+export default function LiveBanner({ campaign, session, canManage, starting, error, onStartNext }: Props) {
 
     if (!session && !canManage) {
         return null;
@@ -42,7 +44,7 @@ export default function LiveBanner({ campaignId, session, canManage, starting, e
             <div className="ml-auto">
                 {session ? (
                     <Link
-                        to={`/campaigns/${campaignId}/live`}
+                        to={livePath(campaign)}
                         className="rounded-md bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-500"
                     >
                         Join live session

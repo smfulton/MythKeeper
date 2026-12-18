@@ -6,17 +6,17 @@ import type {
     PlayerCharacterResponse
 } from "../types/character";
 
-const base = (campaignId: number) => `/v1/campaigns/${campaignId}/characters`;
+const base = (campaignId: string) => `/v1/campaigns/${campaignId}/characters`;
 
 export async function getCharacters(
-    campaignId: number
+    campaignId: string
 ): Promise<PlayerCharacterResponse[]> {
     const response = await api.get<PlayerCharacterResponse[]>(base(campaignId));
     return response.data;
 }
 
 export async function createCharacter(
-    campaignId: number,
+    campaignId: string,
     request: PlayerCharacterRequest
 ): Promise<PlayerCharacterResponse> {
     const response = await api.post<PlayerCharacterResponse>(base(campaignId), request);
@@ -24,8 +24,8 @@ export async function createCharacter(
 }
 
 export async function updateCharacter(
-    campaignId: number,
-    characterId: number,
+    campaignId: string,
+    characterId: string,
     request: PlayerCharacterRequest
 ): Promise<PlayerCharacterResponse> {
     const response = await api.put<PlayerCharacterResponse>(
@@ -36,21 +36,21 @@ export async function updateCharacter(
 }
 
 /** Claims an unclaimed character. The result is PENDING when the GM has to approve it. */
-export async function claimCharacter(campaignId: number, characterId: number): Promise<PlayerCharacterResponse> {
+export async function claimCharacter(campaignId: string, characterId: string): Promise<PlayerCharacterResponse> {
     const response = await api.post<PlayerCharacterResponse>(`${base(campaignId)}/${characterId}/claim`);
     return response.data;
 }
 
 /** Puts a character back for others to claim, or withdraws my pending claim. */
-export async function releaseCharacter(campaignId: number, characterId: number): Promise<PlayerCharacterResponse> {
+export async function releaseCharacter(campaignId: string, characterId: string): Promise<PlayerCharacterResponse> {
     const response = await api.post<PlayerCharacterResponse>(`${base(campaignId)}/${characterId}/release`);
     return response.data;
 }
 
 /** GM: who plays it; null for nobody. */
 export async function assignCharacter(
-    campaignId: number,
-    characterId: number,
+    campaignId: string,
+    characterId: string,
     username: string | null
 ): Promise<PlayerCharacterResponse> {
     const response = await api.put<PlayerCharacterResponse>(`${base(campaignId)}/${characterId}/owner`, { username });
@@ -59,8 +59,8 @@ export async function assignCharacter(
 
 /** GM: the only player who may claim it; null for anyone. */
 export async function reserveCharacter(
-    campaignId: number,
-    characterId: number,
+    campaignId: string,
+    characterId: string,
     username: string | null
 ): Promise<PlayerCharacterResponse> {
     const response = await api.put<PlayerCharacterResponse>(`${base(campaignId)}/${characterId}/reservation`, { username });
@@ -69,8 +69,8 @@ export async function reserveCharacter(
 
 /** GM: approves or declines a pending claim. */
 export async function answerClaim(
-    campaignId: number,
-    characterId: number,
+    campaignId: string,
+    characterId: string,
     approve: boolean
 ): Promise<PlayerCharacterResponse> {
     const response = await api.post<PlayerCharacterResponse>(
@@ -79,14 +79,14 @@ export async function answerClaim(
     return response.data;
 }
 
-export async function getCharacterSettings(campaignId: number): Promise<CharacterSettings> {
+export async function getCharacterSettings(campaignId: string): Promise<CharacterSettings> {
     const response = await api.get<CharacterSettings>(`${base(campaignId)}/settings`);
     return response.data;
 }
 
 /** GM only. */
 export async function updateCharacterSettings(
-    campaignId: number,
+    campaignId: string,
     settings: CharacterSettings
 ): Promise<CharacterSettings> {
     const response = await api.put<CharacterSettings>(`${base(campaignId)}/settings`, settings);
@@ -94,8 +94,8 @@ export async function updateCharacterSettings(
 }
 
 export async function deleteCharacter(
-    campaignId: number,
-    characterId: number
+    campaignId: string,
+    characterId: string
 ): Promise<void> {
     await api.delete(`${base(campaignId)}/${characterId}`);
 }

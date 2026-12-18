@@ -78,7 +78,7 @@ class UserSummaryServiceTest {
         assertEquals(3, summary.getCharacters());
         assertEquals(7, summary.getSessions());
         assertEquals(4, summary.getActiveQuests());
-        assertEquals(10L, summary.getCharactersToPick().get(0).campaignId());
+        assertEquals("p10", summary.getCharactersToPick().get(0).campaignId());
     }
 
     @Test
@@ -98,6 +98,7 @@ class UserSummaryServiceTest {
     private static Campaign campaign(Long id) {
         Campaign campaign = new Campaign();
         campaign.setId(id);
+        campaign.setPublicId("p" + id);
         return campaign;
     }
 

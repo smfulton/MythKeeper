@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveSessionResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.ShowMapRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
@@ -26,6 +27,7 @@ import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSignalService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -51,7 +53,7 @@ public class LiveSessionController {
 
     @Operation(summary = "The running live session (or null) and the recent messages I may read")
     @GetMapping
-    public LiveStateResponse getState(@PathVariable Long campaignId, Authentication authentication) {
+    public LiveStateResponse getState(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         User user = currentUser(authentication);
         return liveService.getState(access(campaignId, user), user);
     }
@@ -60,7 +62,7 @@ public class LiveSessionController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LiveStateResponse start(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody StartLiveSessionRequest request,
             Authentication authentication
     ) {
@@ -71,7 +73,7 @@ public class LiveSessionController {
     @Operation(summary = "End the live session (OWNER/DM)")
     @PostMapping("/end")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void end(@PathVariable Long campaignId, Authentication authentication) {
+    public void end(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         User user = currentUser(authentication);
         liveService.end(access(campaignId, user), user);
     }
@@ -79,7 +81,7 @@ public class LiveSessionController {
     @Operation(summary = "Ping a point on a map: the shown map pings everyone; a GM's other map pings only GMs. Not stored; 429 when too often")
     @PostMapping("/ping")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void ping(@PathVariable Long campaignId, @Valid @RequestBody PingRequest request, Authentication authentication) {
+    public void ping(@PathVariable @PublicId(Campaign.class) Long campaignId, @Valid @RequestBody PingRequest request, Authentication authentication) {
         User user = currentUser(authentication);
         signalService.ping(request, access(campaignId, user), user);
     }
@@ -87,7 +89,7 @@ public class LiveSessionController {
     @Operation(summary = "\"Look here\": move everyone's view of the shown map to the GM's (OWNER/DM). Not stored")
     @PostMapping("/view")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void view(@PathVariable Long campaignId, @Valid @RequestBody ViewRequest request, Authentication authentication) {
+    public void view(@PathVariable @PublicId(Campaign.class) Long campaignId, @Valid @RequestBody ViewRequest request, Authentication authentication) {
         User user = currentUser(authentication);
         signalService.view(request, access(campaignId, user), user);
     }
@@ -95,7 +97,7 @@ public class LiveSessionController {
     @Operation(summary = "Show a map to the table, or put it away with mapId null (OWNER/DM). Needs a running session")
     @PutMapping("/map")
     public LiveSessionResponse showMap(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @RequestBody ShowMapRequest request,
             Authentication authentication
     ) {
@@ -105,7 +107,7 @@ public class LiveSessionController {
 
     @Operation(summary = "Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC")
     @GetMapping("/speakers")
-    public List<SpeakerOption> speakers(@PathVariable Long campaignId, Authentication authentication) {
+    public List<SpeakerOption> speakers(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         User user = currentUser(authentication);
         return liveService.getSpeakers(access(campaignId, user), user);
     }
@@ -114,7 +116,7 @@ public class LiveSessionController {
     @PostMapping("/messages")
     @ResponseStatus(HttpStatus.CREATED)
     public LiveMessageResponse post(
-            @PathVariable Long campaignId,
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
             @Valid @RequestBody PostLiveMessageRequest request,
             Authentication authentication
     ) {

@@ -3,7 +3,6 @@ import { api } from "../../../api/client";
 import type { PlayerCharacterResponse } from "../../campaign/characters/types/character";
 
 export interface UserResponse {
-    id: number;
     username: string;
     displayName: string;
 }
@@ -15,7 +14,7 @@ export interface UserSummary {
     sessions: number;
     activeQuests: number;
     /** Campaigns where I have no character yet and could claim one. */
-    charactersToPick: { campaignId: number; campaignName: string }[];
+    charactersToPick: { campaignId: string; campaignName: string }[];
 }
 
 export async function getCurrentUser(): Promise<UserResponse> {

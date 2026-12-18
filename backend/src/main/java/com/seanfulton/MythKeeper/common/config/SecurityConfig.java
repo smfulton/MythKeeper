@@ -6,6 +6,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.config.http.SessionCreationPolicy;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -45,6 +49,7 @@ public class SecurityConfig {
 
                 .csrf(csrf -> csrf.disable())
 
+                .headers(SecurityConfig::headers)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
@@ -69,7 +74,7 @@ public class SecurityConfig {
                                 // WebSocket handshake; the STOMP CONNECT frame carries the JWT (see LiveStompInterceptor)
                                 "/ws",
                                 "/ws/**",
-                                // API docs; turn them off in production with SPRINGDOC_API_DOCS_ENABLED=false
+                                // API docs; off in production (application.properties, prod profile)
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
@@ -94,6 +99,19 @@ public class SecurityConfig {
                 .build();
     }
 
+
+    /**
+     * On top of Spring's defaults (nosniff, no framing, no caching, HSTS over HTTPS). The API only
+     * sends data, so browsers may load nothing from its responses; only Swagger UI is a real page.
+     * The web app's own pages get their headers from whatever serves them.
+     */
+    private static void headers(HeadersConfigurer<HttpSecurity> headers) {
+        headers
+                .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN))
+                .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                        request -> !request.getRequestURI().startsWith("/swagger-ui"),
+                        new ContentSecurityPolicyHeaderWriter("default-src 'none'; frame-ancestors 'none'")));
+    }
 
     @Bean
     PasswordEncoder passwordEncoder() {

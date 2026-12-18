@@ -184,7 +184,7 @@ class NpcServiceTest {
 
         NpcResponse response = service.createNpc(request, asOwner, owner);
 
-        assertEquals(3L, response.getLocationId());
+        assertEquals("p3", response.getLocationId());
         assertEquals("Stonehill Inn", response.getLocationName());
     }
 
@@ -227,6 +227,7 @@ class NpcServiceTest {
     private Location location(Long id, String name, Visibility visibility) {
         Location location = new Location();
         location.setId(id);
+        location.setPublicId("p" + location.getId());
         location.setCampaign(campaign);
         location.setName(name);
         location.setVisibility(visibility);
@@ -236,6 +237,7 @@ class NpcServiceTest {
     private Npc npc(Long id, Visibility visibility) {
         Npc npc = new Npc();
         npc.setId(id);
+        npc.setPublicId("p" + npc.getId());
         npc.setCampaign(campaign);
         npc.setName("NPC " + id);
         npc.setDescription("A stranger");

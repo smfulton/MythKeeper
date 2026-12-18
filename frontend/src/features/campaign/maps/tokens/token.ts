@@ -4,15 +4,15 @@ export type TokenHealth = "BLOODIED" | "DOWN";
 
 /** A token as this user may see it: players get no hidden tokens and HP only on their own. */
 export interface MapTokenResponse {
-    id: number;
-    mapId: number;
+    id: string;
+    mapId: string;
     kind: TokenKind;
     number: number;
     /** "P1", "N2", "E3". */
     code: string;
     name: string;
-    characterId: number | null;
-    npcId: number | null;
+    characterId: string | null;
+    npcId: string | null;
     ownerUsername: string | null;
     /** Fractions (0..1) of the map's width and height. */
     x: number;
@@ -30,8 +30,8 @@ export interface MapTokenResponse {
 
 export interface AddTokensRequest {
     kind: TokenKind;
-    characterId?: number;
-    npcId?: number;
+    characterId?: string;
+    npcId?: string;
     name?: string;
     count?: number;
     x: number;
@@ -42,7 +42,7 @@ export interface AddTokensRequest {
 }
 
 export interface TokenMove {
-    id: number;
+    id: string;
     x: number;
     y: number;
     version?: number;
@@ -78,8 +78,8 @@ export const TOKEN_DRAG_TYPE = "application/x-mythkeeper-token";
 
 export interface TokenDragData {
     kind: TokenKind;
-    characterId?: number;
-    npcId?: number;
+    characterId?: string;
+    npcId?: string;
     /** An existing token being moved from the panel. */
-    tokenId?: number;
+    tokenId?: string;
 }

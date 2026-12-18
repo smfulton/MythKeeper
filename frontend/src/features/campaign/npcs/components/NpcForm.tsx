@@ -33,7 +33,7 @@ export default function NpcForm({ initial, locations, onSubmit, onCancel }: Prop
     const [title, setTitle] = useState(initial?.title ?? "");
     const [status, setStatus] = useState<NpcStatus>(initial?.status ?? "ALIVE");
     const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? "PUBLIC");
-    const [locationId, setLocationId] = useState<number | null>(initial?.locationId ?? null);
+    const [locationId, setLocationId] = useState<string | null>(initial?.locationId ?? null);
     const [description, setDescription] = useState(initial?.description ?? "");
     const [gmNotes, setGmNotes] = useState(initial?.gmNotes ?? "");
     const [submitting, setSubmitting] = useState(false);

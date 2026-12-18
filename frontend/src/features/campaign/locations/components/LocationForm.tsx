@@ -17,7 +17,7 @@ interface Props {
     /** Pass a location to edit it; omit to create a new one. */
     initial?: LocationResponse;
     /** Preselected parent when creating ("Add sub-location"). */
-    initialParentId?: number | null;
+    initialParentId?: string | null;
     onSubmit: (request: LocationRequest) => Promise<void>;
     onCancel: () => void;
 }
@@ -33,7 +33,7 @@ export default function LocationForm({ locations, initial, initialParentId = nul
 
     const [name, setName] = useState(initial?.name ?? "");
     const [type, setType] = useState<LocationType>(initial?.type ?? "SETTLEMENT");
-    const [parentId, setParentId] = useState<number | null>(initial ? initial.parentId : initialParentId);
+    const [parentId, setParentId] = useState<string | null>(initial ? initial.parentId : initialParentId);
     const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? "PUBLIC");
     const [description, setDescription] = useState(initial?.description ?? "");
     const [gmNotes, setGmNotes] = useState(initial?.gmNotes ?? "");

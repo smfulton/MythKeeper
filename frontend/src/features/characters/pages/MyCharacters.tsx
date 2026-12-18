@@ -11,16 +11,17 @@ import type {
     PlayerCharacterResponse
 } from "../../campaign/characters/types/character";
 import { getMyCharacters } from "../../users/services/userService";
+import { campaignPath } from "../../campaign/utils/campaignPaths";
 
 interface CampaignGroup {
-    campaignId: number;
+    campaignId: string;
     campaignName: string;
     characters: PlayerCharacterResponse[];
 }
 
 /** Characters grouped by campaign, campaigns in alphabetical order. */
 function groupByCampaign(characters: PlayerCharacterResponse[]): CampaignGroup[] {
-    const groups = new Map<number, CampaignGroup>();
+    const groups = new Map<string, CampaignGroup>();
     for (const character of characters) {
         const group = groups.get(character.campaignId)
             ?? { campaignId: character.campaignId, campaignName: character.campaignName, characters: [] };
@@ -36,7 +37,7 @@ export default function MyCharacters() {
     const [characters, setCharacters] = useState<PlayerCharacterResponse[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
 
     // Bumping this re-runs the fetch effect after an update / delete.
     const [reloadKey, setReloadKey] = useState(0);
@@ -142,7 +143,7 @@ export default function MyCharacters() {
                             {group.campaignName}
                         </h2>
                         <Link
-                            to={`/campaigns/${group.campaignId}`}
+                            to={campaignPath({ id: group.campaignId, name: group.campaignName })}
                             className="flex shrink-0 items-center gap-1 text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
                         >
                             Open campaign

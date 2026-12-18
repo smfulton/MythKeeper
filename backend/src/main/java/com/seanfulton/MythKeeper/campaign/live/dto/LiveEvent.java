@@ -16,28 +16,28 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record LiveEvent(
         Type type,
-        Long campaignId,
+        String campaignId,
         LiveSessionResponse session,
         LiveMessageResponse message,
-        Long mapId,
+        String mapId,
         List<MapTokenResponse> tokens,
-        List<Long> removedTokenIds,
+        List<String> removedTokenIds,
         LiveSignal signal
 ) {
 
-    public LiveEvent(Type type, Long campaignId, LiveSessionResponse session, LiveMessageResponse message) {
+    public LiveEvent(Type type, String campaignId, LiveSessionResponse session, LiveMessageResponse message) {
         this(type, campaignId, session, message, null, null, null, null);
     }
 
-    public static LiveEvent tokens(Type type, Long campaignId, Long mapId, List<MapTokenResponse> tokens) {
+    public static LiveEvent tokens(Type type, String campaignId, String mapId, List<MapTokenResponse> tokens) {
         return new LiveEvent(type, campaignId, null, null, mapId, tokens, null, null);
     }
 
-    public static LiveEvent removed(Long campaignId, Long mapId, List<Long> ids) {
+    public static LiveEvent removed(String campaignId, String mapId, List<String> ids) {
         return new LiveEvent(Type.TOKEN_REMOVED, campaignId, null, null, mapId, null, ids, null);
     }
 
-    public static LiveEvent signal(Type type, Long campaignId, LiveSignal signal) {
+    public static LiveEvent signal(Type type, String campaignId, LiveSignal signal) {
         return new LiveEvent(type, campaignId, null, null, signal.mapId(), null, null, signal);
     }
 

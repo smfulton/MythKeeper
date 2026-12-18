@@ -25,5 +25,5 @@ public class UserSummaryResponse {
     /** Campaigns where the user has no character yet and could claim one. */
     private List<CharacterPick> charactersToPick;
 
-    public record CharacterPick(Long campaignId, String campaignName) {}
+    public record CharacterPick(String campaignId, String campaignName) {}
 }
