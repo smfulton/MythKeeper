@@ -93,6 +93,37 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.16 | 💡 Ambient audio | GM playlists that play for everyone |
 | 4.17 | 💡 3D dice | Optional physics dice on top of the 2D dice |
 | 4.18 | **Voice channel link** | A Discord or other voice link on the campaign, one click from the live view. Built-in voice and video is not planned |
+| 4.19 | **Creature sizes** (next) | Tokens use the 5th Edition sizes, Tiny to Gargantuan, instead of a plain 1–6. Characters and NPCs have a size that their tokens start with. See the details below |
+
+### 4.19 Creature sizes: details
+
+Today a token has a size of 1 to 6 squares, set by hand after it is placed. Tiny isn't possible, the names
+aren't shown, and every token starts at 1.
+
+| Size | Space (5 ft squares) | On the map |
+|---|---|---|
+| Tiny | 2½ × 2½ ft | Half a square; four fit in one square |
+| Small | 5 × 5 ft | 1 square |
+| Medium | 5 × 5 ft | 1 square (the default) |
+| Large | 10 × 10 ft | 2 × 2 |
+| Huge | 15 × 15 ft | 3 × 3 |
+| Gargantuan | 20 × 20 ft or larger | 4 × 4; the GM can go up to 6 × 6 |
+
+- **Where it is set:** characters and NPCs get a size (default Medium) and a new token starts with it. Enemies
+  get a size picker when they are added. Changing a token's size on the map changes only that token (an
+  enlarge spell, for example), with a "back to normal size" button.
+- **Who can change it:** the GM for any token. Players set their own character's size on the character, not
+  on the token.
+- **Snapping:** odd sizes to the middle of a square, even sizes to a corner (as now), Tiny to a quarter of a square.
+- **Small screens:** tokens keep their minimum readable size when zoomed out, so Tiny may look bigger than it is.
+- **Data (next free migration):** a size name on `player_character`, `npc` and `map_token`, next to the token's number
+  of squares. Existing tokens: 1 → Medium, 2 → Large, 3 → Huge, 4 to 6 → Gargantuan with their squares kept.
+- **Other systems:** the names are a fixed list for now. When the sheet engine (5.1) exists, a template can bring
+  its own sizes, and the 5e preset fills these in.
+- **Tests:** squares and snapping for each size, the migration of old tokens, a token's starting size, undo of a
+  removal keeping the size, and players not being able to change a token's size.
+
+**Size:** S to M, one branch: `feature/token-sizes`.
 
 ## Phase 5: Characters (system-agnostic sheets)
 
@@ -327,12 +358,13 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
     their character.
 13. ✅ **X.21 public IDs**, on `feature/public-ids`: no database number leaves the server, and links are readable. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md).
 14. ✅ **4.3 initiative**, on `feature/initiative`, and **4.8 grid and measuring**, on `feature/grid-measuring`: combat is playable.
-15. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
-16. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
-17. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
-18. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
-19. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
-20. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
+15. **4.19 creature sizes**: 5th Edition token sizes, Tiny to Gargantuan.
+16. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+17. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
+18. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
+19. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
+20. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
+21. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features
 
