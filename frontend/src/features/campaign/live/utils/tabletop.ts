@@ -1,5 +1,7 @@
 import type { MapTokenResponse, TokenMove } from "../../maps/tokens/token";
+import type { MapGrid } from "../../maps/types/map";
 import type { LiveMessageResponse } from "../types/live";
+import { snapCentre, type MapSize } from "./grid";
 
 /** Adds messages, skipping ones already shown (a message can arrive both from the POST and the socket). Oldest first. */
 export function mergeMessages(existing: LiveMessageResponse[], incoming: LiveMessageResponse[]): LiveMessageResponse[] {
@@ -61,6 +63,18 @@ export function nudge(tokens: MapTokenResponse[], key: string, big: boolean): To
     const dx = key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
     const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
     return tokens.map(token => ({ id: token.id, x: clamp(token.x + dx), y: clamp(token.y + dy), version: token.version }));
+}
+
+/** Arrow-key moves on a snapping grid: one square, or five with Shift. */
+export function nudgeOnGrid(tokens: MapTokenResponse[], key: string, big: boolean, grid: MapGrid, map: MapSize): TokenMove[] {
+    const step = grid.cell * (big ? 5 : 1);
+    const dx = key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
+    const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
+    return tokens.map(token => ({
+        id: token.id,
+        ...snapCentre({ x: clamp(token.x + dx / map.width), y: clamp(token.y + dy / map.height) }, token.size, grid, map),
+        version: token.version
+    }));
 }
 
 /** Tab / Shift+Tab: the next (or previous) token after the last selected one, wrapping round. */

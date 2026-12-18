@@ -13,6 +13,7 @@ import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveSignal;
+import com.seanfulton.MythKeeper.campaign.live.dto.MeasureRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.PingRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.ViewRequest;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveSession;
@@ -75,23 +76,42 @@ public class LiveSignalService {
     // Read-only transactions: the broadcaster sends after a commit.
     @Transactional(readOnly = true)
     public void ping(PingRequest request, CampaignAccess access, User user) {
+        CampaignMap map = pointAt(request.mapId(), access, user);
+        send(LiveEvent.Type.PING, map, access.campaign(),
+                new LiveSignal(map.getPublicId(), request.x(), request.y(), null, user.getUsername(), name(user)));
+    }
+
+    /** A ruler or an area someone drew: goes wherever their ping would, and shares its limit. */
+    @Transactional(readOnly = true)
+    public void measure(MeasureRequest request, CampaignAccess access, User user) {
+        CampaignMap map = pointAt(request.mapId(), access, user);
+        send(LiveEvent.Type.MEASURE, map, access.campaign(),
+                new LiveSignal(map.getPublicId(), request.x(), request.y(), null, user.getUsername(), name(user),
+                        request.shape(), request.toX(), request.toY()));
+    }
+
+    /** The map, if this user may point at it now. */
+    private CampaignMap pointAt(Long mapId, CampaignAccess access, User user) {
         Campaign campaign = access.campaign();
-        CampaignMap map = shownMap(campaign).filter(shownMap -> shownMap.getId().equals(request.mapId())).orElse(null);
-        boolean shown = map != null;
-        if (!shown) {
+        CampaignMap map = shownMap(campaign).filter(shownMap -> shownMap.getId().equals(mapId)).orElse(null);
+        if (map == null) {
             // Players only ever learn of the shown map; anything else looks like it doesn't exist.
             if (!access.isOwnerOrDm()) {
                 throw new NotFoundException("That map is not shown to the table");
             }
-            map = mapRepository.findByIdAndCampaign(request.mapId(), campaign)
+            map = mapRepository.findByIdAndCampaign(mapId, campaign)
                     .orElseThrow(() -> new NotFoundException("Map not found"));
         }
         if (!pings.tryAcquire(campaign.getId() + ":" + user.getId())) {
             throw new TooManyRequestsException("Slow down: a few pings at a time");
         }
 
-        LiveSignal signal = new LiveSignal(map.getPublicId(), request.x(), request.y(), null, user.getUsername(), name(user));
-        LiveEvent event = LiveEvent.signal(LiveEvent.Type.PING, campaign.getPublicId(), signal);
+        return map;
+    }
+
+    private void send(LiveEvent.Type type, CampaignMap map, Campaign campaign, LiveSignal signal) {
+        boolean shown = shownMap(campaign).filter(shownMap -> shownMap.getId().equals(map.getId())).isPresent();
+        LiveEvent event = LiveEvent.signal(type, campaign.getPublicId(), signal);
         events.publishEvent(shown ? LiveDelivery.toTable(event) : LiveDelivery.toUsers(event, gameMasters(campaign)));
     }
 

@@ -25,6 +25,8 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
+import com.seanfulton.MythKeeper.campaign.live.dto.MeasureRequest;
+import com.seanfulton.MythKeeper.campaign.live.dto.MeasureShape;
 import com.seanfulton.MythKeeper.campaign.live.dto.PingRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.ViewRequest;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveSession;
@@ -124,6 +126,20 @@ class LiveSignalServiceTest {
     @Test
     void gmPingOnAMapFromElsewhere_isNotFound() {
         assertThrows(NotFoundException.class, () -> service.ping(new PingRequest(99L, 0.5, 0.5), gmAccess(), gm));
+    }
+
+    @Test
+    void measure_reachesWhoAPingWould() {
+        service.measure(new MeasureRequest(5L, MeasureShape.CONE, 0.25, 0.75, 0.5, 1.2), playerAccess(), pip);
+        service.measure(new MeasureRequest(6L, MeasureShape.RULER, 0.0, 0.0, 1.0, 1.0), gmAccess(), gm);
+
+        assertTrue(deliveries.get(0).toTable());
+        assertEquals(LiveEvent.Type.MEASURE, deliveries.get(0).event().type());
+        assertEquals(MeasureShape.CONE, deliveries.get(0).event().signal().shape());
+        assertEquals(1.2, deliveries.get(0).event().signal().toY());
+        assertEquals(Set.of("gwen"), deliveries.get(1).usernames());
+        assertThrows(NotFoundException.class,
+                () -> service.measure(new MeasureRequest(6L, MeasureShape.RULER, 0.0, 0.0, 1.0, 1.0), playerAccess(), pip));
     }
 
     @Test

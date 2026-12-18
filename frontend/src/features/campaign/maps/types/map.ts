@@ -1,3 +1,18 @@
+/** How a diagonal step counts when measuring. */
+export type GridDiagonals = "EQUAL" | "ALTERNATE" | "EXACT";
+
+/** A square grid, in pixels of the map's picture; one square stands for distance + unit (5 ft). */
+export interface MapGrid {
+    cell: number;
+    offsetX: number;
+    offsetY: number;
+    visible: boolean;
+    snap: boolean;
+    distance: number;
+    unit: string;
+    diagonals: GridDiagonals;
+}
+
 export interface CampaignMapResponse {
     id: string;
     campaignId: string;
@@ -9,6 +24,7 @@ export interface CampaignMapResponse {
     locationId: string | null;
     locationName: string | null;
     createdByName: string | null;
+    grid: MapGrid | null;
     createdAt: string;
     updatedAt: string;
 }

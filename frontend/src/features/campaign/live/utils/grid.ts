@@ -1,0 +1,128 @@
+import type { MapGrid } from "../../maps/types/map";
+import type { MeasureShape } from "../types/live";
+
+/** A point in fractions (0..1) of the map. */
+export interface MapPoint {
+    x: number;
+    y: number;
+}
+
+export interface MapSize {
+    width: number;
+    height: number;
+}
+
+/** The nearest centre for something `size` squares wide: the middle of a square, or a corner for even sizes. */
+export function snapCentre(point: MapPoint, size: number, grid: MapGrid, map: MapSize): MapPoint {
+    const half = size % 2 === 1 ? grid.cell / 2 : 0;
+    const snap = (fraction: number, length: number, offset: number) => {
+        const first = offset + half;
+        let place = first + Math.round((fraction * length - first) / grid.cell) * grid.cell;
+        // Stay on the map, unless the map is smaller than a square.
+        if (place < 0) {
+            place += grid.cell;
+        } else if (place > length) {
+            place -= grid.cell;
+        }
+        return Math.min(1, Math.max(0, place / length));
+    };
+    return { x: snap(point.x, map.width, grid.offsetX), y: snap(point.y, map.height, grid.offsetY) };
+}
+
+/** The nearest corner, edge middle or centre of a square: where an area may start. */
+export function snapHalf(point: MapPoint, grid: MapGrid, map: MapSize): MapPoint {
+    const step = grid.cell / 2;
+    const snap = (fraction: number, length: number, offset: number) =>
+        Math.min(1, Math.max(0, (offset + Math.round((fraction * length - offset) / step) * step) / length));
+    return { x: snap(point.x, map.width, grid.offsetX), y: snap(point.y, map.height, grid.offsetY) };
+}
+
+/** Squares between two points by the grid's rule for diagonals. */
+export function squaresBetween(from: MapPoint, to: MapPoint, grid: MapGrid, map: MapSize): number {
+    const dx = Math.abs(to.x - from.x) * map.width / grid.cell;
+    const dy = Math.abs(to.y - from.y) * map.height / grid.cell;
+    if (grid.diagonals === "EXACT") {
+        return Math.hypot(dx, dy);
+    }
+    const long = Math.max(dx, dy);
+    return grid.diagonals === "EQUAL" ? long : long + Math.floor(Math.min(dx, dy) / 2 + 1e-6);
+}
+
+/** "30 ft", at most one decimal. */
+export function formatDistance(squares: number, grid: MapGrid): string {
+    return `${Math.round(squares * grid.distance * 10) / 10} ${grid.unit}`;
+}
+
+/** A drawn measurement in map pixels: an SVG path and its label. */
+export interface Measurement {
+    path: string;
+    label: string;
+}
+
+/**
+ * What to draw for a drag from one point to another; null when it has no length. Areas use the
+ * real distance, in whole squares when `whole` is set. A cone is as wide at its end as it is
+ * long; a line is one square wide; a cube has its corner at the start.
+ */
+export function measurement(shape: MeasureShape, from: MapPoint, to: MapPoint, grid: MapGrid, map: MapSize, whole: boolean): Measurement | null {
+    const x = from.x * map.width;
+    const y = from.y * map.height;
+    const dx = to.x * map.width - x;
+    const dy = to.y * map.height - y;
+    const drawn = Math.hypot(dx, dy);
+    if (drawn < 1e-6) {
+        return null;
+    }
+    if (shape === "RULER") {
+        return { path: `M${x} ${y}L${x + dx} ${y + dy}`, label: formatDistance(squaresBetween(from, to, grid, map), grid) };
+    }
+
+    const raw = (shape === "CUBE" ? Math.max(Math.abs(dx), Math.abs(dy)) : drawn) / grid.cell;
+    const squares = whole ? Math.round(raw) : raw;
+    if (squares === 0) {
+        return null;
+    }
+    const length = squares * grid.cell;
+    const distance = formatDistance(squares, grid);
+    const ux = dx / drawn;
+    const uy = dy / drawn;
+    const polygon = (points: [number, number][]) => `M${points.map(([px, py]) => `${px} ${py}`).join("L")}Z`;
+
+    if (shape === "CIRCLE") {
+        return {
+            path: `M${x - length} ${y}a${length} ${length} 0 1 0 ${2 * length} 0a${length} ${length} 0 1 0 ${-2 * length} 0Z`,
+            label: `${distance} radius`
+        };
+    }
+    if (shape === "CUBE") {
+        const ex = x + (dx < 0 ? -length : length);
+        const ey = y + (dy < 0 ? -length : length);
+        return { path: polygon([[x, y], [ex, y], [ex, ey], [x, ey]]), label: `${distance} cube` };
+    }
+    const ex = x + ux * length;
+    const ey = y + uy * length;
+    if (shape === "CONE") {
+        const half = length / 2;
+        return { path: polygon([[x, y], [ex - uy * half, ey + ux * half], [ex + uy * half, ey - ux * half]]), label: `${distance} cone` };
+    }
+    const half = grid.cell / 2;
+    return {
+        path: polygon([
+            [x - uy * half, y + ux * half], [ex - uy * half, ey + ux * half],
+            [ex + uy * half, ey - ux * half], [x + uy * half, y - ux * half]
+        ]),
+        label: `${distance} line`
+    };
+}
+
+/** The grid that fits a box drawn over `count` × `count` squares of the picture's own grid. */
+export function gridFromBox(a: MapPoint, b: MapPoint, count: number, map: MapSize): { cell: number; offsetX: number; offsetY: number } | null {
+    const width = Math.abs(a.x - b.x) * map.width;
+    const height = Math.abs(a.y - b.y) * map.height;
+    const cell = Math.round((width + height) / 2 / count * 100) / 100;
+    if (!(cell >= 8 && cell <= 2048)) {
+        return null;
+    }
+    const offset = (value: number) => Math.round(value % cell * 100) / 100;
+    return { cell, offsetX: offset(Math.min(a.x, b.x) * map.width), offsetY: offset(Math.min(a.y, b.y) * map.height) };
+}

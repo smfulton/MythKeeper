@@ -18,6 +18,7 @@ import com.seanfulton.MythKeeper.campaign.live.dto.LiveSessionResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.ShowMapRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveStateResponse;
+import com.seanfulton.MythKeeper.campaign.live.dto.MeasureRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.PingRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.PostLiveMessageRequest;
 import com.seanfulton.MythKeeper.campaign.live.dto.SpeakerOption;
@@ -84,6 +85,14 @@ public class LiveSessionController {
     public void ping(@PathVariable @PublicId(Campaign.class) Long campaignId, @Valid @RequestBody PingRequest request, Authentication authentication) {
         User user = currentUser(authentication);
         signalService.ping(request, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Show a measurement (ruler or area) to whoever a ping on that map would reach. Not stored; 429 when too often")
+    @PostMapping("/measure")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void measure(@PathVariable @PublicId(Campaign.class) Long campaignId, @Valid @RequestBody MeasureRequest request, Authentication authentication) {
+        User user = currentUser(authentication);
+        signalService.measure(request, access(campaignId, user), user);
     }
 
     @Operation(summary = "\"Look here\": move everyone's view of the shown map to the GM's (OWNER/DM). Not stored")
