@@ -30,6 +30,8 @@ export default function SessionForm({ initial, onSubmit, onCancel }: Props) {
     const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? "PUBLIC");
     const [summary, setSummary] = useState(initial?.summary ?? "");
     const [gmNotes, setGmNotes] = useState(initial?.gmNotes ?? "");
+    // As the form opened: the list may reload behind it while notes arrive from the live table.
+    const [base] = useState(initial ? { baseSummary: initial.summary ?? "", baseGmNotes: initial.gmNotes ?? "" } : {});
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
 
@@ -45,7 +47,8 @@ export default function SessionForm({ initial, onSubmit, onCancel }: Props) {
                 playedOn: playedOn || null,
                 summary,
                 gmNotes,
-                visibility
+                visibility,
+                ...base
             });
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the session."));

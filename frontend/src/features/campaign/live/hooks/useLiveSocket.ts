@@ -15,7 +15,8 @@ export type LiveConnection = "connecting" | "connected" | "disconnected";
 export function useLiveSocket(
     campaignId: string,
     onEvent: (event: LiveEvent) => void,
-    onConnect: () => void
+    onConnect: () => void,
+    enabled = true
 ): LiveConnection {
     const [connection, setConnection] = useState<LiveConnection>("connecting");
 
@@ -26,6 +27,9 @@ export function useLiveSocket(
     });
 
     useEffect(() => {
+        if (!enabled) {
+            return;
+        }
         const client = new Client({
             brokerURL: WS_URL,
             reconnectDelay: 3000,
@@ -49,7 +53,7 @@ export function useLiveSocket(
         return () => {
             void client.deactivate();
         };
-    }, [campaignId]);
+    }, [campaignId, enabled]);
 
     return connection;
 }

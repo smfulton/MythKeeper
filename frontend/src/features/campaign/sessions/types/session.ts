@@ -1,3 +1,4 @@
+import type { LiveMessageResponse } from "../../live/types/live";
 import type { Visibility } from "../../types/visibility";
 
 export type { Visibility };
@@ -17,6 +18,8 @@ export interface GameSessionResponse {
     createdByDisplayName: string | null;
     /** Server-computed: the current user is the OWNER or a DM. */
     editable: boolean;
+    /** It was played live, so it has a chat log. */
+    playedLive: boolean;
     createdAt: string;
     updatedAt: string;
 }
@@ -29,6 +32,26 @@ export interface GameSessionRequest {
     summary: string;
     gmNotes: string;
     visibility: Visibility;
+    /** On update: the texts as the form opened, so notes added live since then are kept. */
+    baseSummary?: string;
+    baseGmNotes?: string;
+}
+
+/** One sitting of a session log entry at the live table. */
+export interface LiveSessionPart {
+    id: string;
+    startedByName: string | null;
+    startedAt: string;
+    /** Null while running. */
+    endedAt: string | null;
+}
+
+export interface SessionChatResponse {
+    /** Oldest first. */
+    liveSessions: LiveSessionPart[];
+    /** Only what the current user may read, oldest first. */
+    messages: LiveMessageResponse[];
+    hasMore: boolean;
 }
 
 /** Formats a yyyy-mm-dd date without the UTC shift that `new Date("yyyy-mm-dd")` causes. */

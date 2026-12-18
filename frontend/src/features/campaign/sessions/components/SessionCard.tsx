@@ -1,4 +1,5 @@
-import { Pencil, Radio, Trash2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { MessageSquare, Pencil, Radio, Trash2 } from "lucide-react";
 
 import ExpandableText from "../../components/ExpandableText";
 import { GmNotes, GmOnlyBadge } from "../../components/GmOnly";
@@ -11,9 +12,13 @@ interface Props {
     onDelete: () => void;
     /** Starts a live session for this entry; only offered to GMs, for public entries. */
     onPlayLive?: () => void;
+    /** The chat log, rendered only while it's open. */
+    chatLog: ReactNode;
 }
 
-export default function SessionCard({ session, onEdit, onDelete, onPlayLive }: Props) {
+export default function SessionCard({ session, onEdit, onDelete, onPlayLive, chatLog }: Props) {
+
+    const [chatOpen, setChatOpen] = useState(false);
 
     return (
         <article id={`session-${session.id}`} className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
@@ -75,6 +80,19 @@ export default function SessionCard({ session, onEdit, onDelete, onPlayLive }: P
             </div>
 
             {session.gmNotes && <GmNotes notes={session.gmNotes} />}
+
+            {session.playedLive && (
+                <button
+                    type="button"
+                    onClick={() => setChatOpen(open => !open)}
+                    aria-expanded={chatOpen}
+                    className="mt-3 flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                >
+                    <MessageSquare size={15} />
+                    {chatOpen ? "Hide chat log" : "Chat log"}
+                </button>
+            )}
+            {session.playedLive && chatOpen && chatLog}
         </article>
     );
 }
