@@ -29,10 +29,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
 | Live session (`/c/{id}/{name}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
 | Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0), 2 (map uploads: a GM-only Maps panel in the campaign) and 3 (the tabletop screen: party panel, shared map with pan and zoom, chat dock) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
+| Creature sizes (Tiny to Gargantuan on characters, NPCs and enemies; their tokens start with it; the GM resizes a token and puts it back) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 292 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim and public-id tests that run on PostgreSQL); 43 frontend unit tests (Vitest) for the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 299 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim public-id and creature-size migration tests that run on PostgreSQL); 45 frontend unit tests (Vitest) for the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -173,10 +174,10 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/campaigns/{id}/invites` | OWNER/DM; optional `{role, expiresInDays(1–30)}`, defaults PLAYER / 7 days; DM invites owner only |
 | DELETE | `/campaigns/{id}/invites/{inviteId}` | OWNER/DM (DM invites: owner only) → **204** |
 | POST | `/campaigns/join` | `{inviteCode}` (case-insensitive); expired → **410** |
-| GET | `/campaigns/{id}/characters` | Includes `claimStatus` (UNCLAIMED / PENDING / CLAIMED), who plays it, who it is reserved for, who asked for it, and for the caller `editable`, `claimable`, `canRelease`, `canDelete` |
-| POST | `/campaigns/{id}/characters` | → **201**. OWNER/DM: unclaimed, or for `ownerUsername`. Player: for themselves; over the limit → 409, turned off → 403 |
+| GET | `/campaigns/{id}/characters` | Includes `creatureSize` (TINY / SMALL / MEDIUM / LARGE / HUGE / GARGANTUAN), `claimStatus` (UNCLAIMED / PENDING / CLAIMED), who plays it, who it is reserved for, who asked for it, and for the caller `editable`, `claimable`, `canRelease`, `canDelete` |
+| POST | `/campaigns/{id}/characters` | → **201**. OWNER/DM: unclaimed, or for `ownerUsername`. Player: for themselves; over the limit → 409, turned off → 403. `creatureSize` defaults to MEDIUM |
 | GET | `/campaigns/{id}/characters/{cid}` | |
-| PUT | `/campaigns/{id}/characters/{cid}` | The player who claimed it, or OWNER/DM |
+| PUT | `/campaigns/{id}/characters/{cid}` | The player who claimed it, or OWNER/DM. Left out, `creatureSize` stays as it is; tokens already on a map keep their size |
 | DELETE | `/campaigns/{id}/characters/{cid}` | OWNER/DM, or the player who both made and plays it → **204** |
 | POST | `/campaigns/{id}/characters/{cid}/claim` | Player. **200**: it is theirs; **202**: waits for the GM. Taken, reserved for someone else, already asked for, over the limit or locked → 409 |
 | POST | `/campaigns/{id}/characters/{cid}/release` | The player who claimed it (locked → 409) or OWNER/DM. Also withdraws the caller's own waiting claim |
@@ -190,9 +191,9 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PUT | `/campaigns/{id}/sessions/{sid}` | OWNER/DM; a null number or visibility keeps the current value |
 | DELETE | `/campaigns/{id}/sessions/{sid}` | OWNER/DM → **204** |
 | GET | `/campaigns/{id}/npcs` | Alphabetical. Players get PUBLIC only, with `gmNotes` null |
-| POST | `/campaigns/{id}/npcs` | OWNER/DM → **201**; `{name, title?, status?, description?, gmNotes?, visibility?}` (defaults ALIVE / PUBLIC) |
+| POST | `/campaigns/{id}/npcs` | OWNER/DM → **201**; `{name, title?, status?, creatureSize?, description?, gmNotes?, visibility?}` (defaults ALIVE / MEDIUM / PUBLIC) |
 | GET | `/campaigns/{id}/npcs/{nid}` | A GM_ONLY NPC → 404 for players |
-| PUT | `/campaigns/{id}/npcs/{nid}` | OWNER/DM; a null status or visibility keeps the current value |
+| PUT | `/campaigns/{id}/npcs/{nid}` | OWNER/DM; a null status, creatureSize or visibility keeps the current value |
 | DELETE | `/campaigns/{id}/npcs/{nid}` | OWNER/DM → **204** |
 | GET | `/campaigns/{id}/locations` | Alphabetical flat list with `parentId` (the client builds the tree) and visible `npcs` per location |
 | POST | `/campaigns/{id}/locations` | OWNER/DM → **201**; `{name, parentId?, type?, description?, gmNotes?, visibility?}` (defaults OTHER / PUBLIC). Parent must be in the same campaign → else 400 |
@@ -216,10 +217,10 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text, speakAs?}` (≤2000). `speakAs` is `{kind: USER\|CHARACTER\|NPC, id}`: your own character, or (OWNER/DM) an NPC; else 403. Not running → 409. See the command table below |
 | PUT | `/campaigns/{id}/maps/{mid}/grid` | OWNER/DM; `{cell (8..2048), offsetX, offsetY, visible, snap, distance, unit, diagonals: EQUAL\|ALTERNATE\|EXACT}`, sizes in pixels of the picture. Returns the map (its `grid` is null without one; the live `activeMap` has it too). Sends MAP_CHANGED when the map is shown. Snapping happens in the page; the server takes any place |
 | DELETE | `/campaigns/{id}/maps/{mid}/grid` | OWNER/DM; takes the grid away and returns the map |
-| GET | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM: all. Players: only for the shown map of the running session (else 404), without hidden tokens; HP only on their own character |
-| POST | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **201**; `{kind, characterId \| npcId \| name, count (enemies, 1–20), x, y, maxHp, hp, hidden}`. Numbers P1, N1, E1… per map; a character or NPC already on the map → 409 |
+| GET | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM: all. Players: only for the shown map of the running session (else 404), without hidden tokens; HP only on their own character. Each has `creatureSize`, `size` (squares along a side, 0.5 to 6) and, for the GM only, `normalSize` (the character's or NPC's own size, or the one an enemy was added with) |
+| POST | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **201**; `{kind, characterId \| npcId \| name, count (enemies, 1–20), x, y, maxHp, hp, hidden, creatureSize (enemies; default MEDIUM)}`. Characters and NPCs bring their own size. Numbers P1, N1, E1… per map; a character or NPC already on the map → 409 |
 | PUT | `/campaigns/{id}/maps/{mid}/tokens/positions` | `{moves: [{id, x, y, version}]}` (≤100). GM: any unlocked token; player: own unhidden character token on the shown map. Locked → 409 |
-| PATCH | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | GM: `{name (enemies), hidden, locked, size, rotation, hp, maxHp, clearHp, conditions, initiative (-1000..1000), clearInitiative}`; a player: `conditions` on their own token only |
+| PATCH | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | GM: `{name (enemies), hidden, locked, creatureSize, size, rotation, hp, maxHp, clearHp, conditions, initiative (-1000..1000), clearInitiative}`; a player: `conditions` on their own token only. `size` left out is the usual one for the name; GARGANTUAN takes 4, 5 or 6; a number that doesn't fit the name → 400 |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | OWNER/DM → **204** |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **204**; clears the map and restarts numbering |
 | POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo); a number in use or never given out → 409 |
@@ -281,6 +282,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V12 | `live_message` changes | `roll_detail` (JSON text), `recipient_id` (SET NULL), `speaker_name`, `speaker_kind`; `roll_expression` up to 500; kind gains EMOTE, audience gains WHISPER |
 | V13 | `campaign_map` | name, storage_key (unique), content_type, size_bytes, width, height, location_id (SET NULL), created_by (SET NULL); cascades with the campaign (its files are deleted after the commit) |
 | V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
+| V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |
 | V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |
 | V17 | `player_character`, `campaign` | + created_by_id, claimed_at, reserved_for_id, claim_requested_by_id (all people SET NULL on delete); campaign + max_characters_per_player (1; higher where a player already had more), claims_locked, claims_need_approval, players_create_characters |
