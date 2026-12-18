@@ -14,6 +14,8 @@ export interface UserSummary {
     characters: number;
     sessions: number;
     activeQuests: number;
+    /** Campaigns where I have no character yet and could claim one. */
+    charactersToPick: { campaignId: number; campaignName: string }[];
 }
 
 export async function getCurrentUser(): Promise<UserResponse> {

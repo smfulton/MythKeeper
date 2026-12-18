@@ -56,6 +56,9 @@ export default function CampaignWorkspace() {
     const [npcVersion, setNpcVersion] = useState(0);
     const [locationVersion, setLocationVersion] = useState(0);
 
+    // A member who is removed gives up their characters.
+    const [memberVersion, setMemberVersion] = useState(0);
+
     // The running live session, if any (refreshed when the page loads).
     const [liveSession, setLiveSession] = useState<LiveSessionResponse | null>(null);
     const [liveStarting, setLiveStarting] = useState(false);
@@ -349,7 +352,12 @@ export default function CampaignWorkspace() {
             <div className="grid gap-6 xl:grid-cols-3">
 
                 <div className="space-y-6 xl:col-span-2">
-                    <CampaignCharacters campaignId={campaign.id} />
+                    <CampaignCharacters
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        myUsername={user?.username ?? ""}
+                        refreshKey={memberVersion}
+                    />
                     <CampaignSessions
                         campaignId={campaign.id}
                         canManage={canManage}
@@ -385,6 +393,7 @@ export default function CampaignWorkspace() {
                         campaignId={campaign.id}
                         myRole={campaign.role}
                         myUsername={user?.username ?? ""}
+                        onChanged={() => setMemberVersion(version => version + 1)}
                         onLeft={() => navigate("/campaigns", { replace: true })}
                     />
 

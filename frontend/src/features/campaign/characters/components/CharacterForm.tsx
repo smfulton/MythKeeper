@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { getErrorMessage } from "../../../../api/client";
+import type { CampaignMemberResponse } from "../../types/campaign";
 import type {
     PlayerCharacterRequest,
     PlayerCharacterResponse
@@ -9,6 +10,8 @@ import type {
 interface Props {
     /** Pass a character to edit it; omit to create a new one. */
     initial?: PlayerCharacterResponse;
+    /** GM creating: lets them pick who plays it. */
+    members?: CampaignMemberResponse[];
     onSubmit: (request: PlayerCharacterRequest) => Promise<void>;
     onCancel: () => void;
 }
@@ -18,13 +21,14 @@ const inputClass = `
     dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
 `;
 
-export default function CharacterForm({ initial, onSubmit, onCancel }: Props) {
+export default function CharacterForm({ initial, members, onSubmit, onCancel }: Props) {
 
     const [name, setName] = useState(initial?.name ?? "");
     const [race, setRace] = useState(initial?.race ?? "");
     const [className, setClassName] = useState(initial?.className ?? "");
     const [level, setLevel] = useState(initial?.level ?? 1);
     const [description, setDescription] = useState(initial?.description ?? "");
+    const [ownerUsername, setOwnerUsername] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
 
@@ -39,7 +43,8 @@ export default function CharacterForm({ initial, onSubmit, onCancel }: Props) {
                 race,
                 className,
                 level,
-                description
+                description,
+                ...(members && { ownerUsername: ownerUsername || null })
             });
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the character."));
@@ -97,6 +102,22 @@ export default function CharacterForm({ initial, onSubmit, onCancel }: Props) {
                     />
                 </label>
             </div>
+
+            {members && (
+                <label className="block text-sm">
+                    <span className="text-zinc-600 dark:text-zinc-400">Played by</span>
+                    <select
+                        value={ownerUsername}
+                        onChange={e => setOwnerUsername(e.target.value)}
+                        className={inputClass}
+                    >
+                        <option value="">Nobody yet: players can claim it</option>
+                        {members.map(member => (
+                            <option key={member.username} value={member.username}>{member.displayName}</option>
+                        ))}
+                    </select>
+                </label>
+            )}
 
             <label className="block text-sm">
                 <span className="text-zinc-600 dark:text-zinc-400">Description</span>

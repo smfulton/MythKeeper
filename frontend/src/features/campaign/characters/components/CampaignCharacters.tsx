@@ -1,45 +1,73 @@
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import { getCampaignMembers } from "../../services/campaignService";
+import type { CampaignMemberResponse } from "../../types/campaign";
 import CharacterCard from "./CharacterCard";
 import CharacterForm from "./CharacterForm";
+import CharacterGmControls from "./CharacterGmControls";
+import CharacterSettingsForm from "./CharacterSettingsForm";
 import {
+    answerClaim,
+    assignCharacter,
+    claimCharacter,
     createCharacter,
     deleteCharacter,
     getCharacters,
-    updateCharacter
+    getCharacterSettings,
+    releaseCharacter,
+    reserveCharacter,
+    updateCharacter,
+    updateCharacterSettings
 } from "../services/characterApi";
 import type {
+    CharacterSettings,
     PlayerCharacterRequest,
     PlayerCharacterResponse
 } from "../types/character";
+import { groupCharacters } from "../utils/groupCharacters";
 
 interface Props {
     campaignId: number;
+    canManage: boolean;
+    myUsername: string;
+    /** Changes when members change: a member who leaves gives up their characters. */
+    refreshKey?: number;
 }
 
-/** The Characters panel inside a campaign workspace: list, create, edit, delete. */
-export default function CampaignCharacters({ campaignId }: Props) {
+/**
+ * The Characters panel inside a campaign workspace: the ones I play, the ones waiting to be
+ * claimed, and the rest of the party. GMs also assign, reserve and set the claiming rules.
+ */
+export default function CampaignCharacters({ campaignId, canManage, myUsername, refreshKey = 0 }: Props) {
 
     const [characters, setCharacters] = useState<PlayerCharacterResponse[]>([]);
+    const [settings, setSettings] = useState<CharacterSettings | null>(null);
+    const [members, setMembers] = useState<CampaignMemberResponse[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [creating, setCreating] = useState(false);
+    const [busyId, setBusyId] = useState<number | null>(null);
+    const [open, setOpen] = useState<"create" | "settings" | null>(null);
     const [editingId, setEditingId] = useState<number | null>(null);
 
-    // Bumping this re-runs the fetch effect after a create / update / delete.
+    // Bumping this re-runs the fetch effect after a change.
     const [reloadKey, setReloadKey] = useState(0);
     const load = () => setReloadKey(key => key + 1);
 
     useEffect(() => {
         let cancelled = false;
 
-        getCharacters(campaignId)
-            .then(data => {
+        Promise.all([
+            getCharacters(campaignId),
+            getCharacterSettings(campaignId),
+            canManage ? getCampaignMembers(campaignId) : []
+        ])
+            .then(([characterList, settingsData, memberList]) => {
                 if (!cancelled) {
-                    setCharacters(data);
-                    setError("");
+                    setCharacters(characterList);
+                    setSettings(settingsData);
+                    setMembers(memberList);
                 }
             })
             .catch(err => {
@@ -56,11 +84,11 @@ export default function CampaignCharacters({ campaignId }: Props) {
         return () => {
             cancelled = true;
         };
-    }, [campaignId, reloadKey]);
+    }, [campaignId, canManage, reloadKey, refreshKey]);
 
     async function handleCreate(request: PlayerCharacterRequest) {
         await createCharacter(campaignId, request);
-        setCreating(false);
+        setOpen(null);
         load();
     }
 
@@ -70,67 +98,80 @@ export default function CampaignCharacters({ campaignId }: Props) {
         load();
     }
 
-    async function handleDelete(character: PlayerCharacterResponse) {
-        if (!window.confirm(`Delete ${character.name}? This cannot be undone.`)) {
-            return;
-        }
+    async function handleSettings(changed: CharacterSettings) {
+        await updateCharacterSettings(campaignId, changed);
+        setOpen(null);
+        load();
+    }
 
+    /** Runs a change to one character, then loads the list again (also after a failure: it was out of date). */
+    async function run(character: PlayerCharacterResponse, action: () => Promise<unknown>, fallback: string) {
+        setBusyId(character.id);
+        setError("");
         try {
-            await deleteCharacter(campaignId, character.id);
-            load();
+            await action();
         } catch (err) {
-            setError(getErrorMessage(err, "Could not delete the character."));
+            setError(getErrorMessage(err, fallback));
+        } finally {
+            setBusyId(null);
+            load();
         }
     }
 
-    return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+    function handleClaim(character: PlayerCharacterResponse) {
+        const waits = settings?.claimsNeedApproval && character.reservedForUsername !== myUsername;
+        if (window.confirm(waits ? `Ask the GM to play ${character.name}?` : `Play ${character.name} in this campaign?`)) {
+            run(character, () => claimCharacter(campaignId, character.id), "Could not claim the character.");
+        }
+    }
 
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-                        Characters
-                    </h2>
-                    <p className="text-sm text-zinc-500">
-                        {characters.length} character{characters.length !== 1 && "s"}
-                    </p>
-                </div>
+    function handleRelease(character: PlayerCharacterResponse) {
+        const question = character.requestedByUsername === myUsername
+            ? `Withdraw your claim on ${character.name}?`
+            : `Release ${character.name}? Any changes are kept, and another player can claim it.`;
+        if (window.confirm(question)) {
+            run(character, () => releaseCharacter(campaignId, character.id), "Could not release the character.");
+        }
+    }
 
-                {!creating && (
-                    <button
-                        onClick={() => {
-                            setCreating(true);
-                            setEditingId(null);
-                        }}
-                        className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
-                    >
-                        <Plus size={16} />
-                        Add Character
-                    </button>
-                )}
-            </div>
+    function handleDelete(character: PlayerCharacterResponse) {
+        if (window.confirm(`Delete ${character.name}? This cannot be undone.`)) {
+            run(character, () => deleteCharacter(campaignId, character.id), "Could not delete the character.");
+        }
+    }
 
-            <div className="mt-4 space-y-3">
+    const groups = groupCharacters(characters, myUsername);
+    const atLimit = settings !== null && groups.mine.length >= settings.maxPerPlayer;
+    const canCreate = canManage || (settings?.playersCreate === true && !atLimit);
 
-                {creating && (
-                    <CharacterForm
-                        onSubmit={handleCreate}
-                        onCancel={() => setCreating(false)}
-                    />
-                )}
+    /** Why a player sees no Claim buttons, when that isn't obvious. */
+    function claimHint(): string {
+        if (canManage || groups.available.length === 0) {
+            return "";
+        }
+        if (settings?.claimsLocked) {
+            return "The GM has locked claims for now.";
+        }
+        if (atLimit) {
+            return groups.mine.length === 1
+                ? "You already have a character here. Release it to claim another."
+                : "You have as many characters as the GM allows.";
+        }
+        return "";
+    }
 
-                {loading && <p className="text-sm text-zinc-500">Loading characters...</p>}
-
-                {error && <p className="text-sm text-red-500">{error}</p>}
-
-                {!loading && !error && characters.length === 0 && !creating && (
-                    <p className="text-sm text-zinc-500">
-                        No characters yet. Add the first adventurer to this campaign.
-                    </p>
-                )}
-
-                <div className="grid gap-3 xl:grid-cols-2">
-                    {characters.map(character =>
+    function section(title: string, list: PlayerCharacterResponse[], hint = "") {
+        if (list.length === 0) {
+            return null;
+        }
+        return (
+            <section>
+                <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    {title} <span className="text-zinc-500">{list.length}</span>
+                </h3>
+                {hint && <p className="text-sm text-zinc-500">{hint}</p>}
+                <div className="mt-2 grid items-start gap-3 xl:grid-cols-2">
+                    {list.map(character =>
                         editingId === character.id ? (
                             <div key={character.id} className="xl:col-span-2">
                                 <CharacterForm
@@ -143,15 +184,113 @@ export default function CampaignCharacters({ campaignId }: Props) {
                             <CharacterCard
                                 key={character.id}
                                 character={character}
+                                busy={busyId === character.id}
                                 onEdit={() => {
                                     setEditingId(character.id);
-                                    setCreating(false);
+                                    setOpen(null);
                                 }}
                                 onDelete={() => handleDelete(character)}
-                            />
+                                onRelease={() => handleRelease(character)}
+                                onClaim={() => handleClaim(character)}
+                            >
+                                {canManage && (
+                                    <CharacterGmControls
+                                        character={character}
+                                        members={members}
+                                        busy={busyId === character.id}
+                                        onAssign={username => run(character,
+                                            () => assignCharacter(campaignId, character.id, username),
+                                            "Could not assign the character.")}
+                                        onReserve={username => run(character,
+                                            () => reserveCharacter(campaignId, character.id, username),
+                                            "Could not reserve the character.")}
+                                        onAnswer={approve => run(character,
+                                            () => answerClaim(campaignId, character.id, approve),
+                                            "Could not answer the claim.")}
+                                    />
+                                )}
+                            </CharacterCard>
                         )
                     )}
                 </div>
+            </section>
+        );
+    }
+
+    return (
+        <div id="characters" className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+                        Characters
+                    </h2>
+                    <p className="text-sm text-zinc-500">
+                        {characters.length} character{characters.length !== 1 && "s"}
+                    </p>
+                </div>
+
+                <div className="flex gap-2">
+                    {canManage && settings && (
+                        <button
+                            onClick={() => setOpen(open === "settings" ? null : "settings")}
+                            aria-expanded={open === "settings"}
+                            className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        >
+                            <SlidersHorizontal size={16} />
+                            Claim Settings
+                        </button>
+                    )}
+                    {canCreate && open !== "create" && (
+                        <button
+                            onClick={() => {
+                                setOpen("create");
+                                setEditingId(null);
+                            }}
+                            className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
+                        >
+                            <Plus size={16} />
+                            Add Character
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            <div className="mt-4 space-y-5">
+
+                {open === "settings" && settings && (
+                    <CharacterSettingsForm
+                        initial={settings}
+                        onSubmit={handleSettings}
+                        onCancel={() => setOpen(null)}
+                    />
+                )}
+
+                {open === "create" && (
+                    <CharacterForm
+                        members={canManage ? members : undefined}
+                        onSubmit={handleCreate}
+                        onCancel={() => setOpen(null)}
+                    />
+                )}
+
+                {loading && <p className="text-sm text-zinc-500">Loading characters...</p>}
+
+                {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+
+                {!loading && !error && characters.length === 0 && open !== "create" && (
+                    <p className="text-sm text-zinc-500">
+                        {canManage
+                            ? "No characters yet. Add the party's characters for your players to claim."
+                            : canCreate
+                                ? "No characters yet. Add the first adventurer to this campaign."
+                                : "No characters yet. The GM adds them for you to claim."}
+                    </p>
+                )}
+
+                {section("Mine", groups.mine)}
+                {section(canManage ? "Unclaimed" : "Available to claim", groups.available, claimHint())}
+                {section("Party", groups.party)}
             </div>
         </div>
     );

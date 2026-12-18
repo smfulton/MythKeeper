@@ -86,6 +86,7 @@ export default function LiveSessionPage() {
 
     const [speakers, setSpeakers] = useState<SpeakerOption[]>([]);
     const [characters, setCharacters] = useState<PlayerCharacterResponse[]>([]);
+    const [characterReload, setCharacterReload] = useState(0);
     const [npcs, setNpcs] = useState<NpcResponse[]>([]);
     const [maps, setMaps] = useState<CampaignMapResponse[]>([]);
 
@@ -143,6 +144,27 @@ export default function LiveSessionPage() {
             cancelled = true;
         };
     }, [campaignId, reloadKey]);
+
+    // Someone claimed, released or edited a character: who is in the party and who I can speak as.
+    useEffect(() => {
+        if (characterReload === 0) {
+            return;
+        }
+        let cancelled = false;
+        Promise.all([getCharacters(campaignId), getSpeakers(campaignId)])
+            .then(([characterList, speakerOptions]) => {
+                if (!cancelled) {
+                    setCharacters(characterList);
+                    setSpeakers(speakerOptions);
+                }
+            })
+            .catch(() => {
+                // The next change or reconnect loads them again.
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [campaignId, characterReload]);
 
     const isGm = campaign ? canManageCampaign(campaign.role) : false;
     const session = state?.session ?? null;
@@ -205,6 +227,8 @@ export default function LiveSessionPage() {
             setState(current => current?.session?.id === changed.id ? { ...current, session: changed } : current);
             // A GM previewing the map that is now shown goes back to following the table.
             setPreview(current => (current === (changed.activeMap?.id ?? null) ? undefined : current));
+        } else if (event.type === "CHARACTERS_CHANGED") {
+            setCharacterReload(key => key + 1);
         } else if (event.type === "PING" && event.signal) {
             const shown: LivePing = { ...event.signal, key: ++pingKey.current };
             setPings(current => [...current.slice(-19), shown]);

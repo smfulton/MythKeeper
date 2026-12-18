@@ -115,9 +115,9 @@ export interface LiveEvent {
     /**
      * MAP_CHANGED carries the session with its new activeMap (which may be null). Token events
      * carry mapId and the tokens as this user may see them; TOKEN_REMOVED carries removedTokenIds
-     * (deleted, or just hidden from players).
+     * (deleted, or just hidden from players). CHARACTERS_CHANGED carries nothing: load them again.
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "PING" | "VIEW";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "CHARACTERS_CHANGED" | "PING" | "VIEW";
     campaignId: number;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
