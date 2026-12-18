@@ -182,8 +182,9 @@ npm test                    # unit tests (Vitest)
 
 ### Production configuration
 
-There is no prod properties file. Production settings come from environment variables, which Spring
-Boot maps onto the property names. The app won't start without `JWT_SECRET`.
+With the `prod` profile the API docs are off and SQL and debug logging are quiet (see the end of
+`application.properties`). The rest comes from environment variables, which Spring Boot maps onto the
+property names. The app won't start without `JWT_SECRET`.
 
 | Variable | Example | Notes |
 |---|---|---|
@@ -197,7 +198,9 @@ Boot maps onto the property names. The app won't start without `JWT_SECRET`.
 | `APP_AUTH_REFRESH_TOKEN_DAYS` | `30` | Optional; how long a sign-in lasts without being used |
 | `APP_AUTH_COOKIE_SECURE` | `true` | Optional. The refresh cookie is `Secure` by default, so production must be HTTPS (browsers accept it on `http://localhost`) |
 | `APP_AUTH_COOKIE_SAME_SITE` | `Lax` | Optional. Use `None` only if the frontend and API are on different sites |
-| `SPRINGDOC_API_DOCS_ENABLED` | `false` | Optional; turns off Swagger UI and `/v3/api-docs` (on by default) |
+
+The API sends its own security headers (CSP, `Referrer-Policy`, `nosniff`, no framing, and HSTS over
+HTTPS). Whatever serves the built frontend has to set them for its pages.
 
 The UI calls `http://localhost:8080/api` by default; set `VITE_API_URL` in `frontend/.env.local` to change it.
 
@@ -210,7 +213,7 @@ mythkeeper/
 
 backend/            Spring Boot API (feature packages: auth, user, campaign, common)
 frontend/           React + Vite app (src/features/*)
-docs/               CURRENT_STATE.md, FEATURE_MAP.md
+docs/               CURRENT_STATE.md, FEATURE_MAP.md and feature plans
 docker-compose.yml  Local PostgreSQL
 
 README.md
@@ -225,6 +228,8 @@ With the backend running, open **http://localhost:8080/swagger-ui.html** (raw Op
 
 1. Run `POST /api/v1/auth/login` with "Try it out" and copy the `token` from the response.
 2. Click **Authorize**, paste the token (without `Bearer `) and apply.
+
+Ids are random 12-character texts such as `k3x9QvT2mbZp`; database numbers are never shown or accepted.
 
 The permission rules behind each endpoint are summarized in
 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md#3-rest-api-base-apiv1).

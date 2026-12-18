@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-14 · branch `feature/campaign-management`_
+_Last reviewed: 2026-12-18 · branch `feature/public-ids`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -17,6 +17,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
 | Player characters (create, list, edit, delete) | ✅ Working |
 | Claimable characters (the GM prepares them; players claim, release; GM assigns, reserves, approves, locks) | ✅ Working (the Characters panel of a campaign) |
+| Public IDs (random ids in links, API, live events and images; readable campaign links; same 404 for missing and forbidden) | ✅ Working |
 | Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
 | NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
 | Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (in the campaign workspace) |
@@ -26,12 +27,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
-| Live session (`/campaigns/{id}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
+| Live session (`/c/{id}/{name}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
 | Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0), 2 (map uploads: a GM-only Maps panel in the campaign) and 3 (the tabletop screen: party panel, shared map with pan and zoom, chat dock) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 265 backend tests (unit tests, the context-load test, and search, live-message visibility and simultaneous-claim tests that run real SQL on PostgreSQL); 30 frontend unit tests (Vitest) for the tabletop's logic, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 279 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim and public-id tests that run on PostgreSQL); 35 frontend unit tests (Vitest) for the tabletop's logic, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -63,7 +64,8 @@ com.seanfulton.MythKeeper
 
 **Authorization model.** Every campaign-scoped request goes through
 `CampaignService.getAccess(campaignId, user)`. It returns the campaign **and** the caller's role, or
-throws 404 (no such campaign) or 403 (not a member). Services enforce the action rules:
+throws the same 404 whether the campaign doesn't exist or the caller isn't a member. Services enforce
+the action rules:
 
 | Action | OWNER | DM | PLAYER |
 |---|:-:|:-:|:-:|
@@ -98,9 +100,15 @@ throws 404 (no such campaign) or 403 (not a member). Services enforce the action
 at class level, with `@Transactional` on writes. Lists use fetch joins / `@EntityGraph` so they don't
 run N+1 queries.
 
+**Public IDs.** Every row users can see extends `PublicEntity` and has a random 12-character `public_id`
+(`common/publicid`). Responses, events, topics and links use only that. A path variable, request
+parameter or body field marked `@PublicId(Npc.class) Long npcId` takes the public id and arrives as the
+database id, or as one that no row has, so services check access first and then answer 404 as usual.
+Users are known by username. `NoDatabaseIdsTest` fails when an endpoint shows or takes a numeric id.
+
 **Errors.** All errors return `{"message": "..."}` (`ApiError`), with these status codes:
 400 for validation, malformed JSON, a bad path value, or a broken business rule; 401 for bad credentials or a
-missing/invalid token; 403 when not allowed; 404 when not found; 410 when an invite has expired; 405 when the method is not
+missing/invalid token; 403 for something you can see but may not change; 404 when not found or not visible to you; 410 when an invite has expired; 405 when the method is not
 supported; 409 for duplicates; 500 for anything else, which is also logged.
 
 ### Frontend (`frontend/`)
@@ -120,7 +128,8 @@ src/
     ├── users/               Dashboard (live stats) and Settings pages + userService (/me, /me/summary, /me/characters, profile, password)
     ├── characters/          MyCharacters page (/characters)
     └── campaign/
-        ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (/campaigns/:id)
+        ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (/c/:campaignId/:slug)
+        ├── utils/           campaignPaths: builds every campaign, live and item link
         ├── components/      CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
         ├── characters/      CampaignCharacters panel, CharacterCard, CharacterForm, CharacterGmControls, CharacterSettingsForm, characterApi, types
         ├── services/        campaignService
@@ -128,13 +137,17 @@ src/
 ```
 
 Routes: `/login` and `/register` (public; signed-in users are redirected), then `/` → `/dashboard`,
-`/campaigns`, `/campaigns/:id`, `/characters`, `/settings`, and `*` → Not Found (all protected).
+`/campaigns`, `/c/:campaignId/:slug?` (workspace), `/c/:campaignId/:slug/{sessions|quests|npcs|locations|characters}/:itemId`
+(the workspace, scrolled to that item; picking a search result goes there), `/c/:campaignId/:slug/live`,
+`/characters`, `/settings`, and `*` → Not Found (all protected; signing in returns to the link). The slug
+is the campaign's name, only for reading: a missing or old one is replaced in the address bar.
 
 ---
 
 ## 3. REST API (base `/api/v1`)
 
 All routes need `Authorization: Bearer <jwt>`, except `/auth/**`, `/api/health` and `/actuator/health`.
+Every `{id}` below, and every id in a body, is a public id (text).
 
 | Method | Path | Notes |
 |---|---|---|
@@ -237,7 +250,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 
 **WebSocket.** STOMP over a plain WebSocket at `ws://<host>:8080/ws` (`VITE_WS_URL` overrides the
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
-`/topic/campaigns/{id}/live` (everyone; subscribing needs membership) and `/user/queue/live` (GM-only
+`/topic/campaigns/{id}/live` (`{id}` is the public id; everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
 through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|PING|VIEW, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
@@ -263,6 +276,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V17 | `player_character`, `campaign` | + created_by_id, claimed_at, reserved_for_id, claim_requested_by_id (all people SET NULL on delete); campaign + max_characters_per_player (1; higher where a player already had more), claims_locked, claims_need_approval, players_create_characters |
 | V16 | `refresh_token` | user_id (CASCADE), token_hash (SHA-256, unique), family_id (one per sign-in), created_at, expires_at, revoked_at, replaced_by_id; expired rows are deleted nightly |
 | V15 | `map_token` (+ `campaign_map.next_*_number`) | map_id, kind (PC / NPC / ENEMY), number (unique per map and kind), player_character_id or npc_id (CASCADE; each at most once per map), name (enemies), x / y (fractions 0..1), size 1..6, rotation, hidden, locked, hp, max_hp, conditions (newline-separated), version; cascades with the map |
+| V18 | `public_id` on every table users can see | `campaign`, `campaign_invite`, `player_character`, `npc`, `location`, `quest`, `game_session`, `campaign_map`, `map_token`, `live_session`, `live_message`: CHAR(12), unique, random. Existing rows were filled in by the migration |
 
 > ⚠️ **Migrations were renumbered on this branch.** The old `V3__seed_admin.sql` was removed and
 > V4–V6 moved down by one. A database that applied the *old* numbering fails Flyway validation. Fix it

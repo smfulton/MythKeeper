@@ -1,6 +1,6 @@
 # MythKeeper: Feature Map & Build Plan
 
-_Companion to [CURRENT_STATE.md](CURRENT_STATE.md) and [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md). Updated 2026-12-15._
+_Companion to [CURRENT_STATE.md](CURRENT_STATE.md) and [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md). Updated 2026-12-18._
 
 Legend: ✅ done · 🔨 in progress · ⬜ planned · 💡 stretch
 
@@ -294,7 +294,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | X.17 | Accessibility pass (keyboard, contrast, screen readers) and a phone/tablet pass across all pages | Medium |
 | X.18 | Legal pages: terms, privacy policy, cookie notice, SRD attribution (6.1) | High before real users |
 | X.19 | Admin tools: find and disable a user, handle abuse reports, see storage use | Low |
-| X.21 | **Public IDs & anti-enumeration**: random 12-character IDs in every URL, API path, topic and image link instead of database numbers; readable campaign links (`/c/k3x9QvT2mbZp/curse-of-the-hollow-king`); 404 for "not yours" as well as "missing"; login timing, Swagger off in prod, security headers. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md) | High before real users |
+| X.21 | ✅ **Public IDs & anti-enumeration**: random 12-character IDs in every URL, API path, topic and image link instead of database numbers; readable campaign links (`/c/k3x9QvT2mbZp/curse-of-the-hollow-king`); 404 for "not yours" as well as "missing"; login timing, Swagger off in prod, security headers. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md) | High before real users |
 | X.20 | 💡 Translations (i18n) and an installable app (PWA) | Low |
 
 ---
@@ -325,7 +325,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 11. ✅ **X.7 refresh tokens**, on `feature/refresh-tokens`: players stay signed in through a session.
 12. ✅ **5.0 claimable characters**, on `feature/claimable-characters`: the GM prepares the party and players claim
     their character.
-13. **X.21 public IDs**: before more features are built on numeric IDs. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md).
+13. ✅ **X.21 public IDs**, on `feature/public-ids`: no database number leaves the server, and links are readable. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md).
 14. **4.3 initiative + 4.8 grid and measuring**: makes combat playable.
 15. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
 16. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
@@ -337,6 +337,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 ## Conventions for new features
 
 - Backend package per feature under `campaign/<feature>/{controller,dto,entity,repository,service}`.
+- A new entity users can see extends `PublicEntity` and its migration adds `public_id CHAR(12) NOT NULL UNIQUE`.
+  Responses use `getPublicId()`; ids coming in are marked `@PublicId`. Build links with `campaignPaths.ts`.
 - Every campaign-scoped endpoint starts with `campaignService.getAccess(id, user)` and passes the
   role into the service. Permission rules live in the service and get unit tests.
 - New Flyway migration per change (`V7__...`). Never edit or renumber one that has been applied

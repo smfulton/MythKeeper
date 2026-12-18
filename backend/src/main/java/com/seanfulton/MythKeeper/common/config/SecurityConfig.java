@@ -74,7 +74,7 @@ public class SecurityConfig {
                                 // WebSocket handshake; the STOMP CONNECT frame carries the JWT (see LiveStompInterceptor)
                                 "/ws",
                                 "/ws/**",
-                                // API docs; off in production (application-prod.properties)
+                                // API docs; off in production (application.properties, prod profile)
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
