@@ -65,14 +65,6 @@ export function snapResized(point: MapPoint, size: number, grid: MapGrid, map: M
     return snapCentre({ x: point.x + lean / map.width, y: point.y + lean / map.height }, size, grid, map);
 }
 
-/** The nearest corner, edge middle or centre of a square: where an area may start. */
-export function snapHalf(point: MapPoint, grid: MapGrid, map: MapSize): MapPoint {
-    const step = grid.cell / 2;
-    const snap = (fraction: number, length: number, offset: number) =>
-        Math.min(1, Math.max(0, (offset + Math.round((fraction * length - offset) / step) * step) / length));
-    return { x: snap(point.x, map.width, grid.offsetX), y: snap(point.y, map.height, grid.offsetY) };
-}
-
 /** Squares between two points by the grid's rule for diagonals. */
 export function squaresBetween(from: MapPoint, to: MapPoint, grid: MapGrid, map: MapSize): number {
     const dx = Math.abs(to.x - from.x) * map.width / grid.cell;
@@ -89,6 +81,27 @@ export function formatDistance(squares: number, grid: MapGrid): string {
     return `${Math.round(squares * grid.distance * 10) / 10} ${grid.unit}`;
 }
 
+/**
+ * Moves the end of a drag so that it measures whole squares: 15 ft rather than 14.8 ft. The
+ * start stays where it is. Rounds down if rounding up would leave the map.
+ */
+export function wholeSquares(shape: MeasureShape, from: MapPoint, to: MapPoint, grid: MapGrid, map: MapSize): MapPoint {
+    const dx = Math.abs(to.x - from.x) * map.width / grid.cell;
+    const dy = Math.abs(to.y - from.y) * map.height / grid.cell;
+    const longestSide = shape === "CUBE" || (shape === "RULER" && grid.diagonals !== "EXACT");
+    const squares = longestSide ? Math.max(dx, dy) : Math.hypot(dx, dy);
+    if (squares === 0) {
+        return to;
+    }
+    const end = (whole: number) => ({
+        x: from.x + (to.x - from.x) * whole / squares,
+        y: from.y + (to.y - from.y) * whole / squares
+    });
+    const rounded = end(Math.round(squares));
+    const onMap = rounded.x >= 0 && rounded.x <= 1 && rounded.y >= 0 && rounded.y <= 1;
+    return onMap ? rounded : end(Math.floor(squares));
+}
+
 /** A drawn measurement in map pixels: an SVG path and its label. */
 export interface Measurement {
     path: string;
@@ -96,11 +109,11 @@ export interface Measurement {
 }
 
 /**
- * What to draw for a drag from one point to another; null when it has no length. Areas use the
- * real distance, in whole squares when `whole` is set. A cone is as wide at its end as it is
- * long; a line is one square wide; a cube has its corner at the start.
+ * What to draw for a drag from one point to another; null when it has no length. Areas start at
+ * the first point and use the real distance. A cone is as wide at its end as it is long; a line
+ * is one square wide; a cube has its corner at the start.
  */
-export function measurement(shape: MeasureShape, from: MapPoint, to: MapPoint, grid: MapGrid, map: MapSize, whole: boolean): Measurement | null {
+export function measurement(shape: MeasureShape, from: MapPoint, to: MapPoint, grid: MapGrid, map: MapSize): Measurement | null {
     const x = from.x * map.width;
     const y = from.y * map.height;
     const dx = to.x * map.width - x;
@@ -113,13 +126,8 @@ export function measurement(shape: MeasureShape, from: MapPoint, to: MapPoint, g
         return { path: `M${x} ${y}L${x + dx} ${y + dy}`, label: formatDistance(squaresBetween(from, to, grid, map), grid) };
     }
 
-    const raw = (shape === "CUBE" ? Math.max(Math.abs(dx), Math.abs(dy)) : drawn) / grid.cell;
-    const squares = whole ? Math.round(raw) : raw;
-    if (squares === 0) {
-        return null;
-    }
-    const length = squares * grid.cell;
-    const distance = formatDistance(squares, grid);
+    const length = shape === "CUBE" ? Math.max(Math.abs(dx), Math.abs(dy)) : drawn;
+    const distance = formatDistance(length / grid.cell, grid);
     const ux = dx / drawn;
     const uy = dy / drawn;
     const polygon = (points: [number, number][]) => `M${points.map(([px, py]) => `${px} ${py}`).join("L")}Z`;
