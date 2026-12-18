@@ -1,0 +1,514 @@
+package com.seanfulton.MythKeeper.campaign.character.sheet.engine;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.Formula.InvalidFormulaException;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Column;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Field;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Rank;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Roles;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Section;
+
+/**
+ * A template that was checked and is ready to use: its formulas are read, and sorted so that each
+ * comes after the ones it uses. Holds no character's values, so one can serve every character.
+ */
+public final class CompiledTemplate {
+
+    static final int MAX_SECTIONS = 40;
+    static final int MAX_FIELDS = 400;
+    static final int MAX_COLUMNS = 12;
+    static final int MAX_RANKS = 12;
+    static final int MAX_BOXES = 30;
+    static final int MAX_LABEL = 60;
+    private static final int MAX_SUMMARY = 200;
+
+    private static final Pattern KEY = Pattern.compile("[a-z][a-z0-9_]{0,39}");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
+
+    private static final String ROLL_TERM = "(?:\\d{0,3}d(?:\\d{1,4}|%)(?:k[hl]\\d{1,3})?|\\d{1,4}|@[a-z][a-z0-9_]*)";
+    private static final Pattern ROLL = Pattern.compile("\\s*-?\\s*" + ROLL_TERM + "(?:\\s*[-+]\\s*" + ROLL_TERM + ")*\\s*");
+    private static final Pattern NAME = Pattern.compile("@([a-z][a-z0-9_]*)");
+
+    private static final Set<FieldType> TEXTS = EnumSet.of(FieldType.TEXT, FieldType.LONG_TEXT);
+
+    /** A value the sheet works out. For a skill, the bonus of the character's rank is added. */
+    private record Calculation(Formula formula, Field skill, List<Formula> rankBonuses) {
+
+        static Calculation of(Formula formula) {
+            return new Calculation(formula, null, List.of());
+        }
+
+        Set<String> uses() {
+            Set<String> names = new LinkedHashSet<>(formula.names());
+            rankBonuses.stream().filter(Objects::nonNull).forEach(bonus -> names.addAll(bonus.names()));
+            return names;
+        }
+    }
+
+    private final SheetDefinition definition;
+    private final Map<String, Field> fields = new LinkedHashMap<>();
+    /** By name, each after the ones it uses. */
+    private final Map<String, Calculation> calculations = new LinkedHashMap<>();
+
+    /** Throws InvalidTemplateException with the first mistake it finds. */
+    public CompiledTemplate(SheetDefinition definition) {
+        this.definition = definition;
+        checkRanks();
+        Map<String, Calculation> unsorted = new LinkedHashMap<>();
+        Set<String> inputs = new HashSet<>();
+        readFields(unsorted, inputs);
+        unsorted.forEach((name, calculation) -> calculation.uses().forEach(used -> {
+            if (!unsorted.containsKey(used) && !inputs.contains(used)) {
+                throw invalid("The formula of " + name + " uses @" + used + ", which "
+                        + (fields.containsKey(used) ? "isn't a number" : "doesn't exist"));
+            }
+        }));
+        for (String name : unsorted.keySet()) {
+            sort(name, unsorted, new LinkedHashSet<>());
+        }
+        checkRoles(inputs);
+    }
+
+    public SheetDefinition definition() {
+        return definition;
+    }
+
+    public Map<String, Field> fields() {
+        return fields;
+    }
+
+    /** The ranks of a SKILL field, lowest first. */
+    public List<Rank> ranksOf(Field skill) {
+        return definition.ranks().get(skill.ranks());
+    }
+
+    // --- Using it ---
+
+    /**
+     * Every value the sheet works out, by name; null where there is no result. The values must
+     * already fit the template (SheetValues#read). sheetMath.ts in the page does the same.
+     */
+    public Map<String, Double> compute(Map<String, Object> values) {
+        Map<String, Double> numbers = inputs(values);
+        Map<String, Double> results = new LinkedHashMap<>();
+        calculations.forEach((name, calculation) -> {
+            Double result = calculation.formula().evaluate(numbers::get);
+            if (result != null && calculation.skill() != null) {
+                Formula bonus = calculation.rankBonuses().get(rankIndex(calculation.skill(), values));
+                if (bonus != null) {
+                    Double extra = bonus.evaluate(numbers::get);
+                    result = extra == null ? null : Double.valueOf(result + extra);
+                }
+            }
+            numbers.put(name, result);
+            results.put(name, result);
+        });
+        return results;
+    }
+
+    /** The numbers the character brings. An empty one counts as the field's default, or 0. */
+    private Map<String, Double> inputs(Map<String, Object> values) {
+        Map<String, Double> numbers = new HashMap<>();
+        fields.forEach((key, field) -> {
+            Object value = values.get(key);
+            switch (field.type()) {
+                case NUMBER, ABILITY -> numbers.put(key, number(value, field.fallback()));
+                case TRACK -> numbers.put(key, number(value, null));
+                case CHECKBOX -> numbers.put(key, Boolean.TRUE.equals(value) ? 1.0 : 0.0);
+                case RESOURCE -> {
+                    Map<?, ?> resource = value instanceof Map<?, ?> map ? map : Map.of();
+                    numbers.put(key, number(resource.get("current"), null));
+                    numbers.put(key + "_max", number(resource.get("max"), null));
+                }
+                default -> { }
+            }
+        });
+        return numbers;
+    }
+
+    private static double number(Object value, Double fallback) {
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        return fallback == null ? 0 : fallback;
+    }
+
+    private int rankIndex(Field skill, Map<String, Object> values) {
+        List<Rank> ranks = ranksOf(skill);
+        for (int i = 0; i < ranks.size(); i++) {
+            if (ranks.get(i).key().equals(values.get(skill.key()))) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    /** The character in one line, or null when the template has none or every part of it is empty. */
+    public String summary(Map<String, Object> values) {
+        String pattern = definition.roles() == null ? null : definition.roles().summary();
+        if (pattern == null) {
+            return null;
+        }
+        Map<String, Double> numbers = inputs(values);
+        numbers.putAll(compute(values));
+
+        String line = Arrays.stream(pattern.split("·"))
+                .map(part -> summaryPart(part, values, numbers))
+                .filter(part -> !part.isEmpty())
+                .collect(Collectors.joining(" · "));
+        if (line.isEmpty()) {
+            return null;
+        }
+        return line.length() > MAX_SUMMARY ? line.substring(0, MAX_SUMMARY - 1) + "…" : line;
+    }
+
+    /** "Level {level}" filled in, or "" when it has names and all of them are empty. */
+    private String summaryPart(String part, Map<String, Object> values, Map<String, Double> numbers) {
+        List<String> filled = new ArrayList<>();
+        String text = PLACEHOLDER.matcher(part).replaceAll(match -> {
+            String value = summaryText(match.group(1), values, numbers);
+            filled.add(value);
+            return Matcher.quoteReplacement(value);
+        });
+        boolean allEmpty = !filled.isEmpty() && filled.stream().allMatch(String::isEmpty);
+        return allEmpty ? "" : text.strip().replaceAll("\\s+", " ");
+    }
+
+    private String summaryText(String name, Map<String, Object> values, Map<String, Double> numbers) {
+        Object value = values.get(name);
+        if (fields.containsKey(name) && fields.get(name).type() == FieldType.TEXT) {
+            return value == null ? "" : (String) value;
+        }
+        Double number = numbers.get(name);
+        // An empty field is left out rather than shown as 0.
+        boolean empty = fields.containsKey(name) && value == null && !calculations.containsKey(name);
+        if (number == null || empty) {
+            return "";
+        }
+        return BigDecimal.valueOf(number).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    /** The part of the template any member may see: the profile and the fields marked public. */
+    public SheetDefinition publicDefinition() {
+        List<Section> sections = definition.sections().stream()
+                .map(section -> new Section(section.key(), section.label(),
+                        section.fields().stream().filter(CompiledTemplate::isPublic).toList()))
+                .filter(section -> !section.fields().isEmpty())
+                .toList();
+        Map<String, List<Rank>> ranks = new LinkedHashMap<>();
+        sections.stream().flatMap(section -> section.fields().stream())
+                .filter(field -> field.ranks() != null)
+                .forEach(field -> ranks.put(field.ranks(), ranksOf(field)));
+        return new SheetDefinition(sections, ranks.isEmpty() ? null : ranks, null);
+    }
+
+    /** Whether any member may see this field, or this value worked out for a field. */
+    public boolean isPublic(String name) {
+        Field field = fields.get(name);
+        if (field == null) {
+            field = fields.get(name.replaceFirst("_(mod|max)$", ""));
+        }
+        return field != null && isPublic(field);
+    }
+
+    private static boolean isPublic(Field field) {
+        return field.profile() != null || Boolean.TRUE.equals(field.shared());
+    }
+
+    // --- Checking it ---
+
+    private void checkRanks() {
+        if (definition.ranks() == null) {
+            return;
+        }
+        definition.ranks().forEach((name, ranks) -> {
+            checkKey(name, "ranks");
+            if (ranks == null || ranks.isEmpty() || ranks.size() > MAX_RANKS) {
+                throw invalid("The ranks " + name + " need 1 to " + MAX_RANKS + " steps");
+            }
+            Set<String> keys = new HashSet<>();
+            for (Rank rank : ranks) {
+                if (rank == null) {
+                    throw invalid("The ranks " + name + " have an empty step");
+                }
+                checkKey(rank.key(), "the ranks " + name);
+                checkLabel(rank.label(), rank.key());
+                if (!keys.add(rank.key())) {
+                    throw invalid("The ranks " + name + " have " + rank.key() + " twice");
+                }
+            }
+        });
+    }
+
+    private void readFields(Map<String, Calculation> calculated, Set<String> inputs) {
+        List<Section> sections = definition.sections();
+        if (sections == null || sections.isEmpty() || sections.size() > MAX_SECTIONS) {
+            throw invalid("A template needs 1 to " + MAX_SECTIONS + " sections");
+        }
+        Set<String> sectionKeys = new HashSet<>();
+        Set<ProfileField> profile = EnumSet.noneOf(ProfileField.class);
+        for (Section section : sections) {
+            if (section == null) {
+                throw invalid("A section is empty");
+            }
+            checkKey(section.key(), "a section");
+            checkLabel(section.label(), section.key());
+            if (!sectionKeys.add(section.key())) {
+                throw invalid("There are two sections " + section.key());
+            }
+            if (section.fields() == null || section.fields().isEmpty()) {
+                throw invalid("The section " + section.key() + " has no fields");
+            }
+            for (Field field : section.fields()) {
+                if (field == null) {
+                    throw invalid("The section " + section.key() + " has an empty field");
+                }
+                checkKey(field.key(), "the section " + section.key());
+                if (fields.put(field.key(), field) != null) {
+                    throw invalid("There are two fields " + field.key());
+                }
+                if (fields.size() > MAX_FIELDS) {
+                    throw invalid("A template can have at most " + MAX_FIELDS + " fields");
+                }
+                checkLabel(field.label(), field.key());
+                checkProperties(field);
+                checkProfile(field, profile);
+                addNames(field, calculated, inputs);
+            }
+        }
+        for (Field field : fields.values()) {
+            String extra = switch (field.type()) {
+                case ABILITY -> field.key() + "_mod";
+                case RESOURCE -> field.key() + "_max";
+                default -> null;
+            };
+            if (extra != null && fields.containsKey(extra)) {
+                throw invalid("The field " + extra + " has the same name as a value of " + field.key());
+            }
+        }
+    }
+
+    /** What formulas can use of this field, and what it works out itself. */
+    private void addNames(Field field, Map<String, Calculation> calculated, Set<String> inputs) {
+        String key = field.key();
+        switch (field.type()) {
+            case NUMBER, CHECKBOX, TRACK -> inputs.add(key);
+            case ABILITY -> {
+                inputs.add(key);
+                calculated.put(key + "_mod", Calculation.of(formula(field.modifier(), key, "modifier")));
+            }
+            case RESOURCE -> {
+                inputs.add(key);
+                if (field.maxFormula() == null) {
+                    inputs.add(key + "_max");
+                } else {
+                    calculated.put(key + "_max", Calculation.of(formula(field.maxFormula(), key, "maxFormula")));
+                }
+            }
+            case CALCULATED -> calculated.put(key, Calculation.of(formula(field.formula(), key, "formula")));
+            case SKILL -> {
+                boolean known = definition.ranks() != null && field.ranks() != null
+                        && definition.ranks().containsKey(field.ranks());
+                if (!known) {
+                    throw invalid("The skill " + key + " needs ranks that the template has");
+                }
+                List<Formula> bonuses = new ArrayList<>();
+                for (Rank rank : ranksOf(field)) {
+                    bonuses.add(rank.bonus() == null
+                            ? null : formula(rank.bonus(), field.ranks() + "." + rank.key(), "bonus"));
+                }
+                calculated.put(key, new Calculation(formula(field.base(), key, "base"), field, bonuses));
+            }
+            case TEXT, LONG_TEXT, LIST -> { }
+        }
+    }
+
+    private static Formula formula(String text, String owner, String property) {
+        try {
+            return Formula.parse(text);
+        } catch (InvalidFormulaException ex) {
+            throw invalid("The " + property + " of " + owner + " is wrong: " + ex.getMessage());
+        }
+    }
+
+    private static void checkProperties(Field field) {
+        if (field.type() == null) {
+            throw invalid("The field " + field.key() + " has no type");
+        }
+        only(field, "min", field.min(), FieldType.NUMBER, FieldType.ABILITY, FieldType.RESOURCE);
+        only(field, "max", field.max(), FieldType.NUMBER, FieldType.ABILITY);
+        only(field, "decimals", field.decimals(), FieldType.NUMBER);
+        only(field, "default", field.fallback(), FieldType.NUMBER, FieldType.ABILITY);
+        only(field, "modifier", field.modifier(), FieldType.ABILITY);
+        only(field, "base", field.base(), FieldType.SKILL);
+        only(field, "ranks", field.ranks(), FieldType.SKILL);
+        only(field, "maxFormula", field.maxFormula(), FieldType.RESOURCE);
+        only(field, "boxes", field.boxes(), FieldType.TRACK);
+        only(field, "columns", field.columns(), FieldType.LIST);
+        only(field, "formula", field.formula(), FieldType.CALCULATED);
+        checkRange(field.key(), field.min(), field.max());
+
+        if (field.type() == FieldType.TRACK
+                && (field.boxes() == null || field.boxes() < 1 || field.boxes() > MAX_BOXES)) {
+            throw invalid("The track " + field.key() + " needs 1 to " + MAX_BOXES + " boxes");
+        }
+        if (field.type() == FieldType.LIST) {
+            checkColumns(field);
+        }
+    }
+
+    private static void checkColumns(Field field) {
+        List<Column> columns = field.columns();
+        if (columns == null || columns.isEmpty() || columns.size() > MAX_COLUMNS) {
+            throw invalid("The list " + field.key() + " needs 1 to " + MAX_COLUMNS + " columns");
+        }
+        Set<String> keys = new HashSet<>();
+        for (Column column : columns) {
+            if (column == null) {
+                throw invalid("The list " + field.key() + " has an empty column");
+            }
+            checkKey(column.key(), "the list " + field.key());
+            checkLabel(column.label(), column.key());
+            if (!keys.add(column.key())) {
+                throw invalid("The list " + field.key() + " has two columns " + column.key());
+            }
+            boolean number = column.type() == FieldType.NUMBER;
+            boolean other = column.type() == FieldType.CHECKBOX || (column.type() != null && TEXTS.contains(column.type()));
+            if (!number && !other) {
+                throw invalid("The column " + column.key() + " of " + field.key()
+                        + " has to be TEXT, LONG_TEXT, NUMBER or CHECKBOX");
+            }
+            if (!number && (column.min() != null || column.max() != null || column.decimals() != null)) {
+                throw invalid("Only a NUMBER column can have min, max or decimals, not " + column.key());
+            }
+            checkRange(column.key(), column.min(), column.max());
+        }
+    }
+
+    private static void checkProfile(Field field, Set<ProfileField> used) {
+        ProfileField profile = field.profile();
+        if (profile == null) {
+            return;
+        }
+        if (!used.add(profile)) {
+            throw invalid("Two fields are the profile's " + profile);
+        }
+        FieldType needed = switch (profile) {
+            case RACE, CLASS -> FieldType.TEXT;
+            case LEVEL -> FieldType.NUMBER;
+            case DESCRIPTION -> FieldType.LONG_TEXT;
+        };
+        if (field.type() != needed) {
+            throw invalid("The profile's " + profile + " has to be a " + needed + " field");
+        }
+        // The same limits as the edit form.
+        if (profile == ProfileField.LEVEL && (field.min() == null || field.max() == null
+                || field.min() != 1 || field.max() != 30 || field.decimals() != null)) {
+            throw invalid("The profile's LEVEL has to be a whole number with min 1 and max 30");
+        }
+    }
+
+    /** Adds the calculation after the ones it uses. The path is what led to it. */
+    private void sort(String name, Map<String, Calculation> unsorted, LinkedHashSet<String> path) {
+        if (calculations.containsKey(name)) {
+            return;
+        }
+        if (!path.add(name)) {
+            List<String> circle = new ArrayList<>(path);
+            circle = circle.subList(circle.indexOf(name), circle.size());
+            throw invalid("These formulas use each other in a circle: @"
+                    + String.join(" → @", circle) + " → @" + name);
+        }
+        for (String used : unsorted.get(name).uses()) {
+            if (unsorted.containsKey(used)) {
+                sort(used, unsorted, path);
+            }
+        }
+        path.remove(name);
+        calculations.put(name, unsorted.get(name));
+    }
+
+    private void checkRoles(Set<String> inputs) {
+        Roles roles = definition.roles();
+        if (roles == null) {
+            return;
+        }
+        checkRole("hp", roles.hp(), EnumSet.of(FieldType.RESOURCE));
+        checkRole("defense", roles.defense(), EnumSet.of(FieldType.NUMBER, FieldType.CALCULATED));
+        checkRole("speed", roles.speed(), EnumSet.of(FieldType.NUMBER, FieldType.CALCULATED, FieldType.TEXT));
+
+        if (roles.initiative() != null) {
+            if (roles.initiative().length() > Formula.MAX_LENGTH || !ROLL.matcher(roles.initiative()).matches()) {
+                throw invalid("The role initiative has to be dice, numbers and @names joined by + and -");
+            }
+            NAME.matcher(roles.initiative()).results().map(match -> match.group(1)).forEach(name -> {
+                if (!calculations.containsKey(name) && !inputs.contains(name)) {
+                    throw invalid("The role initiative uses @" + name + ", which isn't a number on this sheet");
+                }
+            });
+        }
+        if (roles.summary() != null) {
+            if (roles.summary().isBlank() || roles.summary().length() > MAX_SUMMARY) {
+                throw invalid("The role summary needs 1 to " + MAX_SUMMARY + " characters");
+            }
+            PLACEHOLDER.matcher(roles.summary()).results().map(match -> match.group(1)).forEach(name -> {
+                boolean text = fields.containsKey(name) && fields.get(name).type() == FieldType.TEXT;
+                if (!text && !calculations.containsKey(name) && !inputs.contains(name)) {
+                    throw invalid("The role summary uses {" + name + "}, which isn't a short field on this sheet");
+                }
+            });
+        }
+    }
+
+    private void checkRole(String role, String key, Set<FieldType> types) {
+        if (key != null && (!fields.containsKey(key) || !types.contains(fields.get(key).type()))) {
+            throw invalid("The role " + role + " has to name a field of type "
+                    + types.stream().map(Enum::name).collect(Collectors.joining(" or ")) + ", not " + key);
+        }
+    }
+
+    private static void only(Field field, String property, Object value, FieldType... types) {
+        if (value != null && !List.of(types).contains(field.type())) {
+            throw invalid("The field " + field.key() + " is a " + field.type() + " and can't have " + property);
+        }
+    }
+
+    private static void checkRange(String key, Double min, Double max) {
+        if (min != null && max != null && min > max) {
+            throw invalid("The min of " + key + " is above its max");
+        }
+    }
+
+    private static void checkKey(String key, String where) {
+        if (key == null || !KEY.matcher(key).matches()) {
+            throw invalid("The key " + key + " in " + where
+                    + " has to start with a small letter and have only small letters, digits and _ (at most 40)");
+        }
+    }
+
+    private static void checkLabel(String label, String key) {
+        if (label == null || label.isBlank() || label.length() > MAX_LABEL) {
+            throw invalid("The label of " + key + " needs 1 to " + MAX_LABEL + " characters");
+        }
+    }
+
+    private static InvalidTemplateException invalid(String message) {
+        return new InvalidTemplateException(message);
+    }
+}

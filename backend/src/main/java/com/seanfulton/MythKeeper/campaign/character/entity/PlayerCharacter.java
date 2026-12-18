@@ -2,6 +2,10 @@ package com.seanfulton.MythKeeper.campaign.character.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import com.seanfulton.MythKeeper.campaign.character.sheet.entity.SheetTemplate;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
@@ -96,6 +100,19 @@ public class PlayerCharacter extends PublicEntity {
 
     @Column(columnDefinition = "TEXT")
     private String description;
+
+
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "sheet_template_id", nullable = false)
+    private SheetTemplate sheetTemplate;
+
+
+
+    /** The sheet's values as a JSON object, by field key. Read them through SheetTemplateService. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private String sheetValues = "{}";
 
 
 

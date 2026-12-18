@@ -16,6 +16,7 @@ import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
 import com.seanfulton.MythKeeper.campaign.character.dto.UpdatePlayerCharacterRequest;
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
@@ -67,6 +68,7 @@ public class PlayerCharacterService {
     private final CampaignRepository campaignRepository;
 
     private final ApplicationEventPublisher events;
+    private final SheetTemplateService sheetTemplates;
 
     @Transactional
     public PlayerCharacterResponse createCharacter(
@@ -95,6 +97,7 @@ public class PlayerCharacterService {
         PlayerCharacter character = new PlayerCharacter();
         character.setCampaign(campaign);
         character.setCreatedBy(user);
+        character.setSheetTemplate(sheetTemplates.basic());
         character.changeOwner(owner);
         character.setName(request.getName().trim());
         character.setRace(blankToNull(request.getRace()));
@@ -354,7 +357,7 @@ public class PlayerCharacterService {
 
     // --- Rules ---
 
-    static boolean canEdit(PlayerCharacter character, User user, CampaignRole role) {
+    public static boolean canEdit(PlayerCharacter character, User user, CampaignRole role) {
         return Visibility.isGameMaster(role) || isSame(character.getOwner(), user);
     }
 
@@ -454,7 +457,7 @@ public class PlayerCharacterService {
         return user.getDisplayName() != null ? user.getDisplayName() : user.getUsername();
     }
 
-    private static PlayerCharacterResponse map(
+    private PlayerCharacterResponse map(
             PlayerCharacter character, User user, CampaignRole role, boolean canClaim) {
         User owner = character.getOwner();
         User reservedFor = character.getReservedFor();
@@ -469,6 +472,7 @@ public class PlayerCharacterService {
                 .level(character.getLevel())
                 .creatureSize(character.getCreatureSize())
                 .description(character.getDescription())
+                .summary(sheetTemplates.summary(character))
                 .claimStatus(owner != null ? ClaimStatus.CLAIMED
                         : requestedBy != null ? ClaimStatus.PENDING : ClaimStatus.UNCLAIMED)
                 .ownerUsername(username(owner))

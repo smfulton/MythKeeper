@@ -22,6 +22,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
@@ -45,6 +46,9 @@ class CharacterClaimDatabaseTest {
     @Autowired private PlayerCharacterRepository repository;
     @Autowired private CampaignMemberService memberService;
     @Autowired private EntityManager em;
+
+    @Autowired
+    private SheetTemplateService sheetTemplates;
     @Autowired private PlatformTransactionManager transactionManager;
 
     private TransactionTemplate tx;
@@ -161,6 +165,7 @@ class CharacterClaimDatabaseTest {
         PlayerCharacter character = new PlayerCharacter();
         character.setCampaign(campaign);
         character.setCreatedBy(gm);
+        character.setSheetTemplate(sheetTemplates.basic());
         character.setName(name);
         em.persist(character);
         return character.getId();

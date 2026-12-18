@@ -29,6 +29,9 @@ public class PlayerCharacterResponse {
 
     private String description;
 
+    /** The character in one line, worded by its sheet's template. May be null. */
+    private String summary;
+
     private ClaimStatus claimStatus;
 
     /** Null while unclaimed. */

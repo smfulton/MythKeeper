@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
@@ -40,6 +41,9 @@ class CampaignSearchRepositoryTest {
 
     @Autowired
     private EntityManager em;
+
+    @Autowired
+    private SheetTemplateService sheetTemplates;
 
     private Campaign campaign;
 
@@ -88,6 +92,7 @@ class CampaignSearchRepositoryTest {
         PlayerCharacter character = new PlayerCharacter();
         character.setCampaign(campaign);
         character.setOwner(user);
+        character.setSheetTemplate(sheetTemplates.basic());
         character.setName("Thorin");
         character.setRace("Dwarf");
         character.setClassName("Fighter");
