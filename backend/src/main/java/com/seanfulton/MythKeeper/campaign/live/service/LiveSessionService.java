@@ -319,7 +319,7 @@ public class LiveSessionService {
      */
     @Transactional
     public LiveMessageResponse rollFor(
-            PlayerCharacter character, String label, String dice, LiveAudience audience, CampaignAccess access, User user) {
+            PlayerCharacter character, String label, DiceRoll roll, LiveAudience audience, CampaignAccess access, User user) {
         LiveMessage message = new LiveMessage();
         message.setLiveSession(requireRunning(access.campaign()));
         message.setAuthor(user);
@@ -328,7 +328,7 @@ public class LiveSessionService {
         message.setText(label);
         message.setSpeakerName(character.getName());
         message.setSpeakerKind(SpeakerKind.CHARACTER);
-        setRolls(message, List.of(diceRoller.roll(dice)));
+        setRolls(message, List.of(roll));
 
         message = messageRepository.save(message);
         deliver(message, access.campaign());
@@ -511,6 +511,10 @@ public class LiveSessionService {
         gameSession.setVisibility(Visibility.PUBLIC);
         gameSession.setCreatedBy(user);
         return gameSessionRepository.save(gameSession);
+    }
+
+    public boolean isRunning(Campaign campaign) {
+        return sessionRepository.findByCampaignAndEndedAtIsNull(campaign).isPresent();
     }
 
     private LiveSession requireRunning(Campaign campaign) {

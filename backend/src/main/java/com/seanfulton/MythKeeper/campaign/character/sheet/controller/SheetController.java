@@ -15,9 +15,13 @@ import org.springframework.web.bind.annotation.RestController;
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.ChangeTemplateRequest;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetResponse;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetPlayRequest;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRestRequest;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRestResponse;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRollRequest;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRollResponse;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.UpdateSheetRequest;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetPlayService;
 import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetRollService;
 import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
@@ -40,6 +44,7 @@ public class SheetController {
 
     private final SheetService sheetService;
     private final SheetRollService rollService;
+    private final SheetPlayService playService;
     private final CampaignService campaignService;
     private final UserService userService;
 
@@ -81,6 +86,46 @@ public class SheetController {
     ) {
         User user = userService.getUserEntityByUsername(authentication.getName());
         return rollService.roll(characterId, request, campaignService.getAccess(campaignId, user), user);
+    }
+
+    @Operation(summary = "Change something during play, without editing the sheet (its player, or a GM)",
+            description = "Hit points, slots, tracks, conditions: what the template allows. 409 when nothing is left to take, "
+                    + "or what was shown has changed")
+    @PostMapping("/play")
+    public SheetResponse play(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
+            @Valid @RequestBody SheetPlayRequest request,
+            Authentication authentication
+    ) {
+        User user = userService.getUserEntityByUsername(authentication.getName());
+        return playService.play(characterId, request, campaignService.getAccess(campaignId, user), user);
+    }
+
+    @Operation(summary = "What a rest of the sheet's template would give back now (its player, or a GM)")
+    @GetMapping("/rests/{rest}")
+    public SheetRestResponse previewRest(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
+            @PathVariable String rest,
+            Authentication authentication
+    ) {
+        User user = userService.getUserEntityByUsername(authentication.getName());
+        return playService.preview(characterId, rest, campaignService.getAccess(campaignId, user), user);
+    }
+
+    @Operation(summary = "Take a rest (its player, or a GM)",
+            description = "409 when it would give back something else than what was shown")
+    @PostMapping("/rests/{rest}")
+    public SheetResponse rest(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
+            @PathVariable String rest,
+            @Valid @RequestBody SheetRestRequest request,
+            Authentication authentication
+    ) {
+        User user = userService.getUserEntityByUsername(authentication.getName());
+        return playService.rest(characterId, rest, request, campaignService.getAccess(campaignId, user), user);
     }
 
     @Operation(summary = "Give the character another template (its player, or a GM)",

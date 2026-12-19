@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
  * @param templateId the template on the page, with its version
  * @param column     for a list: the column to roll
  * @param row        for a list: the row as the page shows it, to find the same one in the saved list
+ * @param die        for a roll with a choice of dice: which, e.g. "d8"; not needed when there is one
  * @param mode       who sees it; everyone without it
  * @param edge       advantage or disadvantage; neither without it
  * @param critical   damage only: of a critical hit
@@ -22,6 +23,7 @@ public record SheetRollRequest(
         @NotNull(message = "Choose what to roll") String field,
         String column,
         Map<String, Object> row,
+        String die,
         Mode mode,
         Edge edge,
         Boolean critical

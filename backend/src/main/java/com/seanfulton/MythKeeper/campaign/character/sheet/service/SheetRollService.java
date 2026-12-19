@@ -9,16 +9,18 @@ import org.springframework.transaction.annotation.Transactional;
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetResponse;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRollRequest;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRollRequest.Edge;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRollResponse;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.CompiledTemplate;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.FieldType;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Column;
-import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Critical;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Field;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Outcome;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Roll;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Rolls;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetPlay;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetValues;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveAudience;
@@ -47,14 +49,17 @@ public class SheetRollService {
 
     private final PlayerCharacterRepository repository;
     private final SheetTemplateService templates;
+    private final SheetService sheets;
     private final LiveSessionService liveSessionService;
+    private final DiceRoller diceRoller;
 
     /** A roll, with its label and its dice before advantage or a critical hit. */
     private record Ready(Roll roll, String label, String dice, boolean isDamage) {}
 
     @Transactional
     public SheetRollResponse roll(Long characterId, SheetRollRequest request, CampaignAccess access, User user) {
-        PlayerCharacter character = repository.findByIdAndCampaign(characterId, access.campaign())
+        // Locked, because the result may change the sheet.
+        PlayerCharacter character = repository.lockByIdAndCampaign(characterId, access.campaign())
                 .orElseThrow(() -> new NotFoundException("Character not found"));
         if (!PlayerCharacterService.canEdit(character, user, access.role())) {
             throw new ForbiddenException("You can only roll from your own character's sheet");
@@ -63,7 +68,11 @@ public class SheetRollService {
 
         CompiledTemplate template = templates.compiled(character.getSheetTemplate());
         Rolls rules = template.definition().rolls() == null ? NO_RULES : template.definition().rolls();
-        Ready ready = ready(template, templates.values(character), request);
+        Map<String, Object> values = templates.values(character);
+        Ready ready = ready(template, values, request);
+        if (!template.canRoll(ready.roll(), values)) {
+            throw new ConflictException(ready.label() + " can't be rolled as the sheet is now");
+        }
         if (ready.dice() == null) {
             throw new BadRequestException(ready.label() + " has nothing to roll");
         }
@@ -86,11 +95,25 @@ public class SheetRollService {
             label += " · Critical hit";
         }
 
-        LiveAudience audience = (request.mode() == null ? SheetRollRequest.Mode.EVERYONE : request.mode()).audience();
-        LiveMessageResponse message = liveSessionService.rollFor(character, label, dice, audience, access, user);
-        boolean critical = ready.roll().damage() != null
-                && isCritical(message.rollDetail().rolls().getFirst(), rules.critical());
-        return new SheetRollResponse(message, critical);
+        DiceRoll rolled = diceRoller.roll(dice);
+        int natural = natural(rolled);
+        Outcome outcome = template.outcome(ready.roll(), values, rolled.total(), natural);
+        if (outcome != null && outcome.text() != null) {
+            rolled = rolled.withOutcome(outcome.text());
+        }
+
+        LiveMessageResponse message = null;
+        if (!Boolean.TRUE.equals(ready.roll().anytime()) || liveSessionService.isRunning(access.campaign())) {
+            LiveAudience audience = (request.mode() == null ? SheetRollRequest.Mode.EVERYONE : request.mode()).audience();
+            message = liveSessionService.rollFor(character, label, rolled, audience, access, user);
+        }
+        SheetResponse sheet = null;
+        if (outcome != null && outcome.effects() != null) {
+            new SheetPlay(template, values).apply(outcome, rolled.total(), natural);
+            sheet = sheets.saveValues(character, values, access.campaign(), user, access.role());
+        }
+        boolean critical = ready.roll().damage() != null && rules.critical() != null && natural >= rules.critical().from();
+        return new SheetRollResponse(message, label, rolled, critical, sheet);
     }
 
     private static Ready ready(CompiledTemplate template, Map<String, Object> values, SheetRollRequest request) {
@@ -103,8 +126,9 @@ public class SheetRollService {
             if (roll == null || request.column() != null) {
                 throw cantRoll();
             }
+            String die = roll.die() == null ? null : chosenDie(template, roll, values, request.die());
             return new Ready(roll, roll.label() == null ? field.label() : roll.label(),
-                    template.dice(roll, values, Map.of()), false);
+                    template.dice(roll, values, Map.of(), die), false);
         }
 
         Column column = field.columns().stream()
@@ -116,32 +140,43 @@ public class SheetRollService {
         return new Ready(column.roll(), template.rollLabel(column, row), template.dice(column.roll(), values, row), isDamage);
     }
 
-    /** The saved row that is the same as the one on the page. Rows have no key, and may have moved. */
+    private static String chosenDie(CompiledTemplate template, Roll roll, Map<String, Object> values, String wanted) {
+        List<String> dice = template.diceToChoose(roll, values);
+        if (dice.isEmpty()) {
+            throw new BadRequestException("Fill in " + template.fields().get(roll.die()).label() + " first, e.g. d8");
+        }
+        if (wanted == null && dice.size() == 1) {
+            return dice.getFirst();
+        }
+        if (!dice.contains(wanted)) {
+            throw new BadRequestException("Choose one of " + String.join(", ", dice));
+        }
+        return wanted;
+    }
+
+    /** The saved row that is the same as the one on the page. */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> savedRow(
             CompiledTemplate template, Field list, Map<String, Object> values, Map<String, Object> shown) {
         if (shown == null) {
             throw new BadRequestException("Choose a row to roll");
         }
-        // Read like a saved one, so that equal numbers are equal.
-        Object given = SheetValues.check(template, list, List.of(shown));
-        if (given != null && values.get(list.key()) instanceof List<?> rows) {
-            Object wanted = ((List<?>) given).getFirst();
-            for (Object row : rows) {
-                if (row.equals(wanted)) {
-                    return (Map<String, Object>) row;
-                }
-            }
+        int row = SheetValues.rowLike(template, list, values, shown);
+        if (row < 0) {
+            throw new ConflictException("This sheet has changed, so nothing was rolled. Try again.");
         }
-        throw new ConflictException("This sheet has changed, so nothing was rolled. Try again.");
+        return (Map<String, Object>) ((List<?>) values.get(list.key())).get(row);
     }
 
-    private static boolean isCritical(DiceRoll roll, Critical rule) {
-        return rule != null && roll.terms().stream()
+    /** The highest kept die of the first dice; 0 without dice. */
+    private static int natural(DiceRoll roll) {
+        return roll.terms().stream()
                 .filter(term -> term.dice() != null)
-                .findFirst()
-                .map(term -> term.dice().stream().anyMatch(die -> die.kept() && die.value() >= rule.from()))
-                .orElse(false);
+                .findFirst().stream()
+                .flatMap(term -> term.dice().stream())
+                .filter(DiceRoll.Die::kept)
+                .mapToInt(DiceRoll.Die::value)
+                .max().orElse(0);
     }
 
     private static BadRequestException cantRoll() {

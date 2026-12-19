@@ -1,5 +1,7 @@
 import { api } from "../../../../../api/client";
 import type {
+    SheetPlayAction,
+    SheetRecovery,
     SheetResponse,
     SheetRollRequest,
     SheetRollResponse,
@@ -31,7 +33,41 @@ export async function getSheetTemplates(campaignId: string): Promise<SheetTempla
     return response.data;
 }
 
-/** The character's player or a GM, while a live session runs. Rolls into its chat. */
+/** The template on the page: the server refuses the request when the character has another by now. */
+function shownTemplate({ template }: SheetResponse) {
+    return { templateId: template.id, templateVersion: template.version };
+}
+
+/** The character's player or a GM, with or without a live session. */
+export async function playSheet(sheet: SheetResponse, action: SheetPlayAction): Promise<SheetResponse> {
+    const response = await api.post<SheetResponse>(
+        `${url(sheet.campaignId, sheet.characterId)}/play`,
+        { ...shownTemplate(sheet), ...action }
+    );
+    return response.data;
+}
+
+/** What the rest would give back now. */
+export async function previewRest(campaignId: string, characterId: string, rest: string): Promise<SheetRecovery[]> {
+    const response = await api.get<{ changes: SheetRecovery[] }>(`${url(campaignId, characterId)}/rests/${rest}`);
+    return response.data.changes;
+}
+
+/** Gives back what the preview showed, without the ones at the places in skip. */
+export async function takeRest(
+    sheet: SheetResponse,
+    rest: string,
+    shown: SheetRecovery[],
+    skip: number[]
+): Promise<SheetResponse> {
+    const response = await api.post<SheetResponse>(
+        `${url(sheet.campaignId, sheet.characterId)}/rests/${rest}`,
+        { ...shownTemplate(sheet), shown, skip }
+    );
+    return response.data;
+}
+
+/** The character's player or a GM. Rolls into the chat of the live session; most rolls need one. */
 export async function rollFromSheet(
     campaignId: string,
     characterId: string,

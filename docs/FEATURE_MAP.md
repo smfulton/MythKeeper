@@ -158,7 +158,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 | 5.1 | ✅ **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost. See the details below |
 | 5.2 | ✅ **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below). A character's template is chosen when it is made, and can be changed. See the details below |
 | 5.3 | ✅ **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so. The initiative tracker rolls what the sheet says. See the details below |
-| 5.4 | **Play tracking** | Resources and tracks used and recovered during play; rests defined by the template (5e: short and long rest) |
+| 5.4 | ✅ **Play tracking** | Resources and tracks used and recovered during play, straight on the sheet; rests defined by the template (5e: short and long rest); hit dice and death saves count themselves. See the details below |
 | 5.5 | **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system |
 | 5.6 | **Review of other systems** | Before more presets: study the sheets of popular systems and note what the engine needs (see the list below). Output: a short doc per system and any new field or dice types |
 | 5.7 | **More presets** | Built from 5.6, most likely: Pathfinder 2e, Call of Cthulhu style percentile, Blades in the Dark style action ratings, Powered by the Apocalypse style moves, Fate, Savage Worlds, Daggerheart |
@@ -467,6 +467,91 @@ dice of other games (5.7).
 
 **Size:** M, one branch: `feature/click-to-roll`.
 
+### 5.4 Play tracking: details
+
+Built on `feature/play-tracking`. What goes up and down during play is changed straight on the sheet, without "Edit sheet", and a rest gives back
+what the template says. Nothing here knows 5th Edition.
+
+**In a template** (all optional)
+
+```json
+{ "key": "hp", "type": "RESOURCE", "label": "Hit points", "min": 0, "buffer": "temp_hp",
+  "amounts": { "lose": "Damage", "gain": "Heal" }, "clears": ["death_successes", "death_failures"] }
+{ "key": "temp_hp", "type": "NUMBER", "label": "Temporary hit points", "min": 0, "play": true }
+
+{ "key": "hit_dice", "type": "RESOURCE", "label": "Hit dice left", "maxFormula": "@level",
+  "roll": { "dice": "@die + @con_mod", "die": "hit_die", "label": "Hit die", "anytime": true, "when": "@hit_dice > 0",
+    "outcomes": [ { "effects": [ { "field": "hit_dice", "change": "-1" }, { "field": "hp", "change": "max(1, @total)" } ] } ] } }
+
+{ "key": "features", "type": "LIST", "label": "Features", "columns": [
+  { "key": "left", "type": "NUMBER", "label": "Uses left", "play": true, "maxColumn": "max" }, ... ] }
+
+"rests": [ { "key": "long", "label": "Long rest", "rolls": ["hit_dice"], "recover": [
+  { "field": "hp" },
+  { "field": "temp_hp", "to": "0" },
+  { "field": "exhaustion", "change": "-1" },
+  { "field": "features", "column": "left", "where": "recovers", "is": ["Short rest", "Long rest"] } ] } ]
+```
+
+- **What can be changed in play:** every `RESOURCE` and `TRACK`, and what is marked `play`: a `NUMBER`, `TEXT` or `CHECKBOX` field (set to something
+  else), a `LIST` (rows are added and removed) and a `NUMBER` column (one up or down).
+- **`buffer`** on a resource: the number that losses come out of first. **`amounts`**: type an amount and choose one of two buttons with these names;
+  without it, − and + change it by one. **`clears`**: tracks emptied when the resource rises from its minimum.
+- **A resource stops** at its minimum and maximum. One without a maximum has no upper stop, and one already above its maximum isn't pulled down.
+- **`maxColumn`**: the column of the same row that holds the most this one can be.
+- **An effect** (`recover` of a rest, `effects` of a roll) names a field and what happens to it: `to` or `change`, both formulas; with neither it goes up to its maximum.
+  In a list it names a `column`, and `where` / `is` choose the rows (capital letters don't matter).
+
+**Rolls that change the sheet.** A `roll` of 5.3 can have:
+- **`when`**: a formula; while it gives 0 there is nothing to roll, so the button is away and the server answers 409.
+- **`outcomes`**: the first one whose `when` isn't 0, or that has none, happens: its `text` goes with the roll into the chat, and its `effects` happen on the sheet. These
+  formulas can also use `@total` and `@natural` (the kept die of the first dice).
+- **`die`**: the text field that says which dice the character has ("d8", or "d8 and d10"); `@die` in `dice` is one of them, and with several the player picks.
+- **`anytime`**: can be rolled without a live session too; the result is then only on the sheet.
+
+**Two people, one sheet.** Counting sends how much to add or take ("−7"), never the new number, and the server works it out on the saved sheet, one request
+after the other: two hits at the same moment both count. If there is nothing left to take → 409, so the last spell slot can't be used twice. Setting a text,
+number or checkbox also sends what the page showed, and a row is found by what it held: if someone else changed it → 409, nothing happens and the page shows it as it is now.
+**"Edit sheet" is now as careful:** it sends what the fields held when they were read (`shown`). A field that someone else has changed since → 409, naming it;
+what was typed stays, and saving again keeps it. Current and maximum of a resource are compared apart, so a new maximum and damage don't get in each other's way.
+
+**Rests.** A button per rest at the top of the sheet. It first asks the server what would be recovered and lists it ("Hit points 12 → 40"); each line can be unticked, for
+example when the GM says so. Applying sends the list as shown: if the sheet has changed meanwhile → 409 and the new list. The page offers the rolls named in `rolls` there too.
+
+**Without a live session** all of this works: groups rest between evenings, and the GM prepares. Only the chat needs one: then a hit die is rolled by the server as always, and shown
+on the sheet alone. Death saves happen in play, so they need a live session like the other rolls; the boxes can always be ticked by hand.
+
+**Who:** the character's player and the GM, as with editing and rolling; checked on the server. Other players see public fields (conditions) change, and have no buttons. Everybody's
+open sheet follows the changes.
+
+**5th Edition (version 3 of the template)**
+
+| | |
+|---|---|
+| Hit points | Damage and Heal; temporary hit points go first. Coming back from 0 empties the death saves |
+| Death saves | Roll at 0 hit points, until three of a kind. 10 or more is a success; a 1 counts as two failures; a 20 gives back 1 hit point. The chat names the result |
+| Hit dice | Spending one rolls it + Constitution, and heals at least 1. Only when hurt |
+| Also in play | Spell and pact slots, exhaustion, inspiration, concentration, conditions with their rounds, uses of features, number of an item |
+| Short rest | Pact slots, features that recover on a "Short rest"; offers hit dice |
+| Long rest | Hit points, all slots, hit dice, one level of exhaustion, features with "Short rest", "Long rest" or "Dawn"; temporary hit points and death saves go |
+
+The two editions of the rules differ in how many hit dice a long rest returns: all of them, or half with the new field "Long rest returns only half the hit dice" ticked.
+Failures from damage at 0 hit points are ticked by hand, and concentration isn't ended by itself: the sheet can't know.
+
+**API** (all with `templateId` and `templateVersion`, as the others)
+- `POST .../sheet/play` `{field, action, amount?, value?, shown?, column?, row?}` → the sheet. `action`: `CHANGE` (`amount`), `SET` (`value`, `shown`), `ADD_ROW`, `REMOVE_ROW` (`row`).
+- `GET .../sheet/rests/{key}` → `{key, label, changes: [{field, column, row, label, from, to}]}`; `POST` the same with `{shown, skip}` (`skip`: places in the list) → the sheet.
+- `POST .../sheet/rolls` takes `die`, and answers `{message, label, roll, critical, sheet}`: `message` is null without a live session, `sheet` null when nothing on it changed.
+- `PATCH .../sheet` takes `shown`.
+
+**Data (V25):** version 3 of the 5th Edition template. No value of a character changes.
+
+**Left for later:** the hp of tokens and damage from the map (5.5), a rest for the whole party (with 5.5), money in play, a log of changes (5.9).
+
+**Tests:** template checks, the arithmetic, rests, two people at once, outcomes and permissions on the server; what the page offers in Vitest.
+
+**Size:** M, one branch: `feature/play-tracking`.
+
 **Systems to review in 5.6** and what each tests in the engine:
 
 | System style | What the engine must handle |
@@ -596,7 +681,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 15. ✅ **4.19 creature sizes**, on `feature/token-sizes`: 5th Edition token sizes, Tiny to Gargantuan.
 16. ✅ **5.1 sheet engine**, on `feature/sheet-engine`.
 17. ✅ **5.2 5th Edition preset** (with choosing a character's template), on `feature/5e-preset`, and
-    **5.3 click to roll**, on `feature/click-to-roll`. Next: 5.4 play tracking and 5.5 token link and party view.
+    **5.3 click to roll**, on `feature/click-to-roll`, and **5.4 play tracking**, on `feature/play-tracking`. Next: 5.5 token link
+    and party view.
 18. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
 20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.

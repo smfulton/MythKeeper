@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -29,7 +30,11 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMemberId;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetPlayRequest;
+import com.seanfulton.MythKeeper.campaign.character.sheet.entity.SheetTemplate;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetPlayService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignMemberService;
+import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
@@ -49,6 +54,7 @@ class CharacterClaimDatabaseTest {
 
     @Autowired
     private SheetTemplateService sheetTemplates;
+    @Autowired private SheetPlayService playService;
     @Autowired private PlatformTransactionManager transactionManager;
 
     private TransactionTemplate tx;
@@ -120,6 +126,30 @@ class CharacterClaimDatabaseTest {
 
         service.reserve(lyra, ana.getUsername(), campaign, gm, CampaignRole.OWNER);
         assertEquals(0, repository.findCampaignsToPickIn(ben).size()); // the only free one isn't for ben
+    }
+
+    /** Not a claim, but the same kind of test: nobody's hit may be lost. */
+    @Test
+    void twoHitsAtOnce_bothCount() throws Exception {
+        tx.executeWithoutResult(status -> {
+            PlayerCharacter character = repository.findById(thorin).orElseThrow();
+            character.setSheetTemplate(sheetTemplates.choices().stream()
+                    .filter(template -> template.getTemplateKey().equals("fifth-edition")).findFirst().orElseThrow());
+            character.setSheetValues("{\"hp\": {\"current\": 100, \"max\": 100}}");
+        });
+        for (int i = 0; i < 10; i++) {
+            assertEquals(List.of("ok", "ok"), atOnce(() -> hit(thorin, 2), () -> hit(thorin, 3)));
+        }
+        tx.executeWithoutResult(status -> assertEquals(Map.of("current", 50L, "max", 100L),
+                sheetTemplates.values(repository.findById(thorin).orElseThrow()).get("hp")));
+    }
+
+    private String hit(Long characterId, double damage) {
+        SheetTemplate template = sheetTemplates.choices().stream()
+                .filter(choice -> choice.getTemplateKey().equals("fifth-edition")).findFirst().orElseThrow();
+        playService.play(characterId, new SheetPlayRequest(template.getPublicId(), template.getVersion(), "hp",
+                SheetPlayRequest.Action.CHANGE, null, null, -damage, null, null), new CampaignAccess(campaign, CampaignRole.OWNER), gm);
+        return "ok";
     }
 
     private String claim(Long characterId, User user) {

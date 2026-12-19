@@ -23,8 +23,11 @@ import java.util.stream.Collectors;
 
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.Formula.InvalidFormulaException;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Column;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Effect;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Field;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Outcome;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Rank;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Rest;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Roles;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Roll;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Rolls;
@@ -45,6 +48,9 @@ public final class CompiledTemplate {
     static final int MAX_BOXES = 30;
     static final int MAX_LABEL = 60;
     static final int MAX_SUGGESTIONS = 50;
+    static final int MAX_RESTS = 8;
+    static final int MAX_EFFECTS = 100;
+    static final int MAX_OUTCOMES = 12;
     private static final int MAX_SUMMARY = 200;
 
     private static final Pattern KEY = Pattern.compile("[a-z][a-z0-9_]{0,39}");
@@ -57,6 +63,14 @@ public final class CompiledTemplate {
     private static final Pattern ROLL = Pattern.compile("\\s*-?\\s*" + ROLL_TERM + "(?:\\s*[-+]\\s*" + ROLL_TERM + ")*\\s*");
     private static final Pattern ROLL_PART = Pattern.compile("([-+]?)\\s*(" + ROLL_TERM + ")");
     private static final Pattern NAME = Pattern.compile("@(?:row\\.)?[a-z][a-z0-9_]*");
+
+    /** In a roll's dice: the die chosen from its {@code die} field. */
+    private static final String DIE = "die";
+    /** A size in a text such as "d8 and 2d10"; rolls.ts in the page finds the same ones. */
+    private static final Pattern DIE_SIZE = Pattern.compile("(?<![a-z])d(\\d{1,4})(?!\\d)", Pattern.CASE_INSENSITIVE);
+    /** What the formulas of a roll's outcomes can use besides the sheet. */
+    private static final String TOTAL = "total";
+    private static final String NATURAL = "natural";
 
     private static final Set<FieldType> TEXTS = EnumSet.of(FieldType.TEXT, FieldType.LONG_TEXT);
 
@@ -78,6 +92,8 @@ public final class CompiledTemplate {
     private final Map<String, Field> fields = new LinkedHashMap<>();
     /** By name, each after the ones it uses. */
     private final Map<String, Calculation> calculations = new LinkedHashMap<>();
+    /** The formulas of rolls and rests, by their text. */
+    private final Map<String, Formula> actions = new HashMap<>();
 
     /** Throws InvalidTemplateException with the first mistake it finds. */
     public CompiledTemplate(SheetDefinition definition) {
@@ -97,6 +113,8 @@ public final class CompiledTemplate {
         }
         checkRoles(inputs);
         checkRolls(inputs);
+        checkPlay();
+        checkRests(inputs);
     }
 
     public SheetDefinition definition() {
@@ -134,6 +152,18 @@ public final class CompiledTemplate {
             results.put(name, result);
         });
         return results;
+    }
+
+    /** Every number on the sheet by name, filled in or worked out; null where there is no result. */
+    Map<String, Double> numbers(Map<String, Object> values) {
+        Map<String, Double> numbers = inputs(values);
+        numbers.putAll(compute(values));
+        return numbers;
+    }
+
+    /** A formula of a roll or a rest, checked when the template was read. */
+    Double evaluate(String formula, Map<String, Double> numbers) {
+        return actions.get(formula).evaluate(numbers::get);
     }
 
     /** The numbers the character brings. An empty one counts as the field's default, or 0. */
@@ -179,8 +209,7 @@ public final class CompiledTemplate {
         if (pattern == null) {
             return null;
         }
-        Map<String, Double> numbers = inputs(values);
-        numbers.putAll(compute(values));
+        Map<String, Double> numbers = numbers(values);
 
         return line(pattern, name -> summaryText(name, values, numbers));
     }
@@ -190,7 +219,46 @@ public final class CompiledTemplate {
     /** The dice a character rolls for initiative, or null when its sheet doesn't say. */
     public String initiative(Map<String, Object> values) {
         Roles roles = definition.roles();
-        return roles == null || roles.initiative() == null ? null : dice(roles.initiative(), values, Map.of());
+        return roles == null || roles.initiative() == null ? null : dice(roles.initiative(), values, Map.of(), null);
+    }
+
+    /** Whether it can be rolled now: its {@code when} isn't 0 and has a result. */
+    public boolean canRoll(Roll roll, Map<String, Object> values) {
+        return roll.when() == null || holds(roll.when(), numbers(values));
+    }
+
+    private boolean holds(String when, Map<String, Double> numbers) {
+        Double result = evaluate(when, numbers);
+        return result != null && result != 0;
+    }
+
+    /** The different dice in the text of the roll's {@code die} field: "2d8 + d10" gives d8 and d10. */
+    public List<String> diceToChoose(Roll roll, Map<String, Object> values) {
+        if (!(values.get(roll.die()) instanceof String text)) {
+            return List.of();
+        }
+        return DIE_SIZE.matcher(text).results()
+                .map(match -> Integer.parseInt(match.group(1)))
+                .filter(sides -> sides >= 2 && sides <= DiceRoller.MAX_SIDES)
+                .distinct().map(sides -> "d" + sides).toList();
+    }
+
+    /** What this result leads to, or null for nothing. Natural is the kept die of the first dice. */
+    public Outcome outcome(Roll roll, Map<String, Object> values, int total, int natural) {
+        if (roll.outcomes() == null) {
+            return null;
+        }
+        Map<String, Double> numbers = withResult(values, total, natural);
+        return roll.outcomes().stream()
+                .filter(outcome -> outcome.when() == null || holds(outcome.when(), numbers))
+                .findFirst().orElse(null);
+    }
+
+    Map<String, Double> withResult(Map<String, Object> values, int total, int natural) {
+        Map<String, Double> numbers = numbers(values);
+        numbers.put(TOTAL, (double) total);
+        numbers.put(NATURAL, (double) natural);
+        return numbers;
     }
 
     /**
@@ -198,22 +266,28 @@ public final class CompiledTemplate {
      * when a value it uses has no result, or a cell it uses is empty.
      */
     public String dice(Roll roll, Map<String, Object> values, Map<String, Object> row) {
-        return dice(roll.dice(), values, row);
+        return dice(roll.dice(), values, row, null);
     }
 
-    private String dice(String pattern, Map<String, Object> values, Map<String, Object> row) {
+    /** The same, with the one chosen for @die ("d8"); null when the roll has no such choice. */
+    public String dice(Roll roll, Map<String, Object> values, Map<String, Object> row, String die) {
+        return dice(roll.dice(), values, row, die);
+    }
+
+    private String dice(String pattern, Map<String, Object> values, Map<String, Object> row, String die) {
         if (pattern.startsWith(ROW) && row.get(pattern.substring(ROW.length())) instanceof String typed) {
             return typed;
         }
-        Map<String, Double> numbers = inputs(values);
-        numbers.putAll(compute(values));
+        Map<String, Double> numbers = numbers(values);
 
         StringBuilder dice = new StringBuilder();
         Matcher part = ROLL_PART.matcher(pattern);
         while (part.find()) {
             boolean minus = "-".equals(part.group(1));
             String term = part.group(2);
-            if (term.startsWith("@")) {
+            if (die != null && term.equals("@" + DIE)) {
+                term = "1" + die;
+            } else if (term.startsWith("@")) {
                 Object number = term.startsWith(ROW)
                         ? row.get(term.substring(ROW.length())) : numbers.get(term.substring(1));
                 if (number == null) {
@@ -293,7 +367,7 @@ public final class CompiledTemplate {
         sections.stream().flatMap(section -> section.fields().stream())
                 .filter(field -> field.ranks() != null)
                 .forEach(field -> ranks.put(field.ranks(), ranksOf(field)));
-        return new SheetDefinition(sections, ranks.isEmpty() ? null : ranks, null, null);
+        return new SheetDefinition(sections, ranks.isEmpty() ? null : ranks, null, null, null);
     }
 
     /** Whether any member may see this field, or this value worked out for a field. */
@@ -443,7 +517,15 @@ public final class CompiledTemplate {
         only(field, "signed", field.signed(), FieldType.NUMBER, FieldType.CALCULATED);
         only(field, "suggestions", field.suggestions(), FieldType.TEXT);
         only(field, "roll", field.roll(), FieldType.NUMBER, FieldType.ABILITY, FieldType.SKILL,
-                FieldType.CALCULATED, FieldType.TRACK);
+                FieldType.CALCULATED, FieldType.TRACK, FieldType.RESOURCE);
+        only(field, "play", field.play(), FieldType.NUMBER, FieldType.TEXT, FieldType.CHECKBOX, FieldType.LIST);
+        only(field, "buffer", field.buffer(), FieldType.RESOURCE);
+        only(field, "amounts", field.amounts(), FieldType.RESOURCE);
+        only(field, "clears", field.clears(), FieldType.RESOURCE);
+        if (field.amounts() != null) {
+            checkLabel(field.amounts().lose(), "the amounts of " + field.key());
+            checkLabel(field.amounts().gain(), "the amounts of " + field.key());
+        }
         checkSuggestions(field.key(), field.suggestions());
         checkRange(field.key(), field.min(), field.max());
 
@@ -486,13 +568,28 @@ public final class CompiledTemplate {
             }
             checkSuggestions(column.key(), column.suggestions());
             checkRange(column.key(), column.min(), column.max());
+            if (!number && (column.play() != null || column.maxColumn() != null)) {
+                throw invalid("Only a NUMBER column can have play or maxColumn, not " + column.key());
+            }
+            if (column.maxColumn() != null && columns.stream().noneMatch(most -> most != null && most != column
+                    && most.type() == FieldType.NUMBER && column.maxColumn().equals(most.key()))) {
+                throw invalid("The maxColumn of " + column.key() + " has to be another NUMBER column of " + field.key());
+            }
         }
+    }
+
+    /** The column with this key, or null. */
+    public static Column column(Field list, String key) {
+        return list.columns().stream().filter(column -> column.key().equals(key)).findFirst().orElse(null);
     }
 
     private static void checkProfile(Field field, Set<ProfileField> used) {
         ProfileField profile = field.profile();
         if (profile == null) {
             return;
+        }
+        if (field.play() != null) {
+            throw invalid("The field " + field.key() + " is part of the profile and can't have play");
         }
         if (!used.add(profile)) {
             throw invalid("Two fields are the profile's " + profile);
@@ -573,7 +670,7 @@ public final class CompiledTemplate {
                 if (field.roll().damage() != null) {
                     throw invalid(what + " can't have damage: only a column of a list can");
                 }
-                checkDice(what, field.roll().dice(), inputs, Set.of());
+                checkRollOfField(what, field.roll(), inputs);
             }
             if (field.type() == FieldType.LIST) {
                 checkColumnRolls(field, inputs);
@@ -593,6 +690,179 @@ public final class CompiledTemplate {
         }
     }
 
+    /** Its dice, when it can be rolled and what it does to the sheet. */
+    private void checkRollOfField(String what, Roll roll, Set<String> inputs) {
+        Set<String> known = inputs;
+        if (roll.die() != null) {
+            checkOther(what + " has the die " + roll.die(), roll.die(), FieldType.TEXT);
+            known = withNames(what, inputs, DIE);
+        }
+        checkDice(what, roll.dice(), known, Set.of());
+        if (roll.when() != null) {
+            checkAction(what, roll.when(), inputs);
+        }
+        if (roll.outcomes() == null) {
+            return;
+        }
+        if (roll.outcomes().isEmpty() || roll.outcomes().size() > MAX_OUTCOMES) {
+            throw invalid(what + " needs 1 to " + MAX_OUTCOMES + " outcomes, or none");
+        }
+        Set<String> withResult = withNames(what, inputs, TOTAL, NATURAL);
+        for (Outcome outcome : roll.outcomes()) {
+            if (outcome == null) {
+                throw invalid(what + " has an empty outcome");
+            }
+            if (outcome.when() != null) {
+                checkAction(what, outcome.when(), withResult);
+            }
+            if (outcome.text() != null) {
+                checkLabel(outcome.text(), "an outcome");
+            }
+            if (outcome.effects() != null) {
+                checkEffects(what, outcome.effects(), withResult, false);
+            }
+        }
+    }
+
+    /** These names and more, which no field may have. */
+    private Set<String> withNames(String what, Set<String> inputs, String... more) {
+        Set<String> names = new HashSet<>(inputs);
+        for (String name : more) {
+            if (fields.containsKey(name)) {
+                throw invalid(what + " needs @" + name + " for itself, so no field can have that key");
+            }
+            names.add(name);
+        }
+        return names;
+    }
+
+    private void checkAction(String what, String text, Set<String> inputs) {
+        Formula formula;
+        try {
+            formula = Formula.parse(text);
+        } catch (InvalidFormulaException ex) {
+            throw invalid(what + " has a wrong formula: " + ex.getMessage());
+        }
+        for (String name : formula.names()) {
+            if (!inputs.contains(name) && !calculations.containsKey(name)) {
+                throw invalid(what + " uses @" + name + ", which isn't a number on this sheet");
+            }
+        }
+        actions.put(text, formula);
+    }
+
+    /** Fields that take part in counting another one. */
+    private void checkPlay() {
+        for (Field field : fields.values()) {
+            String what = "The resource " + field.key();
+            if (field.buffer() != null) {
+                checkOther(what + " has the buffer " + field.buffer(), field.buffer(), FieldType.NUMBER);
+                Double min = fields.get(field.buffer()).min();
+                if (min == null || min != 0) {
+                    throw invalid("The buffer " + field.buffer() + " needs min 0");
+                }
+            }
+            if (field.clears() != null) {
+                field.clears().forEach(track -> checkOther(what + " clears " + track, track, FieldType.TRACK));
+            }
+        }
+    }
+
+    private void checkOther(String what, String key, FieldType type) {
+        Field other = fields.get(key);
+        if (other == null || other.type() != type || other.profile() != null) {
+            throw invalid(what + ", which isn't a " + type + " field of this sheet");
+        }
+    }
+
+    private void checkRests(Set<String> inputs) {
+        List<Rest> rests = definition.rests();
+        if (rests == null) {
+            return;
+        }
+        if (rests.isEmpty() || rests.size() > MAX_RESTS) {
+            throw invalid("A template has 1 to " + MAX_RESTS + " rests, or none");
+        }
+        Set<String> keys = new HashSet<>();
+        for (Rest rest : rests) {
+            if (rest == null) {
+                throw invalid("A rest is empty");
+            }
+            checkKey(rest.key(), "a rest");
+            checkLabel(rest.label(), rest.key());
+            if (!keys.add(rest.key())) {
+                throw invalid("There are two rests " + rest.key());
+            }
+            checkEffects("The rest " + rest.key(), rest.recover(), inputs, true);
+            for (String offered : rest.rolls() == null ? List.<String>of() : rest.rolls()) {
+                if (!fields.containsKey(offered) || fields.get(offered).roll() == null) {
+                    throw invalid("The rest " + rest.key() + " offers " + offered + ", which isn't a field with a roll");
+                }
+            }
+        }
+    }
+
+    private void checkEffects(String what, List<Effect> effects, Set<String> inputs, boolean lists) {
+        if (effects == null || effects.isEmpty() || effects.size() > MAX_EFFECTS) {
+            throw invalid(what + " needs 1 to " + MAX_EFFECTS + " effects");
+        }
+        Set<String> changed = new HashSet<>();
+        for (Effect effect : effects) {
+            Field field = effect == null ? null : fields.get(effect.field());
+            if (field == null || field.profile() != null) {
+                throw invalid(what + " changes a field that it can't change or that doesn't exist");
+            }
+            String target = what + " changes " + field.key();
+            if (!changed.add(field.key() + "." + effect.column())) {
+                throw invalid(target + " twice");
+            }
+            boolean hasMax = switch (field.type()) {
+                case RESOURCE, TRACK, NUMBER -> {
+                    if (effect.column() != null || effect.where() != null || effect.is() != null) {
+                        throw invalid(target + ": only a LIST can have column, where and is");
+                    }
+                    yield field.type() == FieldType.RESOURCE;
+                }
+                case LIST -> {
+                    if (!lists) {
+                        throw invalid(target + ": only a rest can change a LIST");
+                    }
+                    yield checkRowEffect(target, field, effect);
+                }
+                default -> throw invalid(target + ", which isn't a RESOURCE, TRACK, NUMBER or LIST");
+            };
+            if (effect.to() != null && effect.change() != null) {
+                throw invalid(target + " with both to and change");
+            }
+            if (effect.to() != null) {
+                checkAction(target, effect.to(), inputs);
+            } else if (effect.change() != null) {
+                checkAction(target, effect.change(), inputs);
+            } else if (!hasMax) {
+                throw invalid(target + ", which has no maximum, so it needs to or change");
+            }
+        }
+    }
+
+    /** Whether the column it changes has a maximum. */
+    private static boolean checkRowEffect(String target, Field list, Effect effect) {
+        Column column = column(list, effect.column());
+        if (column == null || column.type() != FieldType.NUMBER) {
+            throw invalid(target + " and has to name one of its NUMBER columns");
+        }
+        if (effect.where() == null && effect.is() != null) {
+            throw invalid(target + " and has is without where");
+        }
+        if (effect.where() != null) {
+            Column where = column(list, effect.where());
+            if (where == null || where.type() != FieldType.TEXT || effect.is() == null || effect.is().isEmpty()
+                    || effect.is().stream().anyMatch(text -> text == null || text.isBlank())) {
+                throw invalid(target + ": where has to be a TEXT column, with the texts it can hold in is");
+            }
+        }
+        return column.maxColumn() != null;
+    }
+
     private void checkColumnRolls(Field list, Set<String> inputs) {
         Map<String, Column> columns = list.columns().stream().collect(Collectors.toMap(Column::key, Function.identity()));
         Set<String> numbers = columns.values().stream()
@@ -605,6 +875,9 @@ public final class CompiledTemplate {
             }
             String what = "The roll of " + list.key() + "." + column.key();
             checkRollLabel(what, roll);
+            if (roll.die() != null || roll.when() != null || roll.anytime() != null || roll.outcomes() != null) {
+                throw invalid(what + " can't have die, when, anytime or outcomes: only a field can");
+            }
             if (roll.label() != null) {
                 PLACEHOLDER.matcher(roll.label()).results().map(match -> match.group(1)).forEach(name -> {
                     Column used = columns.get(name);

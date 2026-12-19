@@ -48,7 +48,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The 5th Edition preset as V24 left it, and choosing a character's template. */
+/** The 5th Edition preset as V25 left it, and choosing a character's template. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -129,7 +129,7 @@ class FifthEditionSheetTest {
         // No spellcasting ability, no spell attack.
         assertNull(template.dice(template.fields().get("spell_attack").roll(), rogue, Map.of()));
         assertEquals("1d20+6", template.initiative(rogue));
-        assertEquals(33, template.fields().values().stream().filter(field -> field.roll() != null).count());
+        assertEquals(34, template.fields().values().stream().filter(field -> field.roll() != null).count());
         assertEquals(20, template.definition().rolls().advantage());
         assertEquals(20, template.definition().rolls().critical().from());
 

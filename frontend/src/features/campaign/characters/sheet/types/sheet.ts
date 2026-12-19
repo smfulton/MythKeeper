@@ -1,4 +1,4 @@
-import type { LiveMessageResponse } from "../../../live/types/live";
+import type { DiceRoll, LiveMessageResponse } from "../../../live/types/live";
 
 /** See "5.1 Sheet engine Sheet engine: details" in docs/FEATURE_MAP.md. */
 export type FieldType =
@@ -30,6 +30,10 @@ export interface SheetField {
     suggestions?: string[];
     /** What a click on its die rolls. */
     roll?: SheetRoll;
+    /** Changed during play without "Edit sheet"; a RESOURCE and a TRACK always are. */
+    play?: boolean;
+    /** For a RESOURCE: changed by a typed amount, with these words on the buttons. */
+    amounts?: { lose: string; gain: string };
 }
 
 /** See "5.3 Click to roll: details" in docs/FEATURE_MAP.md. The server does the rolling. */
@@ -38,6 +42,12 @@ export interface SheetRoll {
     label?: string;
     /** For an attack in a list: the column of the damage that follows. */
     damage?: string;
+    /** The text field with the dice to choose from. */
+    die?: string;
+    /** A formula: while it gives 0 this can't be rolled. */
+    when?: string;
+    /** Also without a live session. */
+    anytime?: boolean;
 }
 
 export interface SheetColumn {
@@ -50,6 +60,18 @@ export interface SheetColumn {
     signed?: boolean;
     suggestions?: string[];
     roll?: SheetRoll;
+    /** A number that is counted up and down during play. */
+    play?: boolean;
+    /** The column with the most this one can be. */
+    maxColumn?: string;
+}
+
+/** Something that gives things back. The server works out what. */
+export interface SheetRest {
+    key: string;
+    label: string;
+    /** Fields whose roll is offered with it. */
+    rolls?: string[];
 }
 
 /** A template to choose. */
@@ -79,6 +101,7 @@ export interface SheetDefinition {
         advantage?: number;
         critical?: { from: number; damage: "DOUBLE_DICE" };
     };
+    rests?: SheetRest[];
 }
 
 export interface ResourceValue {
@@ -122,15 +145,38 @@ export interface SheetRollRequest {
     field: string;
     column?: string;
     row?: SheetRow;
+    die?: string;
     mode: "EVERYONE" | "GM" | "SELF";
     edge: "NONE" | "ADVANTAGE" | "DISADVANTAGE";
     critical: boolean;
 }
 
 export interface SheetRollResponse {
-    message: LiveMessageResponse;
+    /** As it is in the live chat; null without a live session. */
+    message: LiveMessageResponse | null;
+    label: string;
+    roll: DiceRoll;
     /** An attack that is a critical hit by the template's rule. */
     critical: boolean;
+    /** With what the roll changed; null when it changed nothing. */
+    sheet: SheetResponse | null;
+}
+
+/** One change during play. See "5.4 Play tracking: details" in docs/FEATURE_MAP.md. */
+export type SheetPlayAction = { field: string } & (
+    | { action: "CHANGE"; amount: number; column?: string; row?: SheetRow }
+    | { action: "SET"; value: SheetValue; shown: SheetValue }
+    | { action: "ADD_ROW" | "REMOVE_ROW"; row: SheetRow }
+);
+
+/** One thing a rest gives back; column and row are for lists. */
+export interface SheetRecovery {
+    field: string;
+    column: string | null;
+    row: number | null;
+    label: string;
+    from: number;
+    to: number;
 }
 
 export interface UpdateSheetRequest {
@@ -138,4 +184,6 @@ export interface UpdateSheetRequest {
     templateVersion: number;
     /** Only the changed fields. */
     values: SheetValues;
+    /** What those held when they were read, so that nobody else's change is overwritten. */
+    shown: SheetValues;
 }
