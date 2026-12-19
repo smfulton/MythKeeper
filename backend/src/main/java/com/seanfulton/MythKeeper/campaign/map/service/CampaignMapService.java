@@ -16,6 +16,7 @@ import com.seanfulton.MythKeeper.campaign.map.dto.CampaignMapResponse;
 import com.seanfulton.MythKeeper.campaign.map.dto.MapGrid;
 import com.seanfulton.MythKeeper.campaign.map.dto.UpdateCampaignMapRequest;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+import com.seanfulton.MythKeeper.campaign.map.fog.MapFog;
 import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
@@ -31,7 +32,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * Map images for the tabletop. Only the owner and DMs manage them. Players never list maps;
  * they may open one only while it is shown in the running live session, so a GM can
- * prepare maps without spoiling them.
+ * prepare maps without spoiling them. The picture is always the whole one: what the fog of war hides
+ * of it is covered only by the player's page.
  */
 @Service
 @RequiredArgsConstructor
@@ -206,6 +208,7 @@ public class CampaignMapService {
                 location == null ? null : location.getName(),
                 createdBy == null ? null : (createdBy.getDisplayName() != null ? createdBy.getDisplayName() : createdBy.getUsername()),
                 MapGrid.of(map),
+                MapFog.of(map),
                 map.getCreatedAt(),
                 map.getUpdatedAt()
         );

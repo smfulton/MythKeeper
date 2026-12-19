@@ -51,11 +51,11 @@ public class CombatService {
     private final SheetTemplateService sheetTemplates;
     private final SheetPlayService sheetPlay;
 
-    public CombatResponse get(Long mapId, CampaignAccess access) {
+    public CombatResponse get(Long mapId, CampaignAccess access, User user) {
         CampaignMap map = mapRepository.findByIdAndCampaign(mapId, access.campaign())
                 .orElseThrow(() -> new NotFoundException("Map not found"));
         requireVisible(map, access);
-        return MapTokenService.combatFor(map, access.isOwnerOrDm());
+        return MapTokenService.combatFor(map, access.isOwnerOrDm(), user.getUsername());
     }
 
     @Transactional
@@ -67,7 +67,7 @@ public class CombatService {
 
         Set<String> wanted = new HashSet<>(request.tokenIds());
         List<MapToken> tokens = tokenRepository.findByMapAndPublicIdIn(map, wanted);
-        if (tokens.size() != wanted.size() || (!gm && tokens.stream().anyMatch(MapToken::isHidden))) {
+        if (tokens.size() != wanted.size() || (!gm && !tokens.stream().allMatch(token -> TokenSight.of(token).includes(user.getUsername())))) {
             throw new NotFoundException("Token not found on this map");
         }
         if (!gm) {
@@ -88,13 +88,13 @@ public class CombatService {
             MapTokenService.checkInitiative(roll.total());
             token.setInitiative(roll.total());
             token.bumpVersion();
-            if (shown && token.getKind() == TokenKind.PC && !token.isHidden()) {
+            if (shown && token.getKind() == TokenKind.PC && TokenSight.of(token).everyone()) {
                 liveSessionService.announce(access.campaign(),
                         token.displayName() + " rolled " + roll.total() + " for initiative (" + roll.expression() + ").");
             }
         }
         List<MapToken> saved = tokenRepository.saveAll(tokens);
-        tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved, MapTokenService.hiddenIds(saved));
+        tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved);
         return saved.stream().map(token -> tokenService.toResponse(token, gm, user.getUsername())).toList();
     }
 
@@ -119,7 +119,7 @@ public class CombatService {
         map.setCombatRound(1);
         map.setTurnToken(order.get(0));
         announce(map, "Combat started.");
-        return changed(map, true);
+        return changed(map);
     }
 
     /** "End turn": the GM, or the player whose character is acting. */
@@ -147,10 +147,11 @@ public class CombatService {
                 current.setConditionList(after);
                 current.bumpVersion();
                 List<MapToken> saved = List.of(tokenRepository.save(current));
-                tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved, MapTokenService.hiddenIds(saved));
+                tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved);
             }
         }
-        return changed(map, gm);
+        saveAndTell(map);
+        return MapTokenService.combatFor(map, gm, user.getUsername());
     }
 
     /** The GM's way back from a turn ended too early. Conditions that counted down stay as they are. */
@@ -162,7 +163,7 @@ public class CombatService {
         if (!TurnOrder.previous(map, order(map))) {
             throw new ConflictException("This is the first turn");
         }
-        return changed(map, true);
+        return changed(map);
     }
 
     /** Ends the combat and clears everyone's initiative, ready for the next one. */
@@ -178,17 +179,22 @@ public class CombatService {
             token.bumpVersion();
         }
         List<MapToken> saved = tokenRepository.saveAll(order);
-        tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved, MapTokenService.hiddenIds(saved));
+        tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved);
         if (running) {
             announce(map, "Combat ended.");
         }
-        changed(map, true);
+        saveAndTell(map);
     }
 
-    private CombatResponse changed(CampaignMap map, boolean gm) {
+    /** Saves the combat, tells everyone and answers the GM. */
+    private CombatResponse changed(CampaignMap map) {
+        saveAndTell(map);
+        return MapTokenService.combatFor(map, true, null);
+    }
+
+    private void saveAndTell(CampaignMap map) {
         mapRepository.save(map);
         tokenService.publishCombat(map);
-        return MapTokenService.combatFor(map, gm);
     }
 
     private void announce(CampaignMap map, String text) {

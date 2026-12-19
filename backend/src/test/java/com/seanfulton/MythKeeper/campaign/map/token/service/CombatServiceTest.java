@@ -200,9 +200,9 @@ class CombatServiceTest {
 
         assertEquals("t3", last(eventsFor("gwen")).combat().turnTokenId());
         assertNull(last(eventsFor("pip")).combat().turnTokenId());
-        assertNull(service.get(5L, playerAccess()).turnTokenId());
+        assertNull(service.get(5L, playerAccess(), pip).turnTokenId());
         shown(false);
-        assertThrows(NotFoundException.class, () -> service.get(5L, playerAccess()));
+        assertThrows(NotFoundException.class, () -> service.get(5L, playerAccess(), pip));
     }
 
     @Test
@@ -248,7 +248,7 @@ class CombatServiceTest {
         order(3, 2, 1);
         service.start(5L, gmAccess());
         service.end(5L, gmAccess());
-        assertEquals(new CombatResponse("map", 0, null), service.get(5L, gmAccess()));
+        assertEquals(new CombatResponse("map", 0, null), service.get(5L, gmAccess(), gm));
         assertTrue(onMap.stream().allMatch(token -> token.getInitiative() == null));
         assertThrows(ConflictException.class, () -> next(null));
         assertFalse(deliveries.isEmpty());

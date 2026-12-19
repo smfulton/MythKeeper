@@ -48,7 +48,7 @@ public class CombatController {
             @PathVariable @PublicId(CampaignMap.class) Long mapId,
             Authentication authentication
     ) {
-        return combatService.get(mapId, access(campaignId, currentUser(authentication)));
+        return combatService.get(mapId, access(campaignId, currentUser(authentication)), currentUser(authentication));
     }
 
     @Operation(summary = "Roll initiative (OWNER/DM: any tokens; players: their own character, once)")
