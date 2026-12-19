@@ -4,6 +4,7 @@ import { getErrorMessage } from "../../../../api/client";
 import CreatureSizeSelect from "../../components/CreatureSizeSelect";
 import type { CampaignMemberResponse } from "../../types/campaign";
 import type { CreatureSize } from "../../types/creatureSize";
+import type { SheetTemplateOption } from "../sheet/types/sheet";
 import type {
     PlayerCharacterRequest,
     PlayerCharacterResponse
@@ -14,6 +15,8 @@ interface Props {
     initial?: PlayerCharacterResponse;
     /** GM creating: lets them pick who plays it. */
     members?: CampaignMemberResponse[];
+    /** Creating: the kinds of sheet to choose from, the default one first. */
+    templates?: SheetTemplateOption[];
     onSubmit: (request: PlayerCharacterRequest) => Promise<void>;
     onCancel: () => void;
 }
@@ -23,7 +26,7 @@ const inputClass = `
     dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
 `;
 
-export default function CharacterForm({ initial, members, onSubmit, onCancel }: Props) {
+export default function CharacterForm({ initial, members, templates, onSubmit, onCancel }: Props) {
 
     const [name, setName] = useState(initial?.name ?? "");
     const [race, setRace] = useState(initial?.race ?? "");
@@ -32,6 +35,7 @@ export default function CharacterForm({ initial, members, onSubmit, onCancel }: 
     const [creatureSize, setCreatureSize] = useState<CreatureSize>(initial?.creatureSize ?? "MEDIUM");
     const [description, setDescription] = useState(initial?.description ?? "");
     const [ownerUsername, setOwnerUsername] = useState("");
+    const [sheetTemplateId, setSheetTemplateId] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
 
@@ -48,7 +52,8 @@ export default function CharacterForm({ initial, members, onSubmit, onCancel }: 
                 level,
                 creatureSize,
                 description,
-                ...(members && { ownerUsername: ownerUsername || null })
+                ...(members && { ownerUsername: ownerUsername || null }),
+                ...(sheetTemplateId && { sheetTemplateId })
             });
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the character."));
@@ -110,6 +115,21 @@ export default function CharacterForm({ initial, members, onSubmit, onCancel }: 
                     <span className="text-zinc-600 dark:text-zinc-400">Size (new tokens start with it)</span>
                     <CreatureSizeSelect value={creatureSize} onChange={setCreatureSize} className={inputClass} />
                 </label>
+
+                {templates && (
+                    <label className="block text-sm">
+                        <span className="text-zinc-600 dark:text-zinc-400">Character sheet (can be changed later)</span>
+                        <select
+                            value={sheetTemplateId || templates[0]?.id}
+                            onChange={e => setSheetTemplateId(e.target.value)}
+                            className={inputClass}
+                        >
+                            {templates.map(template => (
+                                <option key={template.id} value={template.id}>{template.name}</option>
+                            ))}
+                        </select>
+                    </label>
+                )}
             </div>
 
             {members && (

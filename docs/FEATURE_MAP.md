@@ -156,7 +156,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 |---|---|---|
 | 5.0 | ✅ **Claimable characters** | The GM prepares characters and players who joined claim one. The claimer and the GM can edit and release it; a player acts only through the character they claimed. Doesn't need the sheet engine. See the details below |
 | 5.1 | ✅ **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost. See the details below |
-| 5.2 | **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below) |
+| 5.2 | ✅ **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below). A character's template is chosen when it is made, and can be changed. See the details below |
 | 5.3 | **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so |
 | 5.4 | **Play tracking** | Resources and tracks used and recovered during play; rests defined by the template (5e: short and long rest) |
 | 5.5 | **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system |
@@ -329,6 +329,74 @@ characters, and templates changing under a character.
 
 **Size:** L, one branch: `feature/sheet-engine`.
 
+### 5.2 5th Edition preset: details
+
+Built on `feature/5e-preset`: the template **5th Edition fantasy**, and the choice of a character's template.
+
+**What the sheet holds.** Field names and formulas only, no rules text (see the note on rights). It fits both the 2014 and the
+2024 rules, as it names no class, species or spell.
+
+| Section | Fields |
+|---|---|
+| Profile | Race, class, level (profile), subclass*, background, alignment, experience, proficiency bonus, inspiration |
+| Abilities | The six scores with their modifiers |
+| Saving throws | Six, proficient or not, and a bonus to all of them |
+| Skills | Eighteen: untrained, half, proficient, expertise. Passive Perception, Investigation and Insight, with a bonus to all three |
+| Combat | AC, initiative, speed, other speeds, hit points, temporary hit points, hit dice left, hit die, death saves, exhaustion, conditions*, concentration; what AC and initiative are made of |
+| Attacks | A list: name, to hit, damage, type, range, notes |
+| Spellcasting | Ability, save DC, spell attack, a bonus to each |
+| Spell slots and spells | Slots of levels 1 to 9 and pact slots (left / maximum); spells with level, prepared, casting time, range, components, duration, concentration, ritual, notes |
+| Features and proficiencies | Features with uses left, maximum and what recovers them; proficiencies, languages, senses, resistances |
+| Inventory | Items with number, weight, equipped, attuned; five coins and their total in gold; carrying capacity |
+| Story | Description (profile), personality, notes |
+
+\* public: other players see it, next to the profile. Everything else is for the character's player and the GM.
+
+- **AC** = armor (10 without) + Dexterity, up to the armor's limit, + shield + other. A limit of 0 (heavy armor) also leaves out a
+  negative modifier. Anything else that adds to it, such as Wisdom without armor, goes in "other".
+- **The proficiency bonus** stops at +6 (level 17), although a level can go to 30.
+- **Typed by hand**, because the sheet knows no classes: the maximum of hit points and spell slots, features and their uses,
+  attack bonuses. Hit dice are one count (the maximum is the level); a multiclass character writes the dice as text.
+- **Spellcasting ability** is a `SKILL` whose ranks are the abilities. Its first rank, "None", divides by zero on purpose, so the
+  DC and the attack show "–" for someone who casts nothing.
+- **Roles:** `hp`, `defense` (AC), `speed`, `initiative` (`1d20 + @initiative`) and `summary` (as Basic: the party reads it).
+
+**Rests.** 5.2 stores what a rest gives back: hit points, hit dice, slots, the uses of features (with a "Recovers" column), exhaustion
+and death saves, all editable by hand. 5.4 adds the buttons and lets a template say what each rest recovers. So the template has
+no `rests` yet, and a migration of 5.4 adds them.
+
+**Two small additions to the engine** (server check and page; neither changes a calculation)
+- `"signed": true` on a `NUMBER`, a `CALCULATED` or a number column: shown as "+3".
+- `"suggestions": [...]` on a `TEXT` or a text column: offered while typing, never forced. Up to 50. The conditions and damage types use it.
+- While reading, an empty number with a `default` shows that default, as the formulas count it (speed 30).
+
+**Choosing a template**
+- **New character:** "Character sheet" in the form; Basic unless changed. Whoever may create a character chooses.
+- **Existing character:** "Change sheet" on the sheet page, for those who may edit it: its player and the GM.
+- **Nothing is lost by a switch.** Each template keeps its own values: those of the old one are put away and come back when
+  the character returns to it. Fields aren't carried over by name, as the same name may mean something else in another game. The
+  profile (race, class, level, description) is on the character itself, so it shows on every sheet. The page says so before switching.
+- A page still open on the old template can't save into the new one: 409, as with a new version.
+
+**Data (V23):** the template's row (`template_key` `fifth-edition`) and `player_character.other_sheet_values` (JSONB, `{}`):
+the values of the templates it used before, by template key.
+
+**API**
+- `GET /campaigns/{id}/sheet-templates`: `[{id, name}]`, for any member. Under the campaign because 5.8 shares templates within one.
+- `PUT /campaigns/{id}/characters/{cid}/sheet/template` `{templateId}`: answers with the new sheet. The same one again changes nothing.
+- `POST /campaigns/{id}/characters` takes an optional `sheetTemplateId`.
+
+**Licence.** The preset copies nothing from the 5e SRD. Should SRD text ever be added (6.1), its CC-BY-4.0 attribution has to
+be shown with it, and on the legal page (X.18); take the wording from the SRD itself.
+
+**Left for later:** rolling (5.3), rests and ticking things off without "Edit sheet" (5.4), the hp and conditions of tokens (5.5), a bonus per
+skill, and adding up a list's column (the weight carried).
+
+**Tests:** the template run through shared cases on both sides (`fifth-edition-cases.json`; the page reads the template out of the
+migration), who may choose and switch, values put away and brought back, the migration.
+
+**Size:** M, one branch: `feature/5e-preset`.
+
 **Systems to review in 5.6** and what each tests in the engine:
 
 | System style | What the engine must handle |
@@ -457,7 +525,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 14. ✅ **4.3 initiative**, on `feature/initiative`, and **4.8 grid and measuring**, on `feature/grid-measuring`: combat is playable.
 15. ✅ **4.19 creature sizes**, on `feature/token-sizes`: 5th Edition token sizes, Tiny to Gargantuan.
 16. ✅ **5.1 sheet engine**, on `feature/sheet-engine`.
-17. **5.2 5th Edition preset** (with choosing a character's template), then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+17. ✅ **5.2 5th Edition preset** (with choosing a character's template), on `feature/5e-preset`. Next: 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
 18. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
 20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.

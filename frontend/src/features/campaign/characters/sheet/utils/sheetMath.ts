@@ -145,6 +145,11 @@ export function formatBonus(value: number | null | undefined): string {
     return value === null || value === undefined || text.startsWith("-") ? text : `+${text}`;
 }
 
+/** A number as its field or column wants it: "signed" ones are bonuses. */
+export function formatFor(field: { signed?: boolean }, value: number | null | undefined): string {
+    return field.signed ? formatBonus(value) : formatNumber(value);
+}
+
 /** The fields of the draft that differ from what was loaded: what a save sends. */
 export function changedValues(loaded: SheetValues, draft: SheetValues): SheetValues {
     return Object.fromEntries(Object.entries(draft)

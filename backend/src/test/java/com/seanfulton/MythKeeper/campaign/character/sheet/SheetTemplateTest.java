@@ -98,6 +98,13 @@ class SheetTemplateTest {
             "{'key': 'a', 'type': 'TEXT', 'label': 'A', 'profile': 'LEVEL'}          | has to be a NUMBER",
             "{'key': 'a', 'type': 'NUMBER', 'label': 'A', 'profile': 'LEVEL'}        | min 1 and max 30",
             "{'key': 'a', 'type': 'TEXT', 'label': 'A', 'profile': 'RACE'}, {'key': 'b', 'type': 'TEXT', 'label': 'B', 'profile': 'RACE'} | Two fields",
+            "{'key': 'a', 'type': 'TEXT', 'label': 'A', 'signed': true}              | can't have signed",
+            "{'key': 'a', 'type': 'NUMBER', 'label': 'A', 'suggestions': ['x']}      | can't have suggestions",
+            "{'key': 'a', 'type': 'TEXT', 'label': 'A', 'suggestions': []}           | 1 to 50 different texts",
+            "{'key': 'a', 'type': 'TEXT', 'label': 'A', 'suggestions': ['x', 'x']}   | 1 to 50 different texts",
+            "{'key': 'a', 'type': 'LIST', 'label': 'A', 'columns': [{'key': 'b', 'type': 'TEXT', 'label': 'B', 'signed': true}]} | Only a NUMBER column",
+            "{'key': 'a', 'type': 'LIST', 'label': 'A', 'columns': [{'key': 'b', 'type': 'CHECKBOX', 'label': 'B', 'suggestions': ['x']}]} | Only a TEXT column",
+            "{'key': 'a', 'type': 'LIST', 'label': 'A', 'columns': [{'key': 'b', 'type': 'TEXT', 'label': 'B', 'suggestions': [' ']}]} | 1 to 50 different texts",
             "null                                                                    | empty field"
     })
     void invalidFields_areRefused(String fields, String message) {

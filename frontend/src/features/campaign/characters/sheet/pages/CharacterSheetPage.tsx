@@ -1,11 +1,12 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, Replace } from "lucide-react";
 
 import { getErrorMessage } from "../../../../../api/client";
 import { usePageTitle } from "../../../../../contexts/PageTitleContext";
 import { useCurrentSlug } from "../../../hooks/useCurrentSlug";
 import { itemPath } from "../../../utils/campaignPaths";
+import ChangeTemplateForm from "../components/ChangeTemplateForm";
 import SheetFieldInput from "../components/SheetFieldInput";
 import SheetFieldView from "../components/SheetFieldView";
 import { getSheet, updateSheet } from "../services/sheetApi";
@@ -25,6 +26,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
     /** The changed fields while editing; null while reading. */
     const [draft, setDraft] = useState<SheetValues | null>(null);
     const [saving, setSaving] = useState(false);
+    const [changingTemplate, setChangingTemplate] = useState(false);
 
     useCurrentSlug(sheet?.campaignName);
     usePageTitle(sheet ? sheet.characterName : undefined);
@@ -102,7 +104,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
     }
 
     return (
-        <form onSubmit={handleSave} className="mx-auto w-full max-w-5xl space-y-5 p-6">
+        <form onSubmit={handleSave} className="mx-auto w-full max-w-5xl space-y-5 p-0 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <Link
@@ -117,19 +119,40 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                         {[sheet.summary, `${sheet.template.name} sheet`].filter(Boolean).join(" · ")}
                     </p>
                 </div>
-                {sheet.editable && !editing && (
-                    <button
-                        // A new element, not the Save button reused: its click must not submit the form.
-                        key="edit"
-                        type="button"
-                        onClick={() => setDraft({})}
-                        className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
-                    >
-                        <Pencil size={16} />
-                        Edit sheet
-                    </button>
+                {sheet.editable && !editing && !changingTemplate && (
+                    <div className="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setChangingTemplate(true)}
+                            className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        >
+                            <Replace size={16} />
+                            Change sheet
+                        </button>
+                        <button
+                            // A new element, not the Save button reused: its click must not submit the form.
+                            key="edit"
+                            type="button"
+                            onClick={() => setDraft({})}
+                            className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
+                        >
+                            <Pencil size={16} />
+                            Edit sheet
+                        </button>
+                    </div>
                 )}
             </div>
+
+            {changingTemplate && (
+                <ChangeTemplateForm
+                    sheet={sheet}
+                    onChanged={changed => {
+                        setSheet(changed);
+                        setChangingTemplate(false);
+                    }}
+                    onCancel={() => setChangingTemplate(false)}
+                />
+            )}
 
             {sheet.partial && (
                 <p className="text-sm text-zinc-500">
@@ -141,7 +164,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                 <section
                     key={section.key}
                     aria-labelledby={`section-${section.key}`}
-                    className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+                    className="rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-950"
                 >
                     <h2 id={`section-${section.key}`} className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                         {section.label}
@@ -155,7 +178,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                     key={field.key}
                                     className={`min-w-0 rounded-lg bg-zinc-100 px-3 py-2 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 ${wide ? "col-span-full" : ""}`}
                                 >
-                                    <p className="mb-1 truncate text-xs font-medium text-zinc-500" title={field.label}>{field.label}</p>
+                                    <p className="mb-1 break-words text-xs font-medium text-zinc-500">{field.label}</p>
                                     <Field
                                         definition={definition}
                                         field={field}

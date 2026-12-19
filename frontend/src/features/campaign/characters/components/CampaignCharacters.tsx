@@ -26,6 +26,8 @@ import type {
     PlayerCharacterRequest,
     PlayerCharacterResponse
 } from "../types/character";
+import { getSheetTemplates } from "../sheet/services/sheetApi";
+import type { SheetTemplateOption } from "../sheet/types/sheet";
 import { groupCharacters } from "../utils/groupCharacters";
 
 interface Props {
@@ -45,6 +47,7 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
     const [characters, setCharacters] = useState<PlayerCharacterResponse[]>([]);
     const [settings, setSettings] = useState<CharacterSettings | null>(null);
     const [members, setMembers] = useState<CampaignMemberResponse[]>([]);
+    const [templates, setTemplates] = useState<SheetTemplateOption[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [busyId, setBusyId] = useState<string | null>(null);
@@ -61,13 +64,15 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
         Promise.all([
             getCharacters(campaignId),
             getCharacterSettings(campaignId),
-            canManage ? getCampaignMembers(campaignId) : []
+            canManage ? getCampaignMembers(campaignId) : [],
+            getSheetTemplates(campaignId)
         ])
-            .then(([characterList, settingsData, memberList]) => {
+            .then(([characterList, settingsData, memberList, templateList]) => {
                 if (!cancelled) {
                     setCharacters(characterList);
                     setSettings(settingsData);
                     setMembers(memberList);
+                    setTemplates(templateList);
                 }
             })
             .catch(err => {
@@ -269,6 +274,7 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
                 {open === "create" && (
                     <CharacterForm
                         members={canManage ? members : undefined}
+                        templates={templates}
                         onSubmit={handleCreate}
                         onCancel={() => setOpen(null)}
                     />

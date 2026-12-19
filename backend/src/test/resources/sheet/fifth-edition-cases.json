@@ -1,0 +1,41 @@
+{
+  "cases": [
+    {
+      "name": "a new character",
+      "values": { "level": 1 },
+      "computed": {
+        "prof": 2, "str_mod": 0, "dex_save": 0, "stealth": 0, "passive_perception": 10, "ac": 10, "initiative": 0,
+        "hit_dice_max": 1, "spell_ability": null, "spell_dc": null, "spell_attack": null, "coins": 0, "capacity": 150
+      }
+    },
+    {
+      "name": "light armor, half proficiency and expertise",
+      "values": {
+        "level": 5, "dex": 18, "int": 8, "wis": 12, "dex_save": "proficient", "save_bonus": 1, "stealth": "expertise",
+        "perception": "proficient", "history": "half", "passive_bonus": 5, "armor": 12, "initiative_bonus": 2
+      },
+      "computed": {
+        "prof": 3, "dex_save": 8, "str_save": 1, "stealth": 10, "perception": 4, "history": 0, "arcana": -1,
+        "passive_perception": 19, "passive_investigation": 14, "ac": 16, "initiative": 6, "hit_dice_max": 5
+      }
+    },
+    {
+      "name": "medium armor takes part of a high Dexterity",
+      "values": { "level": 3, "dex": 16, "armor": 14, "armor_dex": 2 },
+      "computed": { "ac": 16, "initiative": 3 }
+    },
+    {
+      "name": "heavy armor ignores a low Dexterity; a caster",
+      "values": {
+        "level": 20, "dex": 8, "wis": 20, "armor": 18, "armor_dex": 0, "shield": 2, "ac_bonus": 1,
+        "spell_ability": "wis", "spell_dc_bonus": 1
+      },
+      "computed": { "prof": 6, "ac": 21, "initiative": -1, "spell_ability": 5, "spell_dc": 20, "spell_attack": 11 }
+    },
+    {
+      "name": "past level 20, with coins of every kind",
+      "values": { "level": 30, "str": 20, "cp": 100, "sp": 5, "ep": 1, "gp": 2, "pp": 1 },
+      "computed": { "prof": 6, "coins": 14, "capacity": 300 }
+    }
+  ]
+}
