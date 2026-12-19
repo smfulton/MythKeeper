@@ -55,6 +55,24 @@ class DiceRollerTest {
     }
 
     @Test
+    void edge_rollsTheFirstSingleDieOfThatSizeTwice() {
+        assertEquals("2d20kh1+5", DiceRoller.withEdge("1d20 + 5", 20, true));
+        assertEquals("2d20kl1-1", DiceRoller.withEdge("d20-1", 20, false));
+        assertEquals("1d4+2d20kh1+1d20", DiceRoller.withEdge("1d4+1d20+1d20", 20, true));
+        assertEquals("2d20+1d8", DiceRoller.withEdge("2d20+1d8", 20, true));
+        assertThrows(BadRequestException.class, () -> DiceRoller.withEdge("1d20++5", 20, true));
+    }
+
+    @Test
+    void doubleDice_leavesTheNumbers() {
+        assertEquals("2d8+3", DiceRoller.withDoubleDice("1d8+3"));
+        assertEquals("4d6+2d4-1", DiceRoller.withDoubleDice("2d6 + d4 - 1"));
+        assertEquals("8d6kh6", DiceRoller.withDoubleDice("4d6kh3"));
+        assertEquals("4", DiceRoller.withDoubleDice("4"));
+        assertThrows(BadRequestException.class, () -> rolling().roll(DiceRoller.withDoubleDice("60d6")));
+    }
+
+    @Test
     void severalTermsAndSubtraction() {
         DiceRoll roll = rolling(4, 5, 2).roll("2d6+1d4-1");
 

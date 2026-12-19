@@ -17,6 +17,7 @@ import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetValues;
 import com.seanfulton.MythKeeper.campaign.character.sheet.entity.SheetTemplate;
 import com.seanfulton.MythKeeper.campaign.character.sheet.repository.SheetTemplateRepository;
 
+import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 
 import lombok.RequiredArgsConstructor;
@@ -118,6 +119,18 @@ public class SheetTemplateService {
             }
         });
         return values;
+    }
+
+    /** Throws ConflictException when the page still has another template, or an older version of it. */
+    static void requireCurrent(SheetTemplate template, String shownId, Integer shownVersion) {
+        if (!template.getPublicId().equals(shownId) || !template.getVersion().equals(shownVersion)) {
+            throw new ConflictException("This sheet's template has changed. Load the page again.");
+        }
+    }
+
+    /** The dice the character rolls for initiative, or null when its sheet doesn't say. */
+    public String initiative(PlayerCharacter character) {
+        return compiled(character.getSheetTemplate()).initiative(values(character));
     }
 
     /** The character in one line, as its template words it; may be null. */

@@ -157,7 +157,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 | 5.0 | ✅ **Claimable characters** | The GM prepares characters and players who joined claim one. The claimer and the GM can edit and release it; a player acts only through the character they claimed. Doesn't need the sheet engine. See the details below |
 | 5.1 | ✅ **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost. See the details below |
 | 5.2 | ✅ **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below). A character's template is chosen when it is made, and can be changed. See the details below |
-| 5.3 | **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so |
+| 5.3 | ✅ **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so. The initiative tracker rolls what the sheet says. See the details below |
 | 5.4 | **Play tracking** | Resources and tracks used and recovered during play; rests defined by the template (5e: short and long rest) |
 | 5.5 | **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system |
 | 5.6 | **Review of other systems** | Before more presets: study the sheets of popular systems and note what the engine needs (see the list below). Output: a short doc per system and any new field or dice types |
@@ -397,6 +397,76 @@ migration), who may choose and switch, values put away and brought back, the mig
 
 **Size:** M, one branch: `feature/5e-preset`.
 
+### 5.3 Click to roll: details
+
+Built on `feature/click-to-roll`. A value of the sheet that can be rolled has a die button; a click rolls it into the live chat as that
+character. The template says what can be rolled, so nothing here knows 5th Edition.
+
+**In a template** (all optional)
+
+```json
+{ "key": "dex_save", "type": "SKILL", "label": "Dexterity", "base": "@dex_mod", "ranks": "save",
+  "roll": { "dice": "1d20 + @dex_save", "label": "Dexterity save" } }
+
+{ "key": "attacks", "type": "LIST", "label": "Attacks", "columns": [
+  { "key": "name", "type": "TEXT", "label": "Name" },
+  { "key": "to_hit", "type": "NUMBER", "label": "To hit",
+    "roll": { "dice": "1d20 + @row.to_hit", "label": "{name} · Attack", "damage": "damage" } },
+  { "key": "damage", "type": "TEXT", "label": "Damage", "roll": { "dice": "@row.damage", "label": "{name} · Damage" } } ] }
+
+"rolls": { "advantage": 20, "critical": { "from": 20, "damage": "DOUBLE_DICE" } }
+```
+
+- **`roll`** on a `NUMBER`, `ABILITY`, `SKILL`, `CALCULATED` or `TRACK` field, or on a `NUMBER` or `TEXT` column. `dice` is written like the
+  `initiative` role: dice, numbers and `@names` joined by + and -. In a list, `@row.column` is a number of the same row.
+- **A text column is dice the player typed** ("1d8+3"). Its `dice` is `@row.` and its own key, nothing else. Text that isn't dice has no button.
+- **`label`** is what the chat shows (without it, the field's label). In a list it can hold `{columns}`; a part between "·" whose columns are all
+  empty is left out, as in the summary.
+- **`damage`** on a column names the column of the damage that follows, so an attack offers it next.
+- **`rolls.advantage`**: the die that advantage and disadvantage roll twice, keeping the highest or lowest. Only a single one of that die changes.
+  A template without it has no such buttons.
+- **`rolls.critical`**: a kept die of the attack's first dice that shows `from` or more is a critical hit, and `damage` says what that does.
+  `DOUBLE_DICE` doubles the number of dice, not the numbers added. Other rules come with the games that need them (5.7). Without `critical`, no critical
+  damage is offered.
+- A fraction is rounded down, a 0 is left out ("1d20"), and a value without a result ("–") or an empty cell can't be rolled.
+
+**The server rolls.** The page sends which field, the roll mode, advantage or not and critical or not, never dice or numbers. The server reads
+the saved sheet, works out the dice and rolls them with the `DiceRoller` of the chat. For a row of a list the page sends the row it
+shows; the server looks for the same row in the saved list and rolls that one. If it is gone or changed → 409, so a row that moved can't
+roll the wrong attack.
+
+**Critical damage is a choice**, like advantage: some characters crit on a 19, and some hits always are. The server says whether the attack was a
+critical; the page then puts "Critical damage" first. The chat always names it ("Longsword · Damage · Critical hit").
+
+**Who rolls** (checked on the server)
+
+| | GM | The character's player | Anyone else, unclaimed characters included |
+|---|---|---|---|
+| Roll from the sheet | ✅ any | ✅ | ❌ 403 |
+
+The message has the character's name and, in small print, who rolled, so a GM's roll for a player's character is recognizable. Who reads
+it follows the roll mode, as with `/roll`, `/gmroll` and `/selfroll`. The page uses the same remembered mode as the dice tray; Shift-click rolls to the GM.
+
+**When no session is live** rolling has nowhere to go: the sheet has no die buttons, and tells those who could roll that they appear while a live
+session runs. The server answers 409. For those who could roll, the page listens to the campaign's live events, so the buttons come and go with the
+session, and the sheet follows changes made elsewhere (not while it is being edited). While editing there are no buttons either: rolls use what is saved.
+
+**Initiative.** The sheet's initiative rolls into the chat only. The initiative tracker uses the `initiative` role: with its dice box left empty, a
+character's token rolls its sheet's dice and everyone else 1d20.
+
+**API:** `POST /campaigns/{id}/characters/{cid}/sheet/rolls` `{templateId, templateVersion, field, column?, row?, mode, edge, critical}`
+(`mode`: `EVERYONE`, `GM`, `SELF`; `edge`: `NONE`, `ADVANTAGE`, `DISADVANTAGE`) → `{message, critical}`.
+
+**Data (V24):** version 2 of the 5th Edition template, with its rolls: ability checks, saves, skills, initiative, death saves, spell attack, attacks
+and their damage. No value of a character changes.
+
+**Left for later:** counting death saves and spending hit dice (5.4), the sheet beside the map on the live page, damage taken off a token (5.5),
+dice of other games (5.7).
+
+**Tests:** template checks and dice in both suites, who may roll and who reads it, a changed row, criticals, initiative from the sheet.
+
+**Size:** M, one branch: `feature/click-to-roll`.
+
 **Systems to review in 5.6** and what each tests in the engine:
 
 | System style | What the engine must handle |
@@ -525,7 +595,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 14. ✅ **4.3 initiative**, on `feature/initiative`, and **4.8 grid and measuring**, on `feature/grid-measuring`: combat is playable.
 15. ✅ **4.19 creature sizes**, on `feature/token-sizes`: 5th Edition token sizes, Tiny to Gargantuan.
 16. ✅ **5.1 sheet engine**, on `feature/sheet-engine`.
-17. ✅ **5.2 5th Edition preset** (with choosing a character's template), on `feature/5e-preset`. Next: 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+17. ✅ **5.2 5th Edition preset** (with choosing a character's template), on `feature/5e-preset`, and
+    **5.3 click to roll**, on `feature/click-to-roll`. Next: 5.4 play tracking and 5.5 token link and party view.
 18. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
 20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.

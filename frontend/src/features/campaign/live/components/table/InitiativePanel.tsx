@@ -55,7 +55,7 @@ function Score({ token, onSave }: { token: MapTokenResponse; onSave: (initiative
 export default function InitiativePanel(props: Props) {
     const { tokens, combat, isGm, myUsername, busy, onPick, onRoll, onSetScore, onStart, onNext, onPrevious, onEnd } = props;
     const [open, setOpen] = useStoredFlag("mk.live.group.initiative", true);
-    const [dice, setDice] = useState("1d20");
+    const [dice, setDice] = useState("");
 
     const order = turnOrder(tokens);
     const waiting = tokens.filter(token => token.initiative == null);
@@ -145,7 +145,8 @@ export default function InitiativePanel(props: Props) {
                                 onChange={e => setDice(e.target.value)}
                                 maxLength={100}
                                 aria-label="Initiative dice"
-                                title="Dice to roll, such as 1d20+3"
+                                placeholder="Sheet"
+                                title="Empty: a character rolls what its sheet says, everyone else 1d20. Or type dice, such as 1d20+3"
                                 className={`${input} w-20`}
                             />
                             <button type="submit" disabled={busy} className={button}>

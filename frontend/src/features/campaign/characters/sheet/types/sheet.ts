@@ -1,4 +1,6 @@
-/** See "5.1 Sheet engine: details" in docs/FEATURE_MAP.md. */
+import type { LiveMessageResponse } from "../../../live/types/live";
+
+/** See "5.1 Sheet engine Sheet engine: details" in docs/FEATURE_MAP.md. */
 export type FieldType =
     | "NUMBER" | "TEXT" | "LONG_TEXT" | "CHECKBOX" | "ABILITY"
     | "SKILL" | "RESOURCE" | "TRACK" | "LIST" | "CALCULATED";
@@ -26,6 +28,16 @@ export interface SheetField {
     signed?: boolean;
     /** Offered while typing; any other text is fine too. */
     suggestions?: string[];
+    /** What a click on its die rolls. */
+    roll?: SheetRoll;
+}
+
+/** See "5.3 Click to roll: details" in docs/FEATURE_MAP.md. The server does the rolling. */
+export interface SheetRoll {
+    dice: string;
+    label?: string;
+    /** For an attack in a list: the column of the damage that follows. */
+    damage?: string;
 }
 
 export interface SheetColumn {
@@ -37,6 +49,7 @@ export interface SheetColumn {
     decimals?: boolean;
     signed?: boolean;
     suggestions?: string[];
+    roll?: SheetRoll;
 }
 
 /** A template to choose. */
@@ -60,6 +73,12 @@ export interface SheetSection {
 export interface SheetDefinition {
     sections: SheetSection[];
     ranks?: Record<string, SheetRank[]>;
+    /** The game's rules for rolls: it may have no advantage, or no critical hits. */
+    rolls?: {
+        /** Sides of the die that advantage rolls twice. */
+        advantage?: number;
+        critical?: { from: number; damage: "DOUBLE_DICE" };
+    };
 }
 
 export interface ResourceValue {
@@ -95,6 +114,23 @@ export interface SheetResponse {
     editable: boolean;
     /** Another player's character: only its public fields are here. */
     partial: boolean;
+}
+
+export interface SheetRollRequest {
+    templateId: string;
+    templateVersion: number;
+    field: string;
+    column?: string;
+    row?: SheetRow;
+    mode: "EVERYONE" | "GM" | "SELF";
+    edge: "NONE" | "ADVANTAGE" | "DISADVANTAGE";
+    critical: boolean;
+}
+
+export interface SheetRollResponse {
+    message: LiveMessageResponse;
+    /** An attack that is a critical hit by the template's rule. */
+    critical: boolean;
 }
 
 export interface UpdateSheetRequest {

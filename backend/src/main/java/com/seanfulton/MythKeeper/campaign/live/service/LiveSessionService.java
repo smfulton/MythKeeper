@@ -313,6 +313,28 @@ public class LiveSessionService {
         return toResponse(message);
     }
 
+    /**
+     * A roll from a character's sheet, posted as that character. The caller has checked that the user
+     * may roll for it and worked out the dice from the saved sheet.
+     */
+    @Transactional
+    public LiveMessageResponse rollFor(
+            PlayerCharacter character, String label, String dice, LiveAudience audience, CampaignAccess access, User user) {
+        LiveMessage message = new LiveMessage();
+        message.setLiveSession(requireRunning(access.campaign()));
+        message.setAuthor(user);
+        message.setKind(LiveMessageKind.ROLL);
+        message.setAudience(audience);
+        message.setText(label);
+        message.setSpeakerName(character.getName());
+        message.setSpeakerKind(SpeakerKind.CHARACTER);
+        setRolls(message, List.of(diceRoller.roll(dice)));
+
+        message = messageRepository.save(message);
+        deliver(message, access.campaign());
+        return toResponse(message);
+    }
+
     /** Chat, an emote or a note; [[...]] inside is rolled, in order. Returns the rolls. */
     private List<DiceRoll> chat(LiveMessage message, String text, LiveMessageKind kind, LiveAudience audience) {
         message.setKind(kind);
