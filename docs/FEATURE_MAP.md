@@ -1,6 +1,6 @@
 # MythKeeper: Feature Map & Build Plan
 
-_Companion to [CURRENT_STATE.md](CURRENT_STATE.md) and [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md). Updated 2026-12-18._
+_Companion to [CURRENT_STATE.md](CURRENT_STATE.md) and [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md). Updated 2026-12-19._
 
 Legend: ✅ done · 🔨 in progress · ⬜ planned · 💡 stretch
 
@@ -75,7 +75,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 
 | # | Feature | Notes |
 |---|---|---|
-| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`). Version 2 ✅ (tabletop M1): several rolls per command, `3x`, inline `[[ ]]`, d2 and d12, drawn dice, tray, advantage toggles. Version 3 with the presets that need it: success counting, roll-under, exploding dice, Fate dice, result bands (see Phase 5) |
+| 4.1 | ✅ **Dice roller** | Server-side parser and roller (`1d20+5`, `2d20kh1`, `4d6kh3`, `d%`). Version 2 ✅ (tabletop M1): several rolls per command, `3x`, inline `[[ ]]`, d2 and d12, drawn dice, tray, advantage toggles. Version 3 with the presets that need it (5.7): Fate dice and bonus / penalty dice for d100 first, dice pools with the Blades style preset; success counting and exploding dice later. Roll-under and result bands already work on sheets (see [the review](systems/README.md)) |
 | 4.6 | ✅ **Live session** | Started from a session log entry. Real-time chat over STOMP/WebSocket, `/roll`, `/gmroll`, `/note` (private), `/pubnote` (summary), `/dmnote` (GM notes) |
 | 4.7 | ✅ **Live tabletop** | Shared map with numbered tokens (P1 / N1 / E1), collapsible Players / NPCs / Enemies panel, chat dock, hidden tokens, enemy HP and conditions, pings, "look here", whispers, emotes, speak-as. Built on `feature/live-tabletop` (M1–M6). See [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | 4.3 | ✅ **Initiative tracker** | Built on `feature/initiative`. In the tabletop's left panel: roll initiative for tokens (using the sheet's `initiative` role once Phase 5 exists, a typed roll before that), sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players. Some systems have no initiative order, so the tracker can be switched off per campaign |
@@ -160,8 +160,8 @@ and rolls of a game system; a character stores its template and its values. Myth
 | 5.3 | ✅ **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so. The initiative tracker rolls what the sheet says. See the details below |
 | 5.4 | ✅ **Play tracking** | Resources and tracks used and recovered during play, straight on the sheet; rests defined by the template (5e: short and long rest); hit dice and death saves count themselves. See the details below |
 | 5.5 | ✅ **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system, with damage, conditions and rests for the whole party. See the details below |
-| 5.6 | **Review of other systems** | Before more presets: study the sheets of popular systems and note what the engine needs (see the list below). Output: a short doc per system and any new field or dice types |
-| 5.7 | **More presets** | Built from 5.6, most likely: Pathfinder 2e, Call of Cthulhu style percentile, Blades in the Dark style action ratings, Powered by the Apocalypse style moves, Fate, Savage Worlds, Daggerheart |
+| 5.6 | ✅ **Review of other systems** | Eight systems compared with the engine: what fits, what is missing, dice, rights, and the order of the next presets. See [the overview](systems/README.md), with a document per system |
+| 5.7 | **More presets** | In this order, each on its own branch with the engine parts it needs (named in [the overview](systems/README.md)): 2d6 moves (Dungeon World), ranked d20 fantasy (Pathfinder 2e style), percentile investigation (Call of Cthulhu style), Fate, heist crew (Blades in the Dark style). After 5.8, if wanted: Daggerheart (only with its publisher's written approval), Savage Worlds style, d10 pools (World of Darkness style) |
 | 5.8 | **Custom sheet builder** | Copy a preset or start blank; add sections and fields; preview while editing; share a template within a campaign. Built-in help explains each field type by comparing it with the 5e preset ("a *track* is like 5e death saves", "a *resource* is like HP or spell slots") |
 | 5.9 | **Level-up & history** | A change log of the sheet; level-up steps defined by the template where the system has levels |
 | 5.10 | 💡 Sheet sharing, print & export | Read-only share link, print or PDF (with 7.8), export and import templates as JSON |
@@ -611,31 +611,40 @@ character. It loads again at every change of a character.
 
 **Size:** M, one branch: `feature/token-party-view`.
 
-**Systems to review in 5.6** and what each tests in the engine:
+### 5.6 Review of other systems: details
 
-| System style | What the engine must handle |
-|---|---|
-| Pathfinder 2e | Proficiency ranks (trained → legendary) that add level; three actions; many conditions with values (frightened 2) |
-| Call of Cthulhu style | Percentile skills, roll-under with hard (½) and extreme (⅕) successes, sanity and luck resources, bonus / penalty dice |
-| Blades in the Dark style | Action ratings as dice pools, take the highest d6, stress and trauma tracks, harm boxes, crew sheet |
-| Powered by the Apocalypse style | 2d6 + stat with 6- / 7–9 / 10+ result bands, moves as text with rolls, a few stats |
-| Fate | Fate dice (4dF), aspects as text, skill ladder, stress boxes and consequences |
-| Savage Worlds | Die-type traits (d4–d12), exploding dice, the wild die, wounds and fatigue |
-| Daggerheart | Duality dice (hope and fear d12s), domain cards, thresholds |
-| Vampire / World of Darkness style | d10 pools counting successes at 6+, hunger dice, health and willpower tracks |
+Done on `feature/systems-review`: documents only. The [overview](systems/README.md) has the gaps put together with their sizes, where the app still assumes
+5th Edition, the order of presets and the rights.
 
-**What the dice roller needs for these** (added to 4.1 when the first preset that needs it is built):
-success counting (`5d10>=6`), roll-under against a target (`1d100<=@library`), exploding dice
-(`1d6!`), Fate dice (`4dF`), keep-highest pools (`3d6kh1`, already supported), and result bands
-(PbtA's 6- / 7–9 / 10+).
+| System | What it tests in the engine | Result |
+|---|---|---|
+| [Powered by the Apocalypse](systems/powered-by-the-apocalypse.md) | 2d6 + stat with 6- / 7–9 / 10+ result bands, moves as text with rolls | Works with `outcomes`; lists need them too |
+| [Pathfinder 2e](systems/pathfinder-2e.md) | Ranks that add the level, conditions with values (frightened 2) | Ranks work; values and doubled damage are missing |
+| [Call of Cthulhu](systems/call-of-cthulhu.md) | Percentile, roll-under with hard (½) and extreme (⅕) successes, sanity and luck | Works with `outcomes`; bonus and penalty dice are missing |
+| [Fate](systems/fate.md) | Fate dice, aspects, the ladder, stress and consequences | Mostly works; `4dF` and health that counts up are missing |
+| [Blades in the Dark](systems/blades-in-the-dark.md) | Action ratings as dice pools, stress, harm, a crew sheet | Needs dice pools first |
+| [Savage Worlds](systems/savage-worlds.md) | Die-type traits, exploding dice, the wild die, wounds | Needs the dice, wounds as health, and cards for initiative |
+| [Daggerheart](systems/daggerheart.md) | Duality dice (hope and fear), thresholds | Mostly works; its licence allows only listed virtual tabletops |
+| [Vampire / World of Darkness](systems/vampire.md) | d10 pools counting successes, hunger dice, two kinds of damage | Nearly all of its rolls are missing |
+
+**What the dice and the engine need,** in the order of the presets (the codes are those of the overview):
+
+1. 2d6 moves: shared outcomes (R1), outcomes in a list's column (R2), the licence shown with a preset (A10).
+2. Ranked d20: damage doubled as a whole (R4), a value for a condition (A2), rules for ties in initiative (A4), names for the advantage buttons (R3).
+3. Percentile: bonus and penalty dice (D2, R3), a character form without race, class and level (A7).
+4. Fate: `4dF` (D1), boxes by formula (F1), health that counts up (A1).
+5. Heist crew: the number and size of dice from a field (R5), counting dice in a result (R6).
+
+Later, with the presets that need them: success counting (`5d10>=6`), exploding dice (`1d6!`), the best of different dice, questions when rolling, changes after a roll.
 
 **A note on rights (not legal advice).** Game mechanics and terms such as "Strength" or "armor class"
 are generally not protected, but rules text, setting names and trademarks are. So presets hold field
 names and formulas only, with no rules text copied from books. The 5th Edition preset is named
 generically ("5th Edition fantasy"), not with the trademarked game name. Where a system publishes an
-open licence (for example the 5e SRD under CC-BY-4.0, Pathfinder 2e under the ORC licence, Blades
-in the Dark and Fate under Creative Commons), that licence and its attribution line are recorded with the
-preset. Get proper legal advice before MythKeeper is offered as a public service.
+open licence (for example the 5e SRD under CC BY 4.0, the rules of Pathfinder 2e under the ORC licence, and the SRDs of
+Blades in the Dark, Fate and Dungeon World under CC BY 3.0), that licence and its attribution line are recorded with the
+preset. An open licence for rules doesn't include the game's name. Call of Cthulhu's fan policy excludes virtual tabletops and
+Daggerheart's licence allows only listed ones; see [rights per system](systems/README.md#rights-in-one-table). Get proper legal advice before MythKeeper is offered as a public service.
 
 ## Phase 6: Compendium & encounters ⏸ on hold
 
@@ -715,7 +724,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 |---|---|---|---|
 | ~~Game system for sheets~~ | Decided 2026-12-14: **system-agnostic** sheet engine with presets, starting with a 5th Edition fantasy preset; review other systems, then a custom builder with notes comparing it to the 5e preset. The compendium is on hold | — |
 | Hosting model | Self-hosted for your group, or a public service | Decide before X.14: a public service needs 8.x, X.12–X.15 and X.18 first | X.14, Phase 8 |
-| Paid features | Free, or free with paid storage or features | Leave out until there are users; keep quotas (X.11) configurable | X.11 |
+| Paid features | Free, or free with paid storage or features | Leave out until there are users; keep quotas (X.11) configurable. The fan licences of Savage Worlds and the World of Darkness hold only while MythKeeper is free (5.6) | X.11 |
 
 ---
 
@@ -741,8 +750,10 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 16. ✅ **5.1 sheet engine**, on `feature/sheet-engine`.
 17. ✅ **5.2 5th Edition preset** (with choosing a character's template), on `feature/5e-preset`, and
     **5.3 click to roll**, on `feature/click-to-roll`, and **5.4 play tracking**, on `feature/play-tracking`, and
-    **5.5 token link and party view**, on `feature/token-party-view`. Next: 5.6.
-18. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
+    **5.5 token link and party view**, on `feature/token-party-view`.
+18. ✅ **5.6 review of other systems**, on `feature/systems-review`: [docs/systems](systems/README.md).
+    **Next: 5.7**, one branch per preset with the engine parts it needs: 2d6 moves, ranked d20, percentile, Fate, heist crew.
+    Then 5.8 the custom sheet builder; Daggerheart, Savage Worlds style and d10 pools after it, if wanted and allowed.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
 20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
 21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
