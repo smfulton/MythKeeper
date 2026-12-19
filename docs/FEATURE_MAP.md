@@ -467,6 +467,91 @@ dice of other games (5.7).
 
 **Size:** M, one branch: `feature/click-to-roll`.
 
+### 5.4 Play tracking: details
+
+Built on `feature/play-tracking`. What goes up and down during play is changed straight on the sheet, without "Edit sheet", and a rest gives back
+what the template says. Nothing here knows 5th Edition.
+
+**In a template** (all optional)
+
+```json
+{ "key": "hp", "type": "RESOURCE", "label": "Hit points", "min": 0, "buffer": "temp_hp",
+  "amounts": { "lose": "Damage", "gain": "Heal" }, "clears": ["death_successes", "death_failures"] }
+{ "key": "temp_hp", "type": "NUMBER", "label": "Temporary hit points", "min": 0, "play": true }
+
+{ "key": "hit_dice", "type": "RESOURCE", "label": "Hit dice left", "maxFormula": "@level",
+  "roll": { "dice": "@die + @con_mod", "die": "hit_die", "label": "Hit die", "anytime": true, "when": "@hit_dice > 0",
+    "outcomes": [ { "effects": [ { "field": "hit_dice", "change": "-1" }, { "field": "hp", "change": "max(1, @total)" } ] } ] } }
+
+{ "key": "features", "type": "LIST", "label": "Features", "columns": [
+  { "key": "left", "type": "NUMBER", "label": "Uses left", "play": true, "maxColumn": "max" }, ... ] }
+
+"rests": [ { "key": "long", "label": "Long rest", "rolls": ["hit_dice"], "recover": [
+  { "field": "hp" },
+  { "field": "temp_hp", "to": "0" },
+  { "field": "exhaustion", "change": "-1" },
+  { "field": "features", "column": "left", "where": "recovers", "is": ["Short rest", "Long rest"] } ] } ]
+```
+
+- **What can be changed in play:** every `RESOURCE` and `TRACK`, and what is marked `play`: a `NUMBER`, `TEXT` or `CHECKBOX` field (set to something
+  else), a `LIST` (rows are added and removed) and a `NUMBER` column (one up or down).
+- **`buffer`** on a resource: the number that losses come out of first. **`amounts`**: type an amount and choose one of two buttons with these names;
+  without it, − and + change it by one. **`clears`**: tracks emptied when the resource rises from its minimum.
+- **A resource stops** at its minimum and maximum. One without a maximum has no upper stop, and one already above its maximum isn't pulled down.
+- **`maxColumn`**: the column of the same row that holds the most this one can be.
+- **An effect** (`recover` of a rest, `effects` of a roll) names a field and what happens to it: `to` or `change`, both formulas; with neither it goes up to its maximum.
+  In a list it names a `column`, and `where` / `is` choose the rows (capital letters don't matter).
+
+**Rolls that change the sheet.** A `roll` of 5.3 can have:
+- **`when`**: a formula; while it gives 0 there is nothing to roll, so the button is away and the server answers 409.
+- **`outcomes`**: the first one whose `when` isn't 0, or that has none, happens: its `text` goes with the roll into the chat, and its `effects` happen on the sheet. These
+  formulas can also use `@total` and `@natural` (the kept die of the first dice).
+- **`die`**: the text field that says which dice the character has ("d8", or "d8 and d10"); `@die` in `dice` is one of them, and with several the player picks.
+- **`anytime`**: can be rolled without a live session too; the result is then only on the sheet.
+
+**Two people, one sheet.** Counting sends how much to add or take ("−7"), never the new number, and the server works it out on the saved sheet, one request
+after the other: two hits at the same moment both count. If there is nothing left to take → 409, so the last spell slot can't be used twice. Setting a text,
+number or checkbox also sends what the page showed, and a row is found by what it held: if someone else changed it → 409, nothing happens and the page shows it as it is now.
+**"Edit sheet" is now as careful:** it sends what the fields held when they were read (`shown`). A field that someone else has changed since → 409, naming it;
+what was typed stays, and saving again keeps it. Current and maximum of a resource are compared apart, so a new maximum and damage don't get in each other's way.
+
+**Rests.** A button per rest at the top of the sheet. It first asks the server what would be recovered and lists it ("Hit points 12 → 40"); each line can be unticked, for
+example when the GM says so. Applying sends the list as shown: if the sheet has changed meanwhile → 409 and the new list. The page offers the rolls named in `rolls` there too.
+
+**Without a live session** all of this works: groups rest between evenings, and the GM prepares. Only the chat needs one: then a hit die is rolled by the server as always, and shown
+on the sheet alone. Death saves happen in play, so they need a live session like the other rolls; the boxes can always be ticked by hand.
+
+**Who:** the character's player and the GM, as with editing and rolling; checked on the server. Other players see public fields (conditions) change, and have no buttons. Everybody's
+open sheet follows the changes.
+
+**5th Edition (version 3 of the template)**
+
+| | |
+|---|---|
+| Hit points | Damage and Heal; temporary hit points go first. Coming back from 0 empties the death saves |
+| Death saves | Roll at 0 hit points, until three of a kind. 10 or more is a success; a 1 counts as two failures; a 20 gives back 1 hit point. The chat names the result |
+| Hit dice | Spending one rolls it + Constitution, and heals at least 1. Only when hurt |
+| Also in play | Spell and pact slots, exhaustion, inspiration, concentration, conditions with their rounds, uses of features, number of an item |
+| Short rest | Pact slots, features that recover on a "Short rest"; offers hit dice |
+| Long rest | Hit points, all slots, hit dice, one level of exhaustion, features with "Short rest", "Long rest" or "Dawn"; temporary hit points and death saves go |
+
+The two editions of the rules differ in how many hit dice a long rest returns: all of them, or half with the new field "Long rest returns only half the hit dice" ticked.
+Failures from damage at 0 hit points are ticked by hand, and concentration isn't ended by itself: the sheet can't know.
+
+**API** (all with `templateId` and `templateVersion`, as the others)
+- `POST .../sheet/play` `{field, action, amount?, value?, shown?, column?, row?}` → the sheet. `action`: `CHANGE` (`amount`), `SET` (`value`, `shown`), `ADD_ROW`, `REMOVE_ROW` (`row`).
+- `GET .../sheet/rests/{key}` → `{key, label, changes: [{field, row, label, from, to}]}`; `POST` the same with `{shown, skip}` (`skip`: places in the list) → the sheet.
+- `POST .../sheet/rolls` takes `die`, and answers `{message, label, roll, critical, sheet}`: `message` is null without a live session, `sheet` null when nothing on it changed.
+- `PATCH .../sheet` takes `shown`.
+
+**Data (V25):** version 3 of the 5th Edition template. No value of a character changes.
+
+**Left for later:** the hp of tokens and damage from the map (5.5), a rest for the whole party (with 5.5), money in play, a log of changes (5.9).
+
+**Tests:** template checks, the arithmetic, rests, two people at once, outcomes and permissions on the server; what the page offers in Vitest.
+
+**Size:** M, one branch: `feature/play-tracking`.
+
 **Systems to review in 5.6** and what each tests in the engine:
 
 | System style | What the engine must handle |
