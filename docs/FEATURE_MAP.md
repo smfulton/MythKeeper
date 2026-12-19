@@ -53,7 +53,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | # | Feature | Data model sketch | Notes |
 |---|---|---|---|
 | 2.1 | ✅ **Session log** | `game_session(id, campaign_id, number, title, played_on, summary_md, gm_notes_md, visibility)` | Markdown editor; GM-only notes hidden from players |
-| 2.2 | ✅ **NPCs** | `npc(id, campaign_id, name, title, status[ALIVE/DEAD/UNKNOWN], description, gm_notes, visibility)` | GM-authored; players see a public view. Linked to a location ✅. Still to add: portraits (after 3.2) |
+| 2.2 | ✅ **NPCs** | `npc(id, campaign_id, name, title, status[ALIVE/DEAD/UNKNOWN], description, gm_notes, visibility)` | GM-authored; players see a public view. Linked to a location ✅. Portraits ✅ (4.11) |
 | 2.3 | ✅ **Quests** | `quest(id, campaign_id, title, status[ACTIVE/COMPLETED/FAILED], reward, description, gm_notes, visibility, giver_npc_id, location_id)` | Hidden quests use `visibility = GM_ONLY` instead of a HIDDEN status. Still to add: objectives checklist, several NPCs/locations per quest |
 | 2.4 | ✅ **Visibility rule** | Shared `Visibility {PUBLIC, GM_ONLY}` + service helper | Reused by 2.1–3.x |
 | 2.5 | ✅ **Search** | Postgres full-text plus plain-text match across sessions, quests, NPCs, locations and characters; results jump to the item | Still to add: a GIN index if campaigns get large, search across all my campaigns |
@@ -82,7 +82,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.8 | ✅ **Grid & measuring** | Built on `feature/grid-measuring`; hex grids are still open. Square grid (hex later), cell size and offset fitted to the map, snapping, scale (5 ft per square), ruler, area shapes (cone, circle, line, cube), token sizes (the size column exists from 4.7) |
 | 4.9 | ✅ **Fog of war** | Built on `feature/fog-of-war`. The GM reveals and hides areas by hand; players see only revealed areas. What is in the fog stays on the server, except the picture itself, which is only covered in the browser. See the details below |
 | 4.10 | **Drawing & text on the map** | Freehand, shapes and text; GM-only or shared; clear all |
-| 4.11 | **Custom token images** | Upload a token picture (reuses 3.2) or use the character's or NPC's portrait; a border colour per group keeps the P / N / E coding |
+| 4.11 | ✅ **Custom token images** | Built on `feature/token-images`. A character or NPC has one picture that all its tokens show; enemies get one on the map, alone or as a group. The code stays on a label in the group's colour. See the details below |
 | 4.12 | **Handouts** | The GM shows an image or text to everyone or to chosen players during a session; kept in a handouts list afterwards |
 | 4.13 | **Safety tools** | Lines and veils set in session zero (shown to the table), and an anonymous X-card button in the live view that only tells the GM "someone tapped it" |
 | 4.14 | ✅ **Session chat log & recap** | Built on `feature/session-chat-log`. Read a past live session's chat and rolls from its session log entry; draft the summary from its `/pubnote` lines. See the details below |
@@ -158,6 +158,33 @@ Built on `feature/fog-of-war`. The **Fog of war** button above the map (owner an
 - **Data (V27):** `campaign_map` + fog_enabled, fog_revealed (a bitmap, 512 cells along the longer side, whatever the grid) and
   fog_version, so that pages keep the newest of two copies.
 - **Tests:** the bitmap and its shapes on both sides, and over HTTP every path above as GM, as the token's player and as another player.
+
+### 4.11 Custom token images: details
+
+Built on `feature/token-images`. A round picture on the character and NPC cards and in the live page's left panel: press it to choose one, or the
+cross beside it to take it away.
+
+- **Where a picture belongs:** to the **character** or the **NPC**, so every token of it shows it, on every map. An **enemy** token has its own.
+  "Same picture for every Goblin here" gives all enemies of that name on the map one picture together (they share one file). Enemies added later start
+  without one.
+- **Who sets it:** a character's, the player who plays it and the GMs; an NPC's and an enemy's, the GMs.
+- **What can be used:** PNG, JPEG or WebP of up to 20 MB. The page makes it at most 512 pixels long before sending it, which also leaves out where
+  and when a photo was taken. The server takes at most 2 MB and 1024 × 1024, and looks at the bytes, not at the file's name.
+- **On the map:** the middle of the picture fills the circle. The code (P1, E3) is on a label in the group's colour, never smaller than 9 pixels on screen, and
+  the border keeps the group's colour. Bloodied: the dark red border and dot as before, and a red edge over the picture. Down: grey and crossed out. Conditions,
+  lock, hidden, selected and acting now are drawn as before, over or around it. Without a picture, or while it loads, it is the plain circle.
+- **Secrets:** a token's picture is loaded through the token, and only by who may see that token now: one that is hidden, in the fog of war (except for its
+  own player) or on a map that isn't shown answers exactly like one that doesn't exist, and players aren't told when it changes. A GM-only NPC's picture can't be
+  loaded through the NPC, but a GM who shows its token shows its picture too, as with its name. The server never sends the file's name or where it is stored.
+- **Live and cached:** setting or removing one sends the tokens again to everyone who sees them. A picture never changes: a new one gets a new id, so
+  browsers keep them (privately, 7 days), and a page loads a picture that several tokens share only once.
+- **When files are deleted:** a character's or NPC's when it is replaced, removed, or the character or NPC is deleted; enemies' with their map; all of them with the
+  campaign. When the last enemy with a picture is removed or gets another one, the file is kept for a day, so the GM's undo brings the token back with it;
+  an hourly job deletes what is left.
+- **Not part of it:** choosing which part of the picture shows, a picture library, and custom colours.
+- **Data (V28):** `token_image`, and an `image_id` on `player_character`, `npc` and `map_token` (enemies only).
+- **Tests:** over HTTP, who may set and load one, every way above in which a player could learn of one, the events, and when files go; on the page, the size
+  it is sent in, the shared loading and the enemies of one name.
 
 ### 4.14 Session chat log & recap: details
 
@@ -801,7 +828,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
     needs (2d6 moves, ranked d20, percentile, Fate, heist crew), and 5.8 the custom sheet builder; Daggerheart, Savage Worlds style and
     d10 pools after it, if wanted and allowed.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
-20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`, and **4.9 fog of war**, on `feature/fog-of-war`. Then **4.11 token images, 4.12 handouts, 4.13 safety tools**.
+20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`, and **4.9 fog of war**, on `feature/fog-of-war`, and
+    **4.11 token images**, on `feature/token-images`. Then **4.12 handouts, 4.13 safety tools**.
 21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 

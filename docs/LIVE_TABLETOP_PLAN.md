@@ -72,6 +72,7 @@ Legend: ⬜ planned · 🔨 in progress · ✅ done
 | See the active map during a live session | ✅ | ✅ |
 | See maps that are not active | ✅ | ❌ |
 | Place, remove, hide, reveal, lock tokens | ✅ | ❌ |
+| Set a token's picture | ✅ | only their own character's |
 | Move tokens | any unlocked token | only their own character's token, when unlocked |
 | See hidden tokens | ✅ | ❌ never sent to them |
 | Fog of war: turn on or off, reveal and hide | ✅ and sees through it | ❌ |
@@ -200,7 +201,8 @@ Built as planned, with these decisions:
 
 Built as planned, with these decisions:
 - Colour per token was left out: the group sets the colour (players blue, NPCs amber, enemies red),
-  and the code letter means colour is never the only cue. Custom colours and images come with 4.11.
+  and the code letter means colour is never the only cue. Pictures came with 4.11 and keep
+  the code and the group's colour.
 - Players load tokens only for the map shown in the running session; between sessions and for other
   maps they get 404, and no token events. Hidden tokens are left out of loads and events; hiding one
   sends players `TOKEN_REMOVED`, revealing it sends `TOKEN_ADDED`.
@@ -314,7 +316,7 @@ These are planned in the [feature map](FEATURE_MAP.md):
 | ✅ Grid, snapping, scale, ruler, area shapes (done; square grids only) | 4.8 |
 | ✅ Fog of war (done; revealed by hand, and the picture itself is only covered in the browser) | 4.9 |
 | Drawing and text on the map | 4.10 |
-| Custom token images | 4.11 |
+| ✅ Custom token images (done; custom colours were left out) | 4.11 |
 | Handouts | 4.12 |
 | Safety tools (lines and veils, X-card) | 4.13 |
 | ✅ Past session chat log and recap (done) | 4.14 |

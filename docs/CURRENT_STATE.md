@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-19 · branch `feature/fog-of-war`_
+_Last reviewed: 2026-12-19 · branch `feature/token-images`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -32,11 +32,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0), 2 (map uploads: a GM-only Maps panel in the campaign) and 3 (the tabletop screen: party panel, shared map with pan and zoom, chat dock) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Party view (the live page's left panel: defense, hit points, summary and conditions of every character for the GM, of their own for a player, from the sheets of any system; damage, healing, conditions and a rest for the whole party) and tokens that show their character's sheet | ✅ Working |
 | Fog of war (per map, off until a GM turns it on; the GM reveals and hides with a rectangle or a brush; tokens in the fog, their turns and what a GM points at there are kept on the server, but the map picture is only covered in the player's browser) | ✅ Working (the live page's **Fog of war** button) |
+| Token pictures (one per character or NPC, shown on all its tokens and on its card; enemies get theirs on the map, alone or together; a player can load only those of tokens they may see) | ✅ Working (the round picture on the cards and in the live page's left panel) |
 | Creature sizes (Tiny to Gargantuan on characters, NPCs and enemies; their tokens start with it; the GM resizes a token and puts it back) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 524 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 174 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 542 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 181 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -198,6 +199,9 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PUT | `/campaigns/{id}/characters/{cid}/sheet/template` | The same people. `{templateId}`: another template; answers with the new sheet. The old one's values are put away and come back with it |
 | GET | `/campaigns/{id}/sheet-templates` | Any member. `[{id, name}]`, Basic (the default) first. `POST …/characters` takes one as `sheetTemplateId` |
 | DELETE | `/campaigns/{id}/characters/{cid}` | OWNER/DM, or the player who both made and plays it → **204** |
+| PUT | `/campaigns/{id}/characters/{cid}/image` | The player who claimed it, or OWNER/DM. Multipart `file`: PNG, JPEG or WebP, at most 2 MB and 1024 × 1024, else 400. Answers with the character; its `imageId` is new each time, null without a picture. Its tokens are sent again (TOKEN_UPDATED) |
+| DELETE | `/campaigns/{id}/characters/{cid}/image` | The same people; takes it away and answers with the character |
+| GET | `/campaigns/{id}/characters/{cid}/image/{imageId}` | Members. The picture, `nosniff`, cached privately for 7 days; one it no longer has → 404. Fetch it with the token as a blob |
 | POST | `/campaigns/{id}/characters/{cid}/claim` | Player. **200**: it is theirs; **202**: waits for the GM. Taken, reserved for someone else, already asked for, over the limit or locked → 409 |
 | POST | `/campaigns/{id}/characters/{cid}/release` | The player who claimed it (locked → 409) or OWNER/DM. Also withdraws the caller's own waiting claim |
 | PUT | `/campaigns/{id}/characters/{cid}/owner` | OWNER/DM; `{username}`, or null for nobody. Ignores the limit |
@@ -216,6 +220,8 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | GET | `/campaigns/{id}/npcs/{nid}` | A GM_ONLY NPC → 404 for players |
 | PUT | `/campaigns/{id}/npcs/{nid}` | OWNER/DM; a null status, creatureSize or visibility keeps the current value |
 | DELETE | `/campaigns/{id}/npcs/{nid}` | OWNER/DM → **204** |
+| PUT, DELETE | `/campaigns/{id}/npcs/{nid}/image` | OWNER/DM; as for a character, answers with the NPC |
+| GET | `/campaigns/{id}/npcs/{nid}/image/{imageId}` | As for a character; a GM_ONLY NPC → 404 for players |
 | GET | `/campaigns/{id}/locations` | Alphabetical flat list with `parentId` (the client builds the tree) and visible `npcs` per location |
 | POST | `/campaigns/{id}/locations` | OWNER/DM → **201**; `{name, parentId?, type?, description?, gmNotes?, visibility?}` (defaults OTHER / PUBLIC). Parent must be in the same campaign → else 400 |
 | GET | `/campaigns/{id}/locations/{lid}` | A GM_ONLY location → 404 for players |
@@ -247,7 +253,10 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PATCH | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | GM: `{name (enemies), hidden, locked, creatureSize, size, rotation, hp, maxHp, clearHp, conditions, initiative (-1000..1000), clearInitiative}`; a player: `conditions` on their own token only. HP or conditions that the character's sheet keeps → 400: change them with `…/sheet/play`. `size` left out is the usual one for the name; GARGANTUAN takes 4, 5 or 6; a number that doesn't fit the name → 400 |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | OWNER/DM → **204** |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **204**; clears the map and restarts numbering |
-| POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo); a number in use or never given out → 409 |
+| POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo), and with an enemy's picture (`imageId`) if it still exists, which is a day after the last enemy with it went; a number in use or never given out → 409 |
+| PUT | `/campaigns/{id}/maps/{mid}/tokens/image` | OWNER/DM. Multipart `file` (PNG, JPEG or WebP, at most 2 MB and 1024 × 1024) and `tokenIds` (1 to 100, enemies only, else 400): they get this one picture together. Answers with the tokens and sends TOKEN_UPDATED to who may see them |
+| DELETE | `/campaigns/{id}/maps/{mid}/tokens/image?tokenIds=` | OWNER/DM; takes theirs away |
+| GET | `/campaigns/{id}/maps/{mid}/tokens/{tid}/image/{imageId}` | A token's picture, also a character's or NPC's (the token's `imageId`). Who may see the token; for a player, one that is hidden, in the fog or on a map that isn't shown → the same 404 as a missing one |
 | GET | `/campaigns/{id}/maps/{mid}/combat` | `{mapId, round (0 = none), turnTokenId}`. Players: only the shown map (else 404); `turnTokenId` is null while a token that this player can't see (hidden, or in the fog) acts |
 | POST | `/campaigns/{id}/maps/{mid}/combat/roll` | `{tokenIds, dice}`: rolls for each token; without `dice` a character's token rolls what its sheet says and the others 1d20. A player: own character, once (then 409). 409 when the campaign has initiative off |
 | POST | `/campaigns/{id}/maps/{mid}/combat/start`, `/previous` | OWNER/DM. Start needs at least one score (else 409) |
@@ -316,6 +325,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V25 | `sheet_template` | Version 3 of `fifth-edition`: what is counted during play, short and long rests, what death saves and hit dice do, and the field `half_hit_dice`. No values change |
 | V26 | `sheet_template`, `player_character` | Version 4 of `fifth-edition`: the role `conditions`. Hit points and conditions that only a character's token had were copied to its 5th Edition sheet; map_token's own hp, max_hp and conditions stay, unused while the sheet has those roles |
 | V27 | `campaign_map` | + fog_enabled (false), fog_revealed (bitmap of the revealed cells, 512 along the longer side; NULL = nothing), fog_version |
+| V28 | `token_image`, `player_character`, `npc`, `map_token` | Pictures of tokens: public_id, campaign, storage_key, content_type, size_bytes, released_at (when the last enemy with it went; deleted a day later). + image_id on the other three (SET NULL; map_token's for enemies only) |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |
 | V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |
@@ -343,7 +353,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 3. `cd backend && ./mvnw spring-boot:run` → http://localhost:8080/api/health
 4. `cd frontend && npm install && npm run dev` → http://localhost:5173
    (set `VITE_API_URL` in `frontend/.env.local` to point the UI at another API).
-5. Uploaded map images go to `backend/uploads/` (gitignored; `app.storage.dir` changes it).
+5. Uploaded maps and token pictures go to `backend/uploads/` (gitignored; `app.storage.dir` changes it).
 6. Tests: `./mvnw test`. **The context-load test needs the local Postgres running.**
 
 ---
