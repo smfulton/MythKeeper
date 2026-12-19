@@ -1,4 +1,4 @@
-import type { MapGrid } from "../../maps/types/map";
+import type { MapFog, MapGrid } from "../../maps/types/map";
 import type { CombatResponse, MapTokenResponse } from "../../maps/tokens/token";
 
 export type LiveMessageKind = "CHAT" | "EMOTE" | "ROLL" | "PRIVATE_NOTE" | "PUBLIC_NOTE" | "DM_NOTE" | "SYSTEM";
@@ -78,6 +78,7 @@ export interface LiveMapResponse {
     width: number;
     height: number;
     grid: MapGrid | null;
+    fog: MapFog;
 }
 
 export type MeasureShape = "RULER" | "CONE" | "CIRCLE" | "LINE" | "CUBE";
@@ -119,9 +120,9 @@ export interface LiveEvent {
     /**
      * MAP_CHANGED carries the session with its new activeMap (which may be null). Token events
      * carry mapId and the tokens as this user may see them; TOKEN_REMOVED carries removedTokenIds
-     * (deleted, or just hidden from players). CHARACTERS_CHANGED carries nothing: load them again.
+     * (deleted, just hidden from players, or now in the fog). CHARACTERS_CHANGED carries nothing: load them again.
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "CHARACTERS_CHANGED" | "PING" | "VIEW" | "MEASURE";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "CHARACTERS_CHANGED" | "PING" | "VIEW" | "MEASURE";
     campaignId: string;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
@@ -130,6 +131,8 @@ export interface LiveEvent {
     removedTokenIds?: string[];
     /** COMBAT_CHANGED: the round and whose turn it is. */
     combat?: CombatResponse;
+    /** FOG_CHANGED: the fog of war of the map mapId. */
+    fog?: MapFog;
     /** PING and VIEW: a point on a map (fractions 0..1); VIEW also has zoom (a multiple of "fit"). */
     signal?: LiveSignal;
 }
@@ -145,6 +148,8 @@ export interface LiveSignal {
     shape?: MeasureShape;
     toX?: number;
     toY?: number;
+    /** Players see this map but did not get this: it is about something in the fog. */
+    gmOnly?: boolean;
 }
 
 /** A measurement on screen, with a key to tell repeats apart. */

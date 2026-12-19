@@ -1,6 +1,6 @@
 import { api } from "../../../../api/client";
 
-import type { CampaignMapResponse, MapGrid, UpdateMapRequest } from "../types/map";
+import type { CampaignMapResponse, FogStroke, MapFog, MapGrid, UpdateMapRequest } from "../types/map";
 
 const base = (campaignId: string) => `/v1/campaigns/${campaignId}/maps`;
 
@@ -50,6 +50,20 @@ export async function updateMap(
 export async function setMapGrid(campaignId: string, mapId: string, grid: MapGrid | null): Promise<CampaignMapResponse> {
     const url = `${base(campaignId)}/${mapId}/grid`;
     return (grid ? await api.put<CampaignMapResponse>(url, grid) : await api.delete<CampaignMapResponse>(url)).data;
+}
+
+/** Turns the map's fog of war on or off. */
+export async function setMapFog(campaignId: string, mapId: string, enabled: boolean): Promise<MapFog> {
+    return (await api.put<MapFog>(`${base(campaignId)}/${mapId}/fog`, { enabled })).data;
+}
+
+export async function paintMapFog(campaignId: string, mapId: string, stroke: FogStroke): Promise<MapFog> {
+    return (await api.post<MapFog>(`${base(campaignId)}/${mapId}/fog/paint`, stroke)).data;
+}
+
+/** Reveals or hides the whole map. */
+export async function fillMapFog(campaignId: string, mapId: string, reveal: boolean): Promise<MapFog> {
+    return (await api.post<MapFog>(`${base(campaignId)}/${mapId}/fog/fill`, { reveal })).data;
 }
 
 export async function deleteMap(campaignId: string, mapId: string): Promise<void> {

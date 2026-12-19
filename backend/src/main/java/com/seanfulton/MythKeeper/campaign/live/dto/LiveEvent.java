@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.campaign.live.dto;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.seanfulton.MythKeeper.campaign.map.fog.MapFog;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.CombatResponse;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
 
@@ -10,8 +11,9 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
  * Pushed over the WebSocket. STARTED, ENDED and MAP_CHANGED carry the session (MAP_CHANGED: its new
  * activeMap, which may be null); MESSAGE carries one message. Token events carry the map and the
  * tokens as this reader may see them (TOKEN_ADDED, TOKEN_MOVED, TOKEN_UPDATED) or the ids that are
- * gone for this reader (TOKEN_REMOVED: deleted, or hidden from players).
+ * gone for this reader (TOKEN_REMOVED: deleted, hidden from players, or in the fog).
  * COMBAT_CHANGED carries the round and whose turn it is, as this reader may see it.
+ * FOG_CHANGED carries the map's new fog of war.
  * PING, VIEW and MEASURE carry a signal (a point on a map, not stored).
  * Table events go to /topic/campaigns/{id}/live, everything else to each allowed user's /user/queue/live.
  */
@@ -25,27 +27,32 @@ public record LiveEvent(
         List<MapTokenResponse> tokens,
         List<String> removedTokenIds,
         LiveSignal signal,
-        CombatResponse combat
+        CombatResponse combat,
+        MapFog fog
 ) {
 
     public LiveEvent(Type type, String campaignId, LiveSessionResponse session, LiveMessageResponse message) {
-        this(type, campaignId, session, message, null, null, null, null, null);
+        this(type, campaignId, session, message, null, null, null, null, null, null);
     }
 
     public static LiveEvent tokens(Type type, String campaignId, String mapId, List<MapTokenResponse> tokens) {
-        return new LiveEvent(type, campaignId, null, null, mapId, tokens, null, null, null);
+        return new LiveEvent(type, campaignId, null, null, mapId, tokens, null, null, null, null);
     }
 
     public static LiveEvent removed(String campaignId, String mapId, List<String> ids) {
-        return new LiveEvent(Type.TOKEN_REMOVED, campaignId, null, null, mapId, null, ids, null, null);
+        return new LiveEvent(Type.TOKEN_REMOVED, campaignId, null, null, mapId, null, ids, null, null, null);
     }
 
     public static LiveEvent signal(Type type, String campaignId, LiveSignal signal) {
-        return new LiveEvent(type, campaignId, null, null, signal.mapId(), null, null, signal, null);
+        return new LiveEvent(type, campaignId, null, null, signal.mapId(), null, null, signal, null, null);
     }
 
     public static LiveEvent combat(String campaignId, CombatResponse combat) {
-        return new LiveEvent(Type.COMBAT_CHANGED, campaignId, null, null, combat.mapId(), null, null, null, combat);
+        return new LiveEvent(Type.COMBAT_CHANGED, campaignId, null, null, combat.mapId(), null, null, null, combat, null);
+    }
+
+    public static LiveEvent fog(String campaignId, String mapId, MapFog fog) {
+        return new LiveEvent(Type.FOG_CHANGED, campaignId, null, null, mapId, null, null, null, null, fog);
     }
 
     public enum Type {
@@ -59,6 +66,8 @@ public record LiveEvent(
         TOKEN_REMOVED,
         /** Combat started or ended, or the turn moved on. */
         COMBAT_CHANGED,
+        /** The fog of war on a map was turned on or off, or areas were revealed or hidden. */
+        FOG_CHANGED,
         /** The campaign's characters changed (claimed, released, edited, ...): load them again. */
         CHARACTERS_CHANGED,
         PING,

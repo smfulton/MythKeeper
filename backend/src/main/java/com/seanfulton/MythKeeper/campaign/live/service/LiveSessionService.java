@@ -25,6 +25,7 @@ import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMapResponse;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+import com.seanfulton.MythKeeper.campaign.map.fog.MapFog;
 import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMessageResponse;
@@ -301,6 +302,19 @@ public class LiveSessionService {
                     publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED,
                             map.getCampaign().getPublicId(), toResponse(session), null)));
                 });
+    }
+
+    /** Called after a map's fog of war changed: everyone looking at it draws it again, or only the GMs if it isn't shown. */
+    @Transactional
+    public void fogChanged(CampaignMap map, MapFog fog) {
+        Campaign campaign = map.getCampaign();
+        LiveEvent event = LiveEvent.fog(campaign.getPublicId(), map.getPublicId(), fog);
+        publish(isShownToTable(campaign, map.getId())
+                ? LiveDelivery.toTable(event)
+                : LiveDelivery.toUsers(event, memberRepository.findByCampaignOrderByJoinedAtAsc(campaign).stream()
+                        .filter(member -> Visibility.isGameMaster(member.getRole()))
+                        .map(member -> member.getUser().getUsername())
+                        .collect(Collectors.toSet())));
     }
 
     /** Called after a map's grid changed: if the table is looking at it, every page redraws it. */
@@ -660,7 +674,7 @@ public class LiveSessionService {
                 startedBy == null ? null : name(startedBy),
                 session.getStartedAt(),
                 session.getEndedAt(),
-                map == null ? null : new LiveMapResponse(map.getPublicId(), map.getName(), map.getWidth(), map.getHeight(), MapGrid.of(map))
+                map == null ? null : new LiveMapResponse(map.getPublicId(), map.getName(), map.getWidth(), map.getHeight(), MapGrid.of(map), MapFog.of(map))
         );
     }
 

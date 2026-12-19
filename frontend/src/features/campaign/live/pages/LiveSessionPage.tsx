@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Circle, Cone, Grid3x3, Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
+import { Box, Circle, Cloud, CloudFog, Cone, Grid3x3, Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
@@ -11,8 +11,8 @@ import type { PartyMember } from "../../characters/sheet/types/party";
 import type { SheetPlayAction } from "../../characters/sheet/types/sheet";
 import type { PlayerCharacterResponse } from "../../characters/types/character";
 import { useMapImage } from "../../maps/hooks/useMapImage";
-import { getMaps, setMapGrid } from "../../maps/services/mapApi";
-import type { CampaignMapResponse, MapGrid } from "../../maps/types/map";
+import { fillMapFog, getMaps, paintMapFog, setMapFog, setMapGrid } from "../../maps/services/mapApi";
+import type { CampaignMapResponse, MapFog, MapGrid } from "../../maps/types/map";
 import { TOKEN_DRAG_TYPE, type CombatResponse, type MapTokenResponse, type TokenDragData, type TokenMove, type UpdateTokenRequest } from "../../maps/tokens/token";
 import { addTokens, getTokens, moveTokens, removeToken, restoreToken, updateToken } from "../../maps/tokens/tokenApi";
 import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startCombat } from "../../maps/tokens/combatApi";
@@ -30,6 +30,9 @@ import MapPicker from "../components/table/MapPicker";
 import MapViewer, { type MapBox, type MapViewerHandle } from "../components/table/MapViewer";
 import MeasureLayer from "../components/table/MeasureLayer";
 import PingLayer from "../components/table/PingLayer";
+import FogLayer from "../components/table/FogLayer";
+import FogPaintLayer from "../components/table/FogPaintLayer";
+import FogPanel, { type FogTool } from "../components/table/FogPanel";
 import TablePanel from "../components/table/TablePanel";
 import TokenLayer from "../components/table/TokenLayer";
 import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
@@ -38,6 +41,7 @@ import { useStoredFlag } from "../utils/storage";
 import { useCurrentSlug } from "../../hooks/useCurrentSlug";
 import { campaignPath, sheetPath } from "../../utils/campaignPaths";
 import { squaresOf, type CreatureSize } from "../../types/creatureSize";
+import { newerFog } from "../utils/fog";
 import { gridFromBox, snapCentre, snapResized, type MapPoint } from "../utils/grid";
 import { mergeMessages as merge, nextTokenId, nudge, nudgeOnGrid, placeTokens, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
 import type {
@@ -145,6 +149,9 @@ export default function LiveSessionPage() {
     const [tool, setTool] = useState<MeasureShape | null>(null);
     /** GM: the grid being set up, tagged with its map. */
     const [gridDraft, setGridDraft] = useState<{ mapId: string; grid: MapGrid } | null>(null);
+    /** GM: the fog tools, open for this map. */
+    const [fogPanel, setFogPanel] = useState<string | null>(null);
+    const [fogTool, setFogTool] = useState<FogTool>({ shape: "RECTANGLE", reveal: true, radius: 0.04 });
     const [fitting, setFitting] = useState(false);
     const [fitCount, setFitCount] = useState(3);
     const pingKey = useRef(0);
@@ -217,7 +224,7 @@ export default function LiveSessionPage() {
     const activeMap = session?.activeMap ?? null;
     const previewMap = preview == null ? null : maps.find(map => map.id === preview) ?? null;
     const viewedMap: LiveMapResponse | null = isGm && preview !== undefined
-        ? (previewMap && { id: previewMap.id, name: previewMap.name, width: previewMap.width, height: previewMap.height, grid: previewMap.grid })
+        ? (previewMap && { id: previewMap.id, name: previewMap.name, width: previewMap.width, height: previewMap.height, grid: previewMap.grid, fog: previewMap.fog })
         : activeMap;
     const viewedId = viewedMap?.id ?? null;
     const image = useMapImage(campaignId, viewedId);
@@ -255,12 +262,24 @@ export default function LiveSessionPage() {
     const canShareView = isGm && !!session && !!activeMap && viewedId === activeMap.id;
     const draft = gridDraft && gridDraft.mapId === viewedId ? gridDraft.grid : null;
     const grid = draft ?? viewedMap?.grid ?? null;
-    const activeTool = grid && !draft ? tool : null;
+    const fogOpen = isGm && !draft && viewedId != null && fogPanel === viewedId;
+    const fogShape = fogOpen && viewedMap?.fog.enabled ? fogTool.shape : null;
+    const activeTool = grid && !draft && !fogOpen ? tool : null;
     const visiblePings = pings.filter(p => p.mapId === viewedId);
     const visibleSelection = new Set((tokens ?? []).filter(token => selected.has(token.id)).map(token => token.id));
 
     function applyTokens(mapId: string, change: (tokens: MapTokenResponse[]) => MapTokenResponse[]) {
         setTokenState(current => current && current.mapId === mapId ? { mapId, tokens: change(current.tokens) } : current);
+    }
+
+    function applyFog(mapId: string, fog: MapFog) {
+        setMaps(current => current.map(map => map.id === mapId ? { ...map, fog: newerFog(map.fog, fog) } : map));
+        setState(current => {
+            const shown = current?.session?.activeMap;
+            return current?.session && shown?.id === mapId
+                ? { ...current, session: { ...current.session, activeMap: { ...shown, fog: newerFog(shown.fog, fog) } } }
+                : current;
+        });
     }
 
     function handleEvent(event: LiveEvent) {
@@ -271,10 +290,22 @@ export default function LiveSessionPage() {
                 : current);
         } else if (event.type === "MAP_CHANGED" && event.session) {
             const changed = event.session;
-            setState(current => current?.session?.id === changed.id ? { ...current, session: changed } : current);
             const shownMap = changed.activeMap;
+            setState(current => {
+                if (current?.session?.id !== changed.id) {
+                    return current;
+                }
+                const before = current.session.activeMap;
+                return {
+                    ...current,
+                    session: shownMap && before?.id === shownMap.id
+                        ? { ...changed, activeMap: { ...shownMap, fog: newerFog(before.fog, shownMap.fog) } }
+                        : changed
+                };
+            });
             if (shownMap) {
-                setMaps(current => current.map(map => map.id === shownMap.id ? { ...map, grid: shownMap.grid } : map));
+                setMaps(current => current.map(map => map.id === shownMap.id
+                    ? { ...map, grid: shownMap.grid, fog: newerFog(map.fog, shownMap.fog) } : map));
             }
             // A GM previewing the map that is now shown goes back to following the table.
             setPreview(current => (current === (changed.activeMap?.id ?? null) ? undefined : current));
@@ -300,6 +331,8 @@ export default function LiveSessionPage() {
             if (changed.mapId === viewedIdRef.current) {
                 setCombatState(changed);
             }
+        } else if (event.type === "FOG_CHANGED" && event.mapId != null && event.fog) {
+            applyFog(event.mapId, event.fog);
         } else if (event.type === "TOKEN_REMOVED" && event.mapId != null) {
             const gone = new Set(event.removedTokenIds ?? []);
             applyTokens(event.mapId, list => list.filter(token => !gone.has(token.id)));
@@ -351,7 +384,33 @@ export default function LiveSessionPage() {
         }
     }
 
+    /** A change of the fog of the map on screen; its answer and its live event carry the same. */
+    async function changeFog(change: (mapId: string) => Promise<MapFog>) {
+        if (viewedId == null) {
+            return;
+        }
+        setActionError("");
+        try {
+            applyFog(viewedId, await change(viewedId));
+        } catch (err) {
+            fail(err, "Could not change the fog.");
+        }
+    }
+
+    async function handleFog(change: (mapId: string) => Promise<MapFog>) {
+        setBusy(true);
+        await changeFog(change);
+        setBusy(false);
+    }
+
+    function toggleFogPanel() {
+        setGridDraft(null);
+        setFitting(false);
+        setFogPanel(fogOpen ? null : viewedId);
+    }
+
     function toggleGridPanel() {
+        setFogPanel(null);
         setFitting(false);
         setGridDraft(draft || !viewedMap ? null : {
             mapId: viewedMap.id,
@@ -654,11 +713,15 @@ export default function LiveSessionPage() {
                 void handleShareView();
             } else if (key === "[") {
                 setPanelCollapsed(collapsed => !collapsed);
-            } else if (key === "m" && grid && !draft) {
+            } else if (key === "m" && grid && !draft && !fogOpen) {
                 setTool(current => current === "RULER" ? null : "RULER");
             } else if (key === "escape") {
                 if (activeTool) {
                     setTool(null);
+                } else if (fogShape) {
+                    setFogTool(current => ({ ...current, shape: null }));
+                } else if (fogOpen) {
+                    setFogPanel(null);
                 } else {
                     setSelected(new Set());
                 }
@@ -840,6 +903,18 @@ export default function LiveSessionPage() {
                                     <Grid3x3 size={16} />
                                 </button>
                             )}
+                            {isGm && (
+                                <button
+                                    type="button"
+                                    onClick={toggleFogPanel}
+                                    aria-pressed={fogOpen}
+                                    aria-label="Fog of war"
+                                    title={viewedMap.fog.enabled ? "Fog of war (on)" : "Fog of war"}
+                                    className={`${toolButton} ${fogOpen ? "ring-2 ring-indigo-500" : ""}`}
+                                >
+                                    {viewedMap.fog.enabled ? <CloudFog size={16} /> : <Cloud size={16} />}
+                                </button>
+                            )}
                             {canShareView && (
                                 <button
                                     type="button"
@@ -945,7 +1020,7 @@ export default function LiveSessionPage() {
                         </div>
                     )}
 
-                    {viewedMap?.grid && !draft && (
+                    {viewedMap?.grid && !draft && !fogOpen && (
                         <div role="toolbar" aria-label="Measuring tools" className="absolute left-2 top-2 z-20 flex flex-col gap-1">
                             {MEASURE_TOOLS.map(({ shape, label, icon: Icon }) => (
                                 <button
@@ -979,6 +1054,18 @@ export default function LiveSessionPage() {
                         />
                     )}
 
+                    {fogOpen && viewedMap && (
+                        <FogPanel
+                            enabled={viewedMap.fog.enabled}
+                            tool={fogTool}
+                            onTool={setFogTool}
+                            busy={busy}
+                            onEnable={enabled => void handleFog(mapId => setMapFog(campaignId, mapId, enabled))}
+                            onFill={reveal => void handleFog(mapId => fillMapFog(campaignId, mapId, reveal))}
+                            onClose={toggleFogPanel}
+                        />
+                    )}
+
                     {viewNotice && (
                         <div className="pointer-events-none absolute left-1/2 top-10 z-10 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-1 text-xs font-medium text-white shadow" role="status">
                             {viewNotice}
@@ -999,8 +1086,13 @@ export default function LiveSessionPage() {
                             onDropData={isGm ? handleDrop : undefined}
                             onLongPress={session || isGm ? (fx, fy) => void handlePing(fx, fy) : undefined}
                             dropType={TOKEN_DRAG_TYPE}
-                            overlay={scale => tokens && (
+                            overlay={scale => (
                                 <>
+                                {/* Not only once the tokens are here: the fog covers the picture from the start. */}
+                                {viewedMap.fog.enabled && (
+                                    <FogLayer fog={viewedMap.fog} width={viewedMap.width} height={viewedMap.height} seeThrough={isGm} />
+                                )}
+                                {tokens && <>
                                 {grid && (grid.visible || draft) && (
                                     <GridLayer grid={grid} width={viewedMap.width} height={viewedMap.height} scale={scale} />
                                 )}
@@ -1045,7 +1137,21 @@ export default function LiveSessionPage() {
                                         }}
                                     />
                                 )}
+                                {fogShape && (
+                                    <FogPaintLayer
+                                        key={fogShape}
+                                        tool={fogShape}
+                                        reveal={fogTool.reveal}
+                                        radius={fogTool.radius}
+                                        grid={grid}
+                                        width={viewedMap.width}
+                                        height={viewedMap.height}
+                                        scale={scale}
+                                        onPaint={stroke => changeFog(mapId => paintMapFog(campaignId, mapId, stroke))}
+                                    />
+                                )}
                                 <PingLayer pings={visiblePings} width={viewedMap.width} height={viewedMap.height} scale={scale} />
+                                </>}
                                 </>
                             )}
                         />

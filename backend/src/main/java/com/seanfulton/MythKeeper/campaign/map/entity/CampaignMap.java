@@ -105,6 +105,17 @@ public class CampaignMap extends PublicEntity {
     @Column(nullable = false, length = 10)
     private GridDiagonals gridDiagonals = GridDiagonals.EQUAL;
 
+    /** Fog of war: players see only what is revealed. Off until a GM turns it on. */
+    @Column(nullable = false)
+    private boolean fogEnabled;
+
+    /** The revealed cells (see FogMask); null when nothing is. */
+    private byte[] fogRevealed;
+
+    /** Grows with every change of the fog. */
+    @Column(nullable = false)
+    private long fogVersion;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

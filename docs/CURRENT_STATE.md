@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-19 · branch `feature/session-chat-log`_
+_Last reviewed: 2026-12-19 · branch `feature/fog-of-war`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -31,11 +31,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Live session (`/c/{id}/{name}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
 | Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0), 2 (map uploads: a GM-only Maps panel in the campaign) and 3 (the tabletop screen: party panel, shared map with pan and zoom, chat dock) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Party view (the live page's left panel: defense, hit points, summary and conditions of every character for the GM, of their own for a player, from the sheets of any system; damage, healing, conditions and a rest for the whole party) and tokens that show their character's sheet | ✅ Working |
+| Fog of war (per map, off until a GM turns it on; the GM reveals and hides with a rectangle or a brush; tokens in the fog, their turns and what a GM points at there are kept on the server, but the map picture is only covered in the player's browser) | ✅ Working (the live page's **Fog of war** button) |
 | Creature sizes (Tiny to Gargantuan on characters, NPCs and enemies; their tokens start with it; the GM resizes a token and puts it back) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 503 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 169 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 524 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 174 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -228,7 +229,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | GET | `/campaigns/{id}/maps` | OWNER/DM: every map, by name. Players get `[]` (they see only the map shown live) |
 | POST | `/campaigns/{id}/maps` | OWNER/DM → **201**; multipart `file` (PNG, JPEG or WebP by its bytes; ≤15 MB → else **413**; ≤8192 × 8192), optional `name` (default: the file name) and `locationId` (same campaign, else 400) |
 | GET | `/campaigns/{id}/maps/{mid}` | OWNER/DM; players only while it is the shown map of the running live session, else 404 |
-| GET | `/campaigns/{id}/maps/{mid}/image` | As above. The picture, `nosniff`, cached privately for 7 days. Fetch it with the token as a blob |
+| GET | `/campaigns/{id}/maps/{mid}/image` | As above. The picture, `nosniff`, cached privately for 7 days. Always the whole picture, also under fog of war: the player's page covers the hidden parts. Fetch it with the token as a blob |
 | PUT | `/campaigns/{id}/maps/{mid}` | OWNER/DM; `{name, locationId}` (null clears the location) |
 | DELETE | `/campaigns/{id}/maps/{mid}` | OWNER/DM → **204**; if it is the shown map, it is taken down for everyone first (MAP_CHANGED); the file is deleted after the commit |
 | GET | `/campaigns/{id}/live` | Member. `{session, messages}`: the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
@@ -237,20 +238,23 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text, speakAs?}` (≤2000). `speakAs` is `{kind: USER\|CHARACTER\|NPC, id}`: your own character, or (OWNER/DM) an NPC; else 403. Not running → 409. See the command table below |
 | PUT | `/campaigns/{id}/maps/{mid}/grid` | OWNER/DM; `{cell (8..2048), offsetX, offsetY, visible, snap, distance, unit, diagonals: EQUAL\|ALTERNATE\|EXACT}`, sizes in pixels of the picture. Returns the map (its `grid` is null without one; the live `activeMap` has it too). Sends MAP_CHANGED when the map is shown. Snapping happens in the page; the server takes any place |
 | DELETE | `/campaigns/{id}/maps/{mid}/grid` | OWNER/DM; takes the grid away and returns the map |
-| GET | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM: all. Players: only for the shown map of the running session (else 404), without hidden tokens; HP only on their own character. A character's token shows the hit points and conditions of its sheet if the template has those roles. Each has `creatureSize`, `size` (5 ft squares along a side, 0.5 to 6; the page scales it to the grid's `distance` and `unit`) and, for the GM only, `normalSize` (the character's or NPC's own size, or the one an enemy was added with) |
+| PUT | `/campaigns/{id}/maps/{mid}/fog` | OWNER/DM; `{enabled}` turns the fog of war on (all hidden the first time) or off (what was revealed is kept). Returns the fog, as the map and the live `activeMap` carry it: `{enabled, cols, rows, revealed, version}`; `revealed` is a Base64 bitmap, null while off. Sends FOG_CHANGED to the table, or only to GMs while the map isn't shown, and TOKEN_ADDED / TOKEN_REMOVED to players for tokens that come out of the fog or are now in it |
+| POST | `/campaigns/{id}/maps/{mid}/fog/paint` | OWNER/DM; `{reveal, shape: RECTANGLE\|BRUSH, points: [{x, y}], radius?}`: two corners, or 1 to 500 points and a radius (a fraction of the width). 409 while the fog is off. Returns and sends the same |
+| POST | `/campaigns/{id}/maps/{mid}/fog/fill` | OWNER/DM; `{reveal}`: the whole map. The same otherwise |
+| GET | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM: all. Players: only for the shown map of the running session (else 404), without hidden tokens and without those in the fog of war, except their own character's; HP only on their own character. A character's token shows the hit points and conditions of its sheet if the template has those roles. Each has `creatureSize`, `size` (5 ft squares along a side, 0.5 to 6; the page scales it to the grid's `distance` and `unit`) and, for the GM only, `normalSize` (the character's or NPC's own size, or the one an enemy was added with) |
 | POST | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **201**; `{kind, characterId \| npcId \| name, count (enemies, 1–20), x, y, maxHp, hp, hidden, creatureSize (enemies; default MEDIUM)}`. Characters and NPCs bring their own size. Numbers P1, N1, E1… per map; a character or NPC already on the map → 409 |
-| PUT | `/campaigns/{id}/maps/{mid}/tokens/positions` | `{moves: [{id, x, y, version}]}` (≤100). GM: any unlocked token; player: own unhidden character token on the shown map. Locked → 409 |
+| PUT | `/campaigns/{id}/maps/{mid}/tokens/positions` | `{moves: [{id, x, y, version}]}` (≤100). GM: any unlocked token; player: own unhidden character token on the shown map; any token they can't see → 404. Locked → 409 |
 | PATCH | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | GM: `{name (enemies), hidden, locked, creatureSize, size, rotation, hp, maxHp, clearHp, conditions, initiative (-1000..1000), clearInitiative}`; a player: `conditions` on their own token only. HP or conditions that the character's sheet keeps → 400: change them with `…/sheet/play`. `size` left out is the usual one for the name; GARGANTUAN takes 4, 5 or 6; a number that doesn't fit the name → 400 |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens/{tid}` | OWNER/DM → **204** |
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **204**; clears the map and restarts numbering |
 | POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo); a number in use or never given out → 409 |
-| GET | `/campaigns/{id}/maps/{mid}/combat` | `{mapId, round (0 = none), turnTokenId}`. Players: only the shown map (else 404); `turnTokenId` is null while a hidden token acts |
+| GET | `/campaigns/{id}/maps/{mid}/combat` | `{mapId, round (0 = none), turnTokenId}`. Players: only the shown map (else 404); `turnTokenId` is null while a token that this player can't see (hidden, or in the fog) acts |
 | POST | `/campaigns/{id}/maps/{mid}/combat/roll` | `{tokenIds, dice}`: rolls for each token; without `dice` a character's token rolls what its sheet says and the others 1d20. A player: own character, once (then 409). 409 when the campaign has initiative off |
 | POST | `/campaigns/{id}/maps/{mid}/combat/start`, `/previous` | OWNER/DM. Start needs at least one score (else 409) |
 | POST | `/campaigns/{id}/maps/{mid}/combat/next` | `{turnTokenId}` ends that turn; GM or the acting character's player (else 403); 409 if the turn has already moved on. Conditions written "Poisoned (3)" lose a round when their token's turn ends, on the sheet if that keeps them |
 | DELETE | `/campaigns/{id}/maps/{mid}/combat` | OWNER/DM → **204**; ends combat and clears every score |
-| POST | `/campaigns/{id}/live/measure` | Members → **204**; `{mapId, shape: RULER\|CONE\|CIRCLE\|LINE\|CUBE, x, y, toX, toY}`. Same audience, rules and rate limit as a ping; sends MEASURE. Not stored. The page starts a shape exactly where the pointer went down and never snaps it; Shift rounds its length to whole squares |
-| POST | `/campaigns/{id}/live/ping` | Members → **204**; `{mapId, x, y}` (fractions 0..1). The shown map pings the table (PING); a GM's other map pings GMs only; a player on any other map → 404. 5 per 3 s per user, then **429**. Not stored |
+| POST | `/campaigns/{id}/live/measure` | Members → **204**; `{mapId, shape: RULER\|CONE\|CIRCLE\|LINE\|CUBE, x, y, toX, toY}`. Same audience, rules and rate limit as a ping (a GM's that starts or ends in the fog goes only to GMs); sends MEASURE. Not stored. The page starts a shape exactly where the pointer went down and never snaps it; Shift rounds its length to whole squares |
+| POST | `/campaigns/{id}/live/ping` | Members → **204**; `{mapId, x, y}` (fractions 0..1). The shown map pings the table (PING); a GM's other map pings GMs only, and so does a GM's ping in the fog of war (`gmOnly`); a player on any other map → 404. 5 per 3 s per user, then **429**. Not stored |
 | POST | `/campaigns/{id}/live/view` | OWNER/DM → **204**; `{mapId, x, y, zoom}` ("look here"; zoom 0.25–32 × fit). Only for the shown map (else 409). Sends VIEW to the table. 2 per second. Not stored |
 | PUT | `/campaigns/{id}/live/map` | OWNER/DM; `{mapId}` shows that map to the table, `null` puts it away. Sends MAP_CHANGED and a chat line (not when nothing changes). Not running → 409; a map from elsewhere → 400. The session (in GET `/live` and every session event) carries `activeMap: {id, name, width, height}` |
 | GET | `/campaigns/{id}/live/speakers` | Member. Who I may speak as: myself, my characters here, and (OWNER/DM) every NPC |
@@ -285,7 +289,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (`{id}` is the public id; everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?}`` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|FOG_CHANGED|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, fog?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?, gmOnly?}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 
@@ -311,6 +315,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V24 | `sheet_template` | Version 2 of `fifth-edition`: what can be rolled, and its rules for advantage and critical hits. No values change |
 | V25 | `sheet_template` | Version 3 of `fifth-edition`: what is counted during play, short and long rests, what death saves and hit dice do, and the field `half_hit_dice`. No values change |
 | V26 | `sheet_template`, `player_character` | Version 4 of `fifth-edition`: the role `conditions`. Hit points and conditions that only a character's token had were copied to its 5th Edition sheet; map_token's own hp, max_hp and conditions stay, unused while the sheet has those roles |
+| V27 | `campaign_map` | + fog_enabled (false), fog_revealed (bitmap of the revealed cells, 512 along the longer side; NULL = nothing), fog_version |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |
 | V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |

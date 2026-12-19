@@ -418,9 +418,11 @@ public class PlayerCharacterService {
 
     private PlayerCharacterResponse changeOwner(
             PlayerCharacter character, User owner, String announcement, User user, CampaignRole role) {
+        User previous = character.getOwner();
         character.changeOwner(owner);
         PlayerCharacter saved = repository.saveAndFlush(character);
         tokenService.characterChanged(saved);
+        tokenService.ownerChanged(saved, previous);
         liveSessionService.announce(saved.getCampaign(), announcement);
         return changed(saved, user, role);
     }

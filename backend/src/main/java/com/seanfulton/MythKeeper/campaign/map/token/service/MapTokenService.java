@@ -61,7 +61,8 @@ import lombok.extern.slf4j.Slf4j;
  * map is shown in the running live session; hidden tokens are never sent to them, and HP numbers
  * only for their own character's token (everyone gets "bloodied" / "down"). Every change is pushed
  * to each reader in the version they may see: a token hidden from players arrives as removed, and
- * one revealed arrives as added.
+ * one revealed arrives as added. The same goes for tokens that go into the fog of war or come out of
+ * it, except for the player whose token it is; see {@link TokenSight}.
  *
  * A character's token shows the HP and conditions of its sheet when the template has those roles, and
  * they are changed there; what the token itself holds is unused then. Other players see the
@@ -99,7 +100,7 @@ public class MapTokenService {
             throw new NotFoundException("Map not found");
         }
         return tokenRepository.findByMapOrderByKindAscNumberAsc(map).stream()
-                .filter(token -> gm || !token.isHidden())
+                .filter(token -> gm || TokenSight.of(token).includes(user.getUsername()))
                 .map(token -> toResponse(token, gm, user.getUsername()))
                 .toList();
     }
@@ -180,13 +181,14 @@ public class MapTokenService {
 
         List<MapToken> saved = tokenRepository.saveAll(created);
         mapRepository.save(map); // the number counters
-        publish(map, LiveEvent.Type.TOKEN_ADDED, saved, Set.of());
+        publish(map, LiveEvent.Type.TOKEN_ADDED, saved);
         return saved.stream().map(token -> toResponse(token, true, user.getUsername())).toList();
     }
 
     @Transactional
     public List<MapTokenResponse> move(Long mapId, MoveTokensRequest request, CampaignAccess access, User user) {
-        CampaignMap map = requireMap(mapId, access.campaign());
+        // Locked: what players may see of a move depends on the fog, which must not change meanwhile.
+        CampaignMap map = lockMap(mapId, access.campaign());
         boolean gm = access.isOwnerOrDm();
         if (!gm && !liveSessionService.isShownToTable(access.campaign(), map.getId())) {
             throw new NotFoundException("Map not found");
@@ -202,6 +204,9 @@ public class MapTokenService {
         }
 
         for (MapToken token : tokens) {
+            if (!gm && !ownedBy(token, user) && !TokenSight.of(token).includes(user.getUsername())) {
+                throw new NotFoundException("Token not found on this map");
+            }
             if (!gm && (token.isHidden() || !ownedBy(token, user))) {
                 throw new ForbiddenException("You can only move your own character's token");
             }
@@ -209,6 +214,7 @@ public class MapTokenService {
                 throw new ConflictException(token.code() + " is locked");
             }
         }
+        Map<Long, TokenSight> before = sights(tokens);
         for (MapToken token : tokens) {
             MoveTokensRequest.Move move = moves.get(token.getPublicId());
             if (move.version() != null && move.version() != token.getVersion()) {
@@ -222,19 +228,21 @@ public class MapTokenService {
         }
 
         List<MapToken> saved = tokenRepository.saveAll(tokens);
-        publish(map, LiveEvent.Type.TOKEN_MOVED, saved, Set.of());
+        publish(map, LiveEvent.Type.TOKEN_MOVED, saved, before);
+        tellIfTurnSightChanged(map, before);
         return saved.stream().map(token -> toResponse(token, gm, user.getUsername())).toList();
     }
 
     @Transactional
     public MapTokenResponse update(Long mapId, Long tokenId, UpdateTokenRequest request, CampaignAccess access, User user) {
-        CampaignMap map = requireMap(mapId, access.campaign());
+        CampaignMap map = lockMap(mapId, access.campaign());
         boolean gm = access.isOwnerOrDm();
         MapToken token = tokenRepository.findByIdAndMap(tokenId, map)
                 .orElseThrow(() -> new NotFoundException("Token not found on this map"));
 
         if (!gm) {
-            if (!liveSessionService.isShownToTable(access.campaign(), map.getId()) || token.isHidden()) {
+            if (!liveSessionService.isShownToTable(access.campaign(), map.getId())
+                    || !TokenSight.of(token).includes(user.getUsername())) {
                 throw new NotFoundException("Token not found on this map");
             }
             if (!ownedBy(token, user)) {
@@ -249,7 +257,7 @@ public class MapTokenService {
             }
         }
 
-        boolean wasHidden = token.isHidden();
+        Map<Long, TokenSight> before = sights(List.of(token));
         if (request.hp() != null || request.maxHp() != null || request.clearHp() != null) {
             requireOwnHp(token);
         }
@@ -304,7 +312,7 @@ public class MapTokenService {
         token.bumpVersion();
 
         MapToken saved = tokenRepository.save(token);
-        publish(map, LiveEvent.Type.TOKEN_UPDATED, List.of(saved), wasHidden ? Set.of(saved.getId()) : Set.of());
+        publish(map, LiveEvent.Type.TOKEN_UPDATED, List.of(saved), before);
         if (combatChanged) {
             publishCombat(map);
         }
@@ -319,7 +327,7 @@ public class MapTokenService {
                 .orElseThrow(() -> new NotFoundException("Token not found on this map"));
         boolean combatChanged = leaveCombat(map, List.of(token));
         tokenRepository.delete(token);
-        publish(map, LiveEvent.Type.TOKEN_REMOVED, List.of(token), Set.of());
+        publish(map, LiveEvent.Type.TOKEN_REMOVED, List.of(token));
         if (combatChanged) {
             publishCombat(map);
         }
@@ -337,7 +345,7 @@ public class MapTokenService {
         map.setNextNpcNumber(1);
         map.setNextEnemyNumber(1);
         mapRepository.save(map);
-        publish(map, LiveEvent.Type.TOKEN_REMOVED, tokens, Set.of());
+        publish(map, LiveEvent.Type.TOKEN_REMOVED, tokens);
         if (combatChanged) {
             publishCombat(map);
         }
@@ -406,7 +414,7 @@ public class MapTokenService {
         }
 
         MapToken saved = tokenRepository.save(token);
-        publish(map, LiveEvent.Type.TOKEN_ADDED, List.of(saved), Set.of());
+        publish(map, LiveEvent.Type.TOKEN_ADDED, List.of(saved));
         return toResponse(saved, true, user.getUsername());
     }
 
@@ -441,8 +449,30 @@ public class MapTokenService {
     }
 
     private void sendAgain(MapToken token) {
-        // "Was hidden before" for a hidden token, so players hear nothing about it.
-        publish(token.getMap(), LiveEvent.Type.TOKEN_UPDATED, List.of(token), hiddenIds(List.of(token)));
+        publish(token.getMap(), LiveEvent.Type.TOKEN_UPDATED, List.of(token));
+    }
+
+    /**
+     * Called after {@link #characterChanged} when a character gets another player, or none: a token in the
+     * fog is gone for the player who had it, and whose turn it is may be news to either.
+     */
+    @Transactional
+    public void ownerChanged(PlayerCharacter character, User previous) {
+        for (MapToken token : tokenRepository.findByCharacter(character)) {
+            CampaignMap map = token.getMap();
+            if (token.isHidden() || TokenSight.of(token).everyone()
+                    || !liveSessionService.isShownToTable(map.getCampaign(), map.getId())) {
+                continue;
+            }
+            if (previous != null && readers(map.getCampaign()).players().contains(previous.getUsername())
+                    && !TokenSight.of(token).includes(previous.getUsername())) {
+                events.publishEvent(LiveDelivery.toUsers(LiveEvent.removed(map.getCampaign().getPublicId(),
+                        map.getPublicId(), ids(List.of(token))), Set.of(previous.getUsername())));
+            }
+            if (isTurnOf(map, token)) {
+                publishCombat(map);
+            }
+        }
     }
 
     /** Called before an NPC is deleted, for the same reason. */
@@ -462,7 +492,7 @@ public class MapTokenService {
                 .filter(map -> leaveCombat(map, byMap.get(map.getId())))
                 .toList();
         tokenRepository.deleteAll(tokens);
-        byMap.forEach((mapId, list) -> publish(maps.get(mapId), LiveEvent.Type.TOKEN_REMOVED, list, Set.of()));
+        byMap.forEach((mapId, list) -> publish(maps.get(mapId), LiveEvent.Type.TOKEN_REMOVED, list));
         combatChanged.forEach(this::publishCombat);
     }
 
@@ -470,51 +500,61 @@ public class MapTokenService {
 
     /**
      * Sends a change to every GM (in full) and, if the map is shown live, to each player in the
-     * version they may see. {@code previouslyHidden}: tokens of an update that were hidden before it.
+     * version they may see.
      */
-    void publish(CampaignMap map, LiveEvent.Type type, List<MapToken> tokens, Set<Long> previouslyHidden) {
+    void publish(CampaignMap map, LiveEvent.Type type, List<MapToken> tokens) {
+        publish(map, type, tokens, sights(tokens));
+    }
+
+    /** {@code before}: who knew of the tokens before a change that may have altered that. */
+    private void publish(CampaignMap map, LiveEvent.Type type, List<MapToken> tokens, Map<Long, TokenSight> before) {
         if (tokens.isEmpty()) {
             return;
         }
         Campaign campaign = map.getCampaign();
         String campaignId = campaign.getPublicId();
         String mapId = map.getPublicId();
-        boolean shown = liveSessionService.isShownToTable(campaign, map.getId());
+        Readers readers = readers(campaign);
 
-        Set<String> gms = new LinkedHashSet<>();
-        Set<String> players = new LinkedHashSet<>();
-        for (CampaignMember member : memberRepository.findByCampaignOrderByJoinedAtAsc(campaign)) {
-            (Visibility.isGameMaster(member.getRole()) ? gms : players).add(member.getUser().getUsername());
-        }
-
-        if (!gms.isEmpty()) {
+        if (!readers.gms().isEmpty()) {
             LiveEvent event = type == LiveEvent.Type.TOKEN_REMOVED
                     ? LiveEvent.removed(campaignId, mapId, ids(tokens))
                     : LiveEvent.tokens(type, campaignId, mapId,
                             tokens.stream().map(token -> toResponse(token, true, null)).toList());
-            events.publishEvent(LiveDelivery.toUsers(event, gms));
+            events.publishEvent(LiveDelivery.toUsers(event, readers.gms()));
         }
-        if (!shown) {
+        tellPlayers(map, type, tokens, before, readers.players());
+    }
+
+    /** {@code type} null: only tell players of tokens that they now see or no longer see. */
+    private void tellPlayers(CampaignMap map, LiveEvent.Type type, List<MapToken> tokens,
+                             Map<Long, TokenSight> before, Set<String> players) {
+        String campaignId = map.getCampaign().getPublicId();
+        String mapId = map.getPublicId();
+        if (!liveSessionService.isShownToTable(map.getCampaign(), map.getId())) {
             return; // players can't see this map right now
         }
 
+        Map<Long, TokenSight> now = sights(tokens);
         for (String player : players) {
             List<MapToken> upserts = new ArrayList<>();
             List<MapToken> added = new ArrayList<>();
             List<MapToken> gone = new ArrayList<>();
             for (MapToken token : tokens) {
-                boolean visibleBefore = type == LiveEvent.Type.TOKEN_UPDATED ? !previouslyHidden.contains(token.getId()) : !token.isHidden();
-                boolean visibleNow = !token.isHidden();
+                boolean visibleBefore = before.get(token.getId()).includes(player);
+                boolean visibleNow = now.get(token.getId()).includes(player);
                 if (type == LiveEvent.Type.TOKEN_REMOVED) {
                     if (visibleNow) {
                         gone.add(token);
                     }
                 } else if (visibleNow && !visibleBefore) {
-                    added.add(token); // revealed
+                    added.add(token); // revealed, or out of the fog
                 } else if (visibleNow) {
-                    upserts.add(token);
+                    if (type != null) {
+                        upserts.add(token);
+                    }
                 } else if (visibleBefore) {
-                    gone.add(token); // just hidden
+                    gone.add(token); // just hidden, or into the fog
                 }
             }
             Function<List<MapToken>, List<MapTokenResponse>> view =
@@ -529,6 +569,40 @@ public class MapTokenService {
                 events.publishEvent(LiveDelivery.toUsers(LiveEvent.removed(campaignId, mapId, ids(gone)), Set.of(player)));
             }
         }
+    }
+
+    /** Who may know of each token of the map now; take it before changing the fog, for {@link #sightsChanged}. */
+    public Map<Long, TokenSight> sights(CampaignMap map) {
+        return sights(tokenRepository.findByMapOrderByKindAscNumberAsc(map));
+    }
+
+    private static Map<Long, TokenSight> sights(List<MapToken> tokens) {
+        return tokens.stream().collect(Collectors.toMap(MapToken::getId, TokenSight::of));
+    }
+
+    /** Called after the fog changed: players get the tokens that came out of it and lose those now in it. */
+    @Transactional
+    public void sightsChanged(CampaignMap map, Map<Long, TokenSight> before) {
+        List<MapToken> tokens = tokenRepository.findByMapOrderByKindAscNumberAsc(map);
+        tellPlayers(map, null, tokens, before, readers(map.getCampaign()).players());
+        tellIfTurnSightChanged(map, before);
+    }
+
+    private void tellIfTurnSightChanged(CampaignMap map, Map<Long, TokenSight> before) {
+        MapToken turn = map.getTurnToken();
+        if (turn != null && before.containsKey(turn.getId()) && !before.get(turn.getId()).equals(TokenSight.of(turn))) {
+            publishCombat(map);
+        }
+    }
+
+    private record Readers(Set<String> gms, Set<String> players) {}
+
+    private Readers readers(Campaign campaign) {
+        Readers readers = new Readers(new LinkedHashSet<>(), new LinkedHashSet<>());
+        for (CampaignMember member : memberRepository.findByCampaignOrderByJoinedAtAsc(campaign)) {
+            (Visibility.isGameMaster(member.getRole()) ? readers.gms() : readers.players()).add(member.getUser().getUsername());
+        }
+        return readers;
     }
 
     // --- Helpers ---
@@ -645,26 +719,26 @@ public class MapTokenService {
 
     // --- Combat (turns are in CombatService) ---
 
-    /** The combat as the GM or a player may see it: players don't learn that a hidden token is acting. */
-    static CombatResponse combatFor(CampaignMap map, boolean gm) {
+    /** The combat as the GM or a player may see it: players don't learn that a token they can't see is acting. */
+    static CombatResponse combatFor(CampaignMap map, boolean gm, String viewerUsername) {
         MapToken turn = map.getTurnToken();
-        boolean visible = turn != null && (gm || !turn.isHidden());
+        boolean visible = turn != null && (gm || TokenSight.of(turn).includes(viewerUsername));
         return new CombatResponse(map.getPublicId(), map.getCombatRound(), visible ? turn.getPublicId() : null);
     }
 
     /** Tells every GM and, if the map is shown live, every player whose turn it is. */
     void publishCombat(CampaignMap map) {
         Campaign campaign = map.getCampaign();
-        Set<String> gms = new LinkedHashSet<>();
-        Set<String> players = new LinkedHashSet<>();
-        for (CampaignMember member : memberRepository.findByCampaignOrderByJoinedAtAsc(campaign)) {
-            (Visibility.isGameMaster(member.getRole()) ? gms : players).add(member.getUser().getUsername());
+        Readers readers = readers(campaign);
+        if (!readers.gms().isEmpty()) {
+            events.publishEvent(LiveDelivery.toUsers(LiveEvent.combat(campaign.getPublicId(), combatFor(map, true, null)), readers.gms()));
         }
-        if (!gms.isEmpty()) {
-            events.publishEvent(LiveDelivery.toUsers(LiveEvent.combat(campaign.getPublicId(), combatFor(map, true)), gms));
-        }
-        if (!players.isEmpty() && liveSessionService.isShownToTable(campaign, map.getId())) {
-            events.publishEvent(LiveDelivery.toUsers(LiveEvent.combat(campaign.getPublicId(), combatFor(map, false)), players));
+        if (!readers.players().isEmpty() && liveSessionService.isShownToTable(campaign, map.getId())) {
+            // One event for everyone who may see the same: in the fog, that differs for who plays the token.
+            readers.players().stream()
+                    .collect(Collectors.groupingBy(player -> combatFor(map, false, player), Collectors.toSet()))
+                    .forEach((combat, players) ->
+                            events.publishEvent(LiveDelivery.toUsers(LiveEvent.combat(campaign.getPublicId(), combat), players)));
         }
     }
 
@@ -683,11 +757,6 @@ public class MapTokenService {
 
     private static boolean isTurnOf(CampaignMap map, MapToken token) {
         return map.getTurnToken() != null && map.getTurnToken().getId().equals(token.getId());
-    }
-
-    /** For {@link #publish}: the tokens of an update that were hidden and still are. */
-    static Set<Long> hiddenIds(List<MapToken> tokens) {
-        return tokens.stream().filter(MapToken::isHidden).map(MapToken::getId).collect(Collectors.toSet());
     }
 
     private static double clamp(double value) {

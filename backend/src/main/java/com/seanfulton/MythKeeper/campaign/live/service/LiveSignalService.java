@@ -19,6 +19,7 @@ import com.seanfulton.MythKeeper.campaign.live.dto.ViewRequest;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveSession;
 import com.seanfulton.MythKeeper.campaign.live.repository.LiveSessionRepository;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
+import com.seanfulton.MythKeeper.campaign.map.fog.FogMask;
 import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
@@ -32,7 +33,8 @@ import com.seanfulton.MythKeeper.user.entity.User;
  *
  * A ping on the map the table sees goes to everyone. The GM may also ping a map only GMs are
  * looking at (a preview, or setting up between sessions): that goes to the GMs alone. Players
- * may ping only the shown map of the running session.
+ * may ping only the shown map of the running session. What a GM points at or measures from or to in the
+ * fog of war also stays with the GMs, so it never tells players that something is there.
  */
 @Service
 public class LiveSignalService {
@@ -77,17 +79,21 @@ public class LiveSignalService {
     @Transactional(readOnly = true)
     public void ping(PingRequest request, CampaignAccess access, User user) {
         CampaignMap map = pointAt(request.mapId(), access, user);
-        send(LiveEvent.Type.PING, map, access.campaign(),
-                new LiveSignal(map.getPublicId(), request.x(), request.y(), null, user.getUsername(), name(user)));
+        boolean gmOnly = access.isOwnerOrDm() && !FogMask.shows(map, request.x(), request.y());
+        send(LiveEvent.Type.PING, map, access.campaign(), gmOnly,
+                new LiveSignal(map.getPublicId(), request.x(), request.y(), null, user.getUsername(), name(user),
+                        null, null, null, gmOnly ? true : null));
     }
 
     /** A ruler or an area someone drew: goes wherever their ping would, and shares its limit. */
     @Transactional(readOnly = true)
     public void measure(MeasureRequest request, CampaignAccess access, User user) {
         CampaignMap map = pointAt(request.mapId(), access, user);
-        send(LiveEvent.Type.MEASURE, map, access.campaign(),
+        boolean gmOnly = access.isOwnerOrDm()
+                && !(FogMask.shows(map, request.x(), request.y()) && FogMask.shows(map, request.toX(), request.toY()));
+        send(LiveEvent.Type.MEASURE, map, access.campaign(), gmOnly,
                 new LiveSignal(map.getPublicId(), request.x(), request.y(), null, user.getUsername(), name(user),
-                        request.shape(), request.toX(), request.toY()));
+                        request.shape(), request.toX(), request.toY(), gmOnly ? true : null));
     }
 
     /** The map, if this user may point at it now. */
@@ -109,8 +115,8 @@ public class LiveSignalService {
         return map;
     }
 
-    private void send(LiveEvent.Type type, CampaignMap map, Campaign campaign, LiveSignal signal) {
-        boolean shown = shownMap(campaign).filter(shownMap -> shownMap.getId().equals(map.getId())).isPresent();
+    private void send(LiveEvent.Type type, CampaignMap map, Campaign campaign, boolean gmOnly, LiveSignal signal) {
+        boolean shown = !gmOnly && shownMap(campaign).filter(shownMap -> shownMap.getId().equals(map.getId())).isPresent();
         LiveEvent event = LiveEvent.signal(type, campaign.getPublicId(), signal);
         events.publishEvent(shown ? LiveDelivery.toTable(event) : LiveDelivery.toUsers(event, gameMasters(campaign)));
     }
