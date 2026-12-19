@@ -46,6 +46,16 @@ public final class SheetValues {
         return values;
     }
 
+    /**
+     * The place of the saved row that is the same as the one on the page, or -1. Rows have no key,
+     * and may have moved.
+     */
+    public static int rowLike(CompiledTemplate template, Field list, Map<String, Object> values, Map<String, Object> shown) {
+        // Read like a saved one, so that equal numbers are equal.
+        return check(template, list, List.of(shown)) instanceof List<?> given && values.get(list.key()) instanceof List<?> rows
+                ? rows.indexOf(given.getFirst()) : -1;
+    }
+
     /** The value as it is stored, or null for an empty field. Throws when it doesn't fit the field. */
     public static Object check(CompiledTemplate template, Field field, Object value) {
         if (field.type() == FieldType.CALCULATED) {

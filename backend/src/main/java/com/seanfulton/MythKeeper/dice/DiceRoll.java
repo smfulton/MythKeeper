@@ -11,10 +11,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param total      the final result
  * @param breakdown  each term with its dice, e.g. "2d20kh1 [17, ~3~] + 5"; a die wrapped in ~ was dropped
  * @param terms      each term with every die rolled, for drawing the dice
- * @param outcome    reserved for other game systems (successes counted, a target met, a result band); null for now
+ * @param outcome    what the result means in the game, when a sheet's roll says so ("Failure"); null otherwise
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record DiceRoll(String expression, int total, String breakdown, List<RollTerm> terms, String outcome) {
+
+    public DiceRoll withOutcome(String text) {
+        return new DiceRoll(expression, total, breakdown, terms, text);
+    }
 
     /**
      * One term of a roll: dice ({@code type = "dice"}: count, sides, keep, dice) or a
