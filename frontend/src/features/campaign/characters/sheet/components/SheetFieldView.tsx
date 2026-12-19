@@ -1,20 +1,25 @@
 import { Check } from "lucide-react";
 
 import type { SheetColumn, SheetDefinition, SheetField, SheetNumbers, SheetRow, SheetValue } from "../types/sheet";
+import { canRollCell, type RollTarget } from "../utils/rolls";
 import { formatBonus, formatFor, formatNumber, rankIndex, ranksOf, resourceOf } from "../utils/sheetMath";
+import RollButton from "./RollButton";
 
 interface Props {
     definition: SheetDefinition;
     field: SheetField;
     value: SheetValue | undefined;
     numbers: SheetNumbers;
+    /** Rolls a cell of the list into the live chat; null while that isn't possible. */
+    onRollCell: ((target: RollTarget, toGm: boolean) => void) | null;
+    rolling: boolean;
 }
 
 const big = "text-lg font-semibold text-zinc-900 dark:text-zinc-100";
 const small = "text-sm text-zinc-500";
 
 /** What a field holds, for reading. */
-export default function SheetFieldView({ definition, field, value, numbers }: Props) {
+export default function SheetFieldView({ definition, field, value, numbers, onRollCell, rolling }: Props) {
     // What the formulas count an empty number as.
     const filledIn = typeof value === "number" ? value : field.default;
 
@@ -68,7 +73,15 @@ export default function SheetFieldView({ definition, field, value, numbers }: Pr
         case "CHECKBOX":
             return <p className={big}>{value === true ? "Yes" : "No"}</p>;
         case "LIST":
-            return <ListView columns={field.columns ?? []} rows={Array.isArray(value) ? value : []} />;
+            return (
+                <ListView
+                    field={field}
+                    rows={Array.isArray(value) ? value : []}
+                    numbers={numbers}
+                    onRollCell={onRollCell}
+                    rolling={rolling}
+                />
+            );
         default:
             return (
                 <p className="whitespace-pre-line break-words text-zinc-900 dark:text-zinc-100">
@@ -78,7 +91,12 @@ export default function SheetFieldView({ definition, field, value, numbers }: Pr
     }
 }
 
-function ListView({ columns, rows }: { columns: SheetColumn[]; rows: SheetRow[] }) {
+type ListProps = Pick<Props, "field" | "numbers" | "onRollCell" | "rolling"> & { rows: SheetRow[] };
+
+function ListView({ field, rows, numbers, onRollCell, rolling }: ListProps) {
+    const columns = field.columns ?? [];
+    const nameColumn = columns.find(column => column.type === "TEXT");
+
     if (rows.length === 0) {
         return <p className={small}>Nothing yet.</p>;
     }
@@ -88,7 +106,18 @@ function ListView({ columns, rows }: { columns: SheetColumn[]; rows: SheetRow[] 
         if (column.type === "CHECKBOX") {
             return value === true ? <Check size={16} aria-label="Yes" /> : null;
         }
-        return typeof value === "number" ? formatFor(column, value) : value;
+        const text = typeof value === "number" ? formatFor(column, value) : value;
+        if (onRollCell && typeof text === "string" && canRollCell(column, row, numbers)) {
+            return (
+                <RollButton
+                    label={[nameColumn && row[nameColumn.key], column.label].filter(Boolean).join(", ")}
+                    text={text}
+                    disabled={rolling}
+                    onRoll={toGm => onRollCell({ field: field.key, column: column.key, row }, toGm)}
+                />
+            );
+        }
+        return text;
     }
 
     return (

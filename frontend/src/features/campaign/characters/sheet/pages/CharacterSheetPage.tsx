@@ -5,15 +5,26 @@ import { ArrowLeft, Pencil, Replace } from "lucide-react";
 import { getErrorMessage } from "../../../../../api/client";
 import { usePageTitle } from "../../../../../contexts/PageTitleContext";
 import { useCurrentSlug } from "../../../hooks/useCurrentSlug";
-import { itemPath } from "../../../utils/campaignPaths";
+import type { Edge } from "../../../live/components/dice/trayCommand";
+import { SHOW_ADVANTAGE_KEY, useRollMode, useStoredFlag } from "../../../live/utils/storage";
+import { itemPath, livePath } from "../../../utils/campaignPaths";
 import ChangeTemplateForm from "../components/ChangeTemplateForm";
+import RollButton from "../components/RollButton";
 import SheetFieldInput from "../components/SheetFieldInput";
 import SheetFieldView from "../components/SheetFieldView";
-import { getSheet, updateSheet } from "../services/sheetApi";
+import SheetRollBar, { type LastRoll } from "../components/SheetRollBar";
+import { getSheet, rollFromSheet, updateSheet } from "../services/sheetApi";
 import type { SheetResponse, SheetValues } from "../types/sheet";
+import { canRollField, damageAfter, hasRolls, type RollTarget } from "../utils/rolls";
 import { changedValues, sheetCalculator } from "../utils/sheetMath";
 
-/** A character's sheet, whatever its template: to read, and for its player and the GMs to edit. */
+const ROLL_MODES = { everyone: "EVERYONE", gm: "GM", self: "SELF" } as const;
+const EDGES = { none: "NONE", adv: "ADVANTAGE", dis: "DISADVANTAGE" } as const;
+
+/**
+ * A character's sheet, whatever its template: to read, and for its player and the GMs to edit and,
+ * during a live session, to roll from.
+ */
 export default function CharacterSheetPage() {
     const { campaignId = "", characterId = "" } = useParams();
     // Another character is another page: nothing of the last one stays.
@@ -27,6 +38,15 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
     const [draft, setDraft] = useState<SheetValues | null>(null);
     const [saving, setSaving] = useState(false);
     const [changingTemplate, setChangingTemplate] = useState(false);
+
+    /** Whether a live session is running, to roll into; null until that is known. */
+    const [live, setLive] = useState<boolean | null>(null);
+    const [edge, setEdge] = useState<Edge>("none");
+    const [rollMode, setRollMode] = useRollMode();
+    const [wantsAdvantage] = useStoredFlag(SHOW_ADVANTAGE_KEY, true);
+    const [rolling, setRolling] = useState(false);
+    const [lastRoll, setLastRoll] = useState<LastRoll | null>(null);
+    const [rollError, setRollError] = useState("");
 
     useCurrentSlug(sheet?.campaignName);
     usePageTitle(sheet ? sheet.characterName : undefined);
@@ -74,6 +94,42 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
     // The public view lacks the fields its numbers come from, so they are the server's while reading.
     const numbers = calculate ? calculate(values) : sheet.computed;
 
+    const rollable = sheet.editable && hasRolls(definition);
+    const rollsNow = rollable && live === true && !editing;
+
+    /** The sheet as it is now on the server. A failure leaves the one on the page. */
+    function reload() {
+        getSheet(campaignId, characterId).then(setSheet).catch(() => undefined);
+    }
+
+    async function handleRoll(target: RollTarget, toGm: boolean, critical = false) {
+        if (!sheet || !definition) {
+            return;
+        }
+        setRollError("");
+        setRolling(true);
+        try {
+            const result = await rollFromSheet(campaignId, characterId, {
+                templateId: sheet.template.id,
+                templateVersion: sheet.template.version,
+                ...target,
+                mode: toGm ? "GM" : ROLL_MODES[rollMode],
+                edge: definition.rolls?.advantage ? EDGES[edge] : "NONE",
+                critical
+            });
+            setLastRoll({ result, damage: damageAfter(definition, target, numbers), toGm });
+            // As in the dice tray, advantage is for one roll.
+            setEdge("none");
+        } catch (err) {
+            setRollError(getErrorMessage(err, "Could not roll."));
+            setLastRoll(null);
+            // It may have been changed or released: show how it is now.
+            reload();
+        } finally {
+            setRolling(false);
+        }
+    }
+
     async function handleSave(event: FormEvent) {
         event.preventDefault();
         if (!sheet || !changed) {
@@ -100,6 +156,8 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
         if (!changed || window.confirm("Discard your changes to this sheet?")) {
             setDraft(null);
             setError("");
+            // Changes made elsewhere weren't followed while editing.
+            reload();
         }
     }
 
@@ -160,6 +218,12 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                 </p>
             )}
 
+            {rollable && live === false && !editing && (
+                <p className="text-sm text-zinc-500">
+                    During a live session this sheet has die buttons that roll into its chat.
+                </p>
+            )}
+
             {definition.sections.map(section => (
                 <section
                     key={section.key}
@@ -171,7 +235,6 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                     </h2>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                         {section.fields.map(field => {
-                            const Field = editing ? SheetFieldInput : SheetFieldView;
                             const wide = field.type === "LONG_TEXT" || field.type === "LIST";
                             return (
                                 <div
@@ -179,13 +242,35 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                     className={`min-w-0 rounded-lg bg-zinc-100 px-3 py-2 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 ${wide ? "col-span-full" : ""}`}
                                 >
                                     <p className="mb-1 break-words text-xs font-medium text-zinc-500">{field.label}</p>
-                                    <Field
-                                        definition={definition}
-                                        field={field}
-                                        value={values[field.key]}
-                                        numbers={numbers}
-                                        onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
-                                    />
+                                    {editing ? (
+                                        <SheetFieldInput
+                                            definition={definition}
+                                            field={field}
+                                            value={values[field.key]}
+                                            numbers={numbers}
+                                            onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
+                                        />
+                                    ) : (
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="min-w-0 flex-1">
+                                                <SheetFieldView
+                                                    definition={definition}
+                                                    field={field}
+                                                    value={values[field.key]}
+                                                    numbers={numbers}
+                                                    onRollCell={rollsNow ? (target, toGm) => void handleRoll(target, toGm) : null}
+                                                    rolling={rolling}
+                                                />
+                                            </div>
+                                            {rollsNow && canRollField(field, numbers) && (
+                                                <RollButton
+                                                    label={field.roll?.label ?? field.label}
+                                                    disabled={rolling}
+                                                    onRoll={toGm => void handleRoll({ field: field.key }, toGm)}
+                                                />
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
@@ -194,6 +279,27 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
             ))}
 
             {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+
+            {rollable && (
+                <SheetRollBar
+                    campaignId={campaignId}
+                    livePath={livePath({ id: campaignId, name: sheet.campaignName })}
+                    live={live === true}
+                    onLiveChange={setLive}
+                    onCharactersChanged={() => !editing && reload()}
+                    hidden={editing}
+                    edge={edge}
+                    onEdgeChange={setEdge}
+                    showAdvantage={wantsAdvantage && definition.rolls?.advantage !== undefined}
+                    mode={rollMode}
+                    onModeChange={setRollMode}
+                    rolling={rolling}
+                    last={lastRoll}
+                    hasCriticals={definition.rolls?.critical !== undefined}
+                    onRollDamage={critical => lastRoll?.damage && void handleRoll(lastRoll.damage, lastRoll.toGm, critical)}
+                    error={rollError}
+                />
+            )}
 
             {editing && (
                 <div className="sticky bottom-0 flex items-center gap-2 border-t border-zinc-200 bg-zinc-50 py-3 dark:border-zinc-800 dark:bg-zinc-950">

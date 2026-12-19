@@ -1,0 +1,130 @@
+import { useCallback, useEffect } from "react";
+import { Link } from "react-router-dom";
+
+import RollOptions from "../../../live/components/dice/RollOptions";
+import RollView from "../../../live/components/dice/RollView";
+import type { Edge } from "../../../live/components/dice/trayCommand";
+import { useLiveSocket } from "../../../live/hooks/useLiveSocket";
+import { getLiveState } from "../../../live/services/liveApi";
+import type { RollMode } from "../../../live/types/live";
+import type { SheetRollResponse } from "../types/sheet";
+import type { RollTarget } from "../utils/rolls";
+
+/** What was rolled last, and the damage that can follow it. */
+export interface LastRoll {
+    result: SheetRollResponse;
+    damage: RollTarget | null;
+    /** It was a Shift-click; its damage goes to the same people. */
+    toGm: boolean;
+}
+
+interface Props {
+    campaignId: string;
+    livePath: string;
+    live: boolean;
+    onLiveChange: (live: boolean) => void;
+    /** Someone changed a character of the campaign, perhaps this one. */
+    onCharactersChanged: () => void;
+    /** While editing there is nothing to roll. */
+    hidden: boolean;
+    edge: Edge;
+    onEdgeChange: (edge: Edge) => void;
+    showAdvantage: boolean;
+    mode: RollMode;
+    onModeChange: (mode: RollMode) => void;
+    rolling: boolean;
+    last: LastRoll | null;
+    hasCriticals: boolean;
+    onRollDamage: (critical: boolean) => void;
+    error: string;
+}
+
+/**
+ * Follows the campaign's live session, so the sheet can roll while one is running, and shows at the
+ * bottom of the screen how the next roll goes and what the last one gave.
+ */
+export default function SheetRollBar(props: Props) {
+    const { campaignId, live, onLiveChange, onCharactersChanged, rolling, last, hasCriticals, error } = props;
+
+    const load = useCallback(() => {
+        getLiveState(campaignId)
+            .then(state => onLiveChange(state.session !== null))
+            // Without it there are no die buttons; the sheet itself still works.
+            .catch(() => onLiveChange(false));
+    }, [campaignId, onLiveChange]);
+
+    // Also when the socket can't connect.
+    useEffect(load, [load]);
+
+    useLiveSocket(campaignId, event => {
+        switch (event.type) {
+            case "STARTED":
+                onLiveChange(true);
+                break;
+            case "ENDED":
+                onLiveChange(false);
+                break;
+            case "CHARACTERS_CHANGED":
+                onCharactersChanged();
+                break;
+        }
+    }, load);
+
+    if (!live || props.hidden) {
+        return null;
+    }
+
+    const roll = last?.result.message.rollDetail?.rolls[0];
+    const critical = last?.result.critical ?? false;
+    const damageButton = (ofCritical: boolean) => (
+        <button
+            type="button"
+            onClick={() => props.onRollDamage(ofCritical)}
+            disabled={rolling}
+            className={`rounded-md px-3 py-1.5 text-sm disabled:opacity-50 ${ofCritical === critical
+                ? "bg-indigo-600 text-white hover:bg-indigo-500"
+                : "border border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}
+        >
+            {ofCritical ? "Critical damage" : "Damage"}
+        </button>
+    );
+
+    return (
+        <section
+            aria-label="Rolling"
+            className="sticky bottom-0 space-y-2 border-t border-zinc-200 bg-zinc-50 py-2 dark:border-zinc-800 dark:bg-zinc-950"
+        >
+            <div aria-live="polite">
+                {last && roll && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <p className="min-w-0 break-words text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                            {last.result.message.text}
+                            {critical && <span className="ml-2 text-emerald-600 dark:text-emerald-400">Critical hit!</span>}
+                        </p>
+                        <RollView roll={roll} />
+                        {last.damage && (
+                            <div className="flex flex-wrap gap-2">
+                                {critical && hasCriticals && damageButton(true)}
+                                {damageButton(false)}
+                                {!critical && hasCriticals && damageButton(true)}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
+            {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+                <Link to={props.livePath} className="text-xs text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                    Live session
+                </Link>
+                <RollOptions
+                    edge={props.edge}
+                    onEdgeChange={props.onEdgeChange}
+                    showAdvantage={props.showAdvantage}
+                    mode={props.mode}
+                    onModeChange={props.onModeChange}
+                />
+            </div>
+        </section>
+    );
+}

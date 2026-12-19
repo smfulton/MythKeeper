@@ -189,6 +189,8 @@ export const TRAY_DICE = [2, 4, 6, 8, 10, 12, 20, 100] as const;
 /** Who a tray roll goes to. */
 export type RollMode = "everyone" | "gm" | "self";
 
+export const ROLL_MODE_LABELS: Record<RollMode, string> = { everyone: "Everyone", gm: "GM only", self: "Only me" };
+
 export const ROLL_MODE_COMMANDS: Record<RollMode, string> = {
     everyone: "/roll",
     gm: "/gmroll",

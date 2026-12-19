@@ -4,8 +4,8 @@ import { ChevronDown, CircleHelp, Maximize2, MessageSquare, Minimize2, Send } fr
 import DiceTray from "../dice/DiceTray";
 import LiveHelp from "../LiveHelp";
 import LiveMessageItem from "../LiveMessageItem";
-import { stored, useStoredFlag } from "../../utils/storage";
-import type { LiveMessageResponse, RollMode, SpeakAs, SpeakerOption } from "../../types/live";
+import { SHOW_ADVANTAGE_KEY, stored, useRollMode, useStoredFlag } from "../../utils/storage";
+import type { LiveMessageResponse, SpeakAs, SpeakerOption } from "../../types/live";
 
 /** The "speak as" choice as one string: "USER", "CHARACTER:9" or "NPC:5". */
 function speakerKey(option: { kind: string; id: string | null }): string {
@@ -39,14 +39,12 @@ export default function ChatDock({ campaignId, messages, myUsername, isGm, speak
 
     // Chat settings, remembered per campaign (speak as) or for everything (roll mode, advantage).
     const [speakKey, setSpeakKey] = useState<string>(() => stored<string>(`mk.live.speakAs.${campaignId}`, "USER"));
-    const [rollMode, setRollMode] = useState<RollMode>(() => stored<RollMode>("mk.live.rollMode", "everyone", ["everyone", "gm", "self"]));
-    const [showAdvantage, setShowAdvantage] = useState(() => stored("mk.live.showAdvantage", "true") === "true");
+    const [rollMode, setRollMode] = useRollMode();
+    const [showAdvantage, setShowAdvantage] = useStoredFlag(SHOW_ADVANTAGE_KEY, true);
 
     useEffect(() => {
         localStorage.setItem(`mk.live.speakAs.${campaignId}`, speakKey);
-        localStorage.setItem("mk.live.rollMode", rollMode);
-        localStorage.setItem("mk.live.showAdvantage", String(showAdvantage));
-    }, [campaignId, speakKey, rollMode, showAdvantage]);
+    }, [campaignId, speakKey]);
 
     const sent = useRef<string[]>([]);
     const historyIndex = useRef(-1);
