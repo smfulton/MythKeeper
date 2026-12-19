@@ -34,6 +34,7 @@ import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
@@ -70,6 +71,7 @@ class MapTokenServiceTest {
     @Mock private CampaignMemberRepository memberRepository;
     @Mock private LiveSessionService liveSessionService;
     @Mock private SheetTemplateService sheetTemplates;
+    @Mock private TokenImageService images;
     @Mock private EntityManager entityManager;
     @Mock private ApplicationEventPublisher events;
 
@@ -88,7 +90,7 @@ class MapTokenServiceTest {
     @BeforeEach
     void setUp() {
         service = new MapTokenService(tokenRepository, mapRepository, characterRepository, npcRepository,
-                memberRepository, liveSessionService, sheetTemplates, entityManager, events);
+                memberRepository, liveSessionService, sheetTemplates, images, entityManager, events);
 
         gm = user(1L, "gwen");
         pip = user(3L, "pip");
@@ -480,7 +482,7 @@ class MapTokenServiceTest {
 
     private RestoreTokenRequest restore(int number) {
         return new RestoreTokenRequest(TokenKind.ENEMY, number, null, null, "Goblin " + number,
-                0.4, 0.4, CreatureSize.GARGANTUAN, 5, CreatureSize.HUGE, 0, false, false, 3, 7, List.of("Prone"), null);
+                0.4, 0.4, CreatureSize.GARGANTUAN, 5, CreatureSize.HUGE, 0, false, false, 3, 7, List.of("Prone"), null, null);
     }
 
     private MapTokenResponse resize(MapToken token, CreatureSize size, Double squares) {

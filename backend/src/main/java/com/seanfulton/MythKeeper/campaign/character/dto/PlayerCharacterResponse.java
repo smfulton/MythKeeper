@@ -27,6 +27,9 @@ public class PlayerCharacterResponse {
 
     private CreatureSize creatureSize;
 
+    /** The picture's id, for its address; null when there is none. */
+    private String imageId;
+
     private String description;
 
     /** The character in one line, worded by its sheet's template. May be null. */

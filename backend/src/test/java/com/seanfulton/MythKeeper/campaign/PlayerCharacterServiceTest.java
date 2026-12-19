@@ -38,6 +38,7 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
@@ -60,6 +61,9 @@ class PlayerCharacterServiceTest {
 
     @Mock
     private MapTokenService tokenService;
+
+    @Mock
+    private TokenImageService images;
 
     @Mock
     private LiveSessionService liveSessionService;

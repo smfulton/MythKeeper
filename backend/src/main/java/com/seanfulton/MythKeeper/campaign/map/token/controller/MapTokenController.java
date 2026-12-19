@@ -2,7 +2,10 @@ package com.seanfulton.MythKeeper.campaign.map.token.controller;
 
 import java.util.List;
 
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,10 +15,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.image.ImageFile;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.AddTokensRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
@@ -118,6 +125,44 @@ public class MapTokenController {
     ) {
         User user = currentUser(authentication);
         return tokenService.restore(mapId, request, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "A token's picture (send the bearer token; fetch it as a blob)")
+    @GetMapping("/{tokenId}/image/{imageId}")
+    public ResponseEntity<Resource> image(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
+            @PathVariable @PublicId(MapToken.class) Long tokenId,
+            @PathVariable @PublicId(TokenImage.class) Long imageId,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return tokenService.image(mapId, tokenId, imageId, access(campaignId, user), user).toResponse();
+    }
+
+    @Operation(summary = "Give enemies one picture together: PNG, JPEG or WebP, at most 2 MB and 1024 x 1024 (OWNER/DM)")
+    @PutMapping(value = "/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public List<MapTokenResponse> setImage(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam List<String> tokenIds,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return tokenService.setImage(mapId, tokenIds, ImageFile.bytes(file), access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Take the picture of enemies away (OWNER/DM)")
+    @DeleteMapping("/image")
+    public List<MapTokenResponse> removeImage(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
+            @RequestParam List<String> tokenIds,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return tokenService.setImage(mapId, tokenIds, null, access(campaignId, user), user);
     }
 
     private CampaignAccess access(Long campaignId, User user) {

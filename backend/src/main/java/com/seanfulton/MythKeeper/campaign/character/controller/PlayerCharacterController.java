@@ -2,7 +2,9 @@ package com.seanfulton.MythKeeper.campaign.character.controller;
 
 import java.util.List;
 
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -12,8 +14,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.seanfulton.MythKeeper.campaign.character.dto.CharacterMemberRequest;
 import com.seanfulton.MythKeeper.campaign.character.dto.CharacterSettings;
@@ -26,6 +30,8 @@ import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterServi
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.PartyMemberResponse;
 import com.seanfulton.MythKeeper.campaign.character.sheet.service.PartyService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.image.ImageFile;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
@@ -209,6 +215,42 @@ public class PlayerCharacterController {
         CampaignAccess access = campaignService.getAccess(campaignId, user);
 
         return playerCharacterService.answerClaim(characterId, false, access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "The picture itself (send the bearer token; fetch it as a blob)")
+    @GetMapping("/{characterId}/image/{imageId}")
+    public ResponseEntity<Resource> image(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
+            @PathVariable @PublicId(TokenImage.class) Long imageId,
+            Authentication authentication
+    ) {
+        return playerCharacterService.image(characterId, imageId, campaignService.getAccess(campaignId, userService.getUserEntityByUsername(authentication.getName())).campaign()).toResponse();
+    }
+
+    @Operation(summary = "Set the picture: PNG, JPEG or WebP, at most 2 MB and 1024 x 1024 (its player or OWNER/DM)")
+    @PutMapping(value = "/{characterId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PlayerCharacterResponse setImage(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
+            @RequestParam("file") MultipartFile file,
+            Authentication authentication
+    ) {
+        User user = userService.getUserEntityByUsername(authentication.getName());
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+        return playerCharacterService.setImage(characterId, ImageFile.bytes(file), access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Take the picture away (its player or OWNER/DM)")
+    @DeleteMapping("/{characterId}/image")
+    public PlayerCharacterResponse removeImage(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
+            Authentication authentication
+    ) {
+        User user = userService.getUserEntityByUsername(authentication.getName());
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+        return playerCharacterService.setImage(characterId, null, access.campaign(), user, access.role());
     }
 
     @Operation(summary = "How players get characters in this campaign")

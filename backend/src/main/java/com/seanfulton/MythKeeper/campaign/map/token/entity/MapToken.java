@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
@@ -54,6 +55,11 @@ public class MapToken extends PublicEntity {
     /** Enemies only. */
     @Column(length = 100)
     private String name;
+
+    /** Enemies only; see {@link #picture()}. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "image_id")
+    private TokenImage image;
 
     @Column(nullable = false)
     private double x;
@@ -123,6 +129,15 @@ public class MapToken extends PublicEntity {
             case PC -> character.getName();
             case NPC -> npc.getName();
             case ENEMY -> name;
+        };
+    }
+
+    /** A character's or NPC's token shows theirs; null for the plain circle. */
+    public TokenImage picture() {
+        return switch (kind) {
+            case PC -> character.getImage();
+            case NPC -> npc.getImage();
+            case ENEMY -> image;
         };
     }
 

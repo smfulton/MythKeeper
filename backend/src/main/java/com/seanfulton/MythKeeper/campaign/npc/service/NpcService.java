@@ -8,6 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.image.ImageFile;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcRequest;
@@ -40,6 +43,8 @@ public class NpcService {
     private final NpcRepository repository;
 
     private final MapTokenService tokenService;
+
+    private final TokenImageService images;
 
     private final LocationRepository locationRepository;
 
@@ -74,7 +79,7 @@ public class NpcService {
     @Transactional
     public NpcResponse updateNpc(Long npcId, NpcRequest request, CampaignAccess access) {
         access.requireOwnerOrDm();
-        Npc npc = findVisible(npcId, access);
+        Npc npc = lock(npcId, access);
 
         if (request.getStatus() != null) {
             npc.setStatus(request.getStatus());
@@ -90,7 +95,7 @@ public class NpcService {
 
         Npc saved = repository.saveAndFlush(npc);
         if (resized) {
-            tokenService.npcSizeChanged(saved);
+            tokenService.npcChanged(saved);
         }
         return map(saved, access);
     }
@@ -98,9 +103,29 @@ public class NpcService {
     @Transactional
     public void deleteNpc(Long npcId, CampaignAccess access) {
         access.requireOwnerOrDm();
-        Npc npc = findVisible(npcId, access);
+        Npc npc = lock(npcId, access);
         tokenService.npcDeleted(npc);
         repository.delete(npc);
+        images.delete(npc.getImage());
+    }
+
+    /** The picture, for members who may see the NPC. */
+    public ImageFile image(Long npcId, Long imageId, CampaignAccess access) {
+        return images.file(findVisible(npcId, access).getImage(), imageId);
+    }
+
+    /** Gives the NPC a picture, or takes it away with null. Its tokens show it at once. */
+    @Transactional
+    public NpcResponse setImage(Long npcId, byte[] data, CampaignAccess access) {
+        access.requireOwnerOrDm();
+        Npc npc = lock(npcId, access);
+        TokenImage previous = npc.getImage();
+        npc.setImage(data == null ? null : images.store(data, access.campaign()));
+
+        Npc saved = repository.saveAndFlush(npc);
+        tokenService.npcChanged(saved);
+        images.delete(previous);
+        return map(saved, access);
     }
 
     private void applyContent(Npc npc, NpcRequest request, Campaign campaign) {
@@ -126,6 +151,12 @@ public class NpcService {
                 .orElseThrow(() -> new NotFoundException("NPC not found"));
     }
 
+    /** For a change by a GM, who sees every NPC. */
+    private Npc lock(Long npcId, CampaignAccess access) {
+        return repository.lockByIdAndCampaign(npcId, access.campaign())
+                .orElseThrow(() -> new NotFoundException("NPC not found"));
+    }
+
     private NpcResponse map(Npc npc, CampaignAccess access) {
         boolean gm = access.isOwnerOrDm();
         User author = npc.getCreatedBy();
@@ -140,6 +171,7 @@ public class NpcService {
                 .title(npc.getTitle())
                 .status(npc.getStatus())
                 .creatureSize(npc.getCreatureSize())
+                .imageId(npc.getImage() == null ? null : npc.getImage().getPublicId())
                 .locationId(showLocation ? location.getPublicId() : null)
                 .locationName(showLocation ? location.getName() : null)
                 .description(npc.getDescription())

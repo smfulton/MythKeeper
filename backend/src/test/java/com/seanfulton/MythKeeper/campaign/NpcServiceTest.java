@@ -27,6 +27,7 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcRequest;
@@ -52,6 +53,9 @@ class NpcServiceTest {
 
     @Mock
     private MapTokenService tokenService;
+
+    @Mock
+    private TokenImageService images;
 
     @InjectMocks
     private NpcService service;
@@ -99,7 +103,7 @@ class NpcServiceTest {
     @Test
     void update_changesTheSize_andKeepsItWhenLeftOut() {
         Npc npc = npc(5L, Visibility.PUBLIC);
-        when(repository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
+        when(repository.lockByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
         when(repository.saveAndFlush(npc)).thenReturn(npc);
         NpcRequest request = new NpcRequest();
         request.setName("Cryovain");
@@ -108,7 +112,7 @@ class NpcServiceTest {
         assertEquals(CreatureSize.HUGE, service.updateNpc(5L, request, asDm).getCreatureSize());
         request.setCreatureSize(null);
         assertEquals(CreatureSize.HUGE, service.updateNpc(5L, request, asDm).getCreatureSize());
-        verify(tokenService).npcSizeChanged(npc); // once
+        verify(tokenService).npcChanged(npc); // once
     }
 
     @Test
@@ -150,7 +154,7 @@ class NpcServiceTest {
     @Test
     void update_changesStatus_andKeepsVisibilityWhenNull() {
         Npc npc = npc(6L, Visibility.GM_ONLY);
-        when(repository.findByIdAndCampaign(6L, campaign)).thenReturn(Optional.of(npc));
+        when(repository.lockByIdAndCampaign(6L, campaign)).thenReturn(Optional.of(npc));
         when(repository.saveAndFlush(npc)).thenReturn(npc);
 
         NpcRequest request = request("Glasstaff");
@@ -172,7 +176,7 @@ class NpcServiceTest {
     @Test
     void delete_asDm_deletes() {
         Npc npc = npc(5L, Visibility.PUBLIC);
-        when(repository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
+        when(repository.lockByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
 
         service.deleteNpc(5L, asDm);
 
@@ -231,7 +235,7 @@ class NpcServiceTest {
     void update_withNullLocation_clearsIt() {
         Npc npc = npc(5L, Visibility.PUBLIC);
         npc.setLocation(location(3L, "Stonehill Inn", Visibility.PUBLIC));
-        when(repository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
+        when(repository.lockByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(npc));
         when(repository.saveAndFlush(npc)).thenReturn(npc);
 
         NpcResponse response = service.updateNpc(5L, request("Toblen"), asDm);

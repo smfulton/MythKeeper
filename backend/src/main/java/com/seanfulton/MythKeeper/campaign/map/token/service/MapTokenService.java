@@ -41,6 +41,9 @@ import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.image.ImageFile;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.CombatResponse;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
@@ -64,6 +67,9 @@ import lombok.extern.slf4j.Slf4j;
  * one revealed arrives as added. The same goes for tokens that go into the fog of war or come out of
  * it, except for the player whose token it is; see {@link TokenSight}.
  *
+ * A character's or NPC's token shows their picture; enemies have their own. Whoever may see the token
+ * may load it, through {@link #image}; nobody else learns that there is one.
+ *
  * A character's token shows the HP and conditions of its sheet when the template has those roles, and
  * they are changed there; what the token itself holds is unused then. Other players see the
  * conditions only if the sheet shows them to everyone.
@@ -79,6 +85,7 @@ public class MapTokenService {
     public static final int MAX_CONDITION_LENGTH = 30;
     public static final int MAX_HP = 100_000;
     public static final int MAX_INITIATIVE = 1_000;
+    public static final int MAX_TOKENS_PER_IMAGE = 100;
 
     /** How far apart (as a fraction of the map's width) extra enemies are laid out. */
     private static final double ENEMY_SPACING = 0.04;
@@ -90,6 +97,7 @@ public class MapTokenService {
     private final CampaignMemberRepository memberRepository;
     private final LiveSessionService liveSessionService;
     private final SheetTemplateService sheetTemplates;
+    private final TokenImageService images;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
 
@@ -328,9 +336,58 @@ public class MapTokenService {
         boolean combatChanged = leaveCombat(map, List.of(token));
         tokenRepository.delete(token);
         publish(map, LiveEvent.Type.TOKEN_REMOVED, List.of(token));
+        imagesOf(List.of(token)).forEach(images::release);
         if (combatChanged) {
             publishCombat(map);
         }
+    }
+
+    /** The picture of a token, for whoever may see the token. */
+    public ImageFile image(Long mapId, Long tokenId, Long imageId, CampaignAccess access, User user) {
+        CampaignMap map = requireMap(mapId, access.campaign());
+        boolean gm = access.isOwnerOrDm();
+        if (!gm && !liveSessionService.isShownToTable(access.campaign(), map.getId())) {
+            throw new NotFoundException("Map not found");
+        }
+        MapToken token = tokenRepository.findByIdAndMap(tokenId, map)
+                .filter(found -> gm || TokenSight.of(found).includes(user.getUsername()))
+                .orElseThrow(() -> new NotFoundException("Token not found on this map"));
+        return images.file(token.picture(), imageId);
+    }
+
+    /** Gives enemies one picture together, or takes theirs away with null. */
+    @Transactional
+    public List<MapTokenResponse> setImage(Long mapId, List<String> tokenIds, byte[] data, CampaignAccess access, User user) {
+        access.requireOwnerOrDm();
+        CampaignMap map = lockMap(mapId, access.campaign());
+        Set<String> wanted = new LinkedHashSet<>(tokenIds);
+        if (wanted.isEmpty() || wanted.size() > MAX_TOKENS_PER_IMAGE) {
+            throw new BadRequestException("Pick between 1 and " + MAX_TOKENS_PER_IMAGE + " tokens");
+        }
+        List<MapToken> tokens = tokenRepository.findByMapAndPublicIdIn(map, wanted);
+        if (tokens.size() != wanted.size()) {
+            throw new NotFoundException("Token not found on this map");
+        }
+        if (tokens.stream().anyMatch(token -> token.getKind() != TokenKind.ENEMY)) {
+            throw new BadRequestException("Change the picture of the character or NPC itself");
+        }
+
+        Set<TokenImage> previous = imagesOf(tokens);
+        TokenImage image = data == null ? null : images.store(data, access.campaign());
+        for (MapToken token : tokens) {
+            token.setImage(image);
+            token.bumpVersion();
+        }
+        List<MapToken> saved = tokenRepository.saveAll(tokens);
+        publish(map, LiveEvent.Type.TOKEN_UPDATED, saved);
+        previous.forEach(images::release);
+        return saved.stream().map(token -> toResponse(token, true, user.getUsername())).toList();
+    }
+
+    /** The enemies' own pictures. Those of characters and NPCs stay when their token goes. */
+    private static Set<TokenImage> imagesOf(List<MapToken> tokens) {
+        return tokens.stream().map(MapToken::getImage).filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /** Removes every token and starts the numbers again at 1. */
@@ -346,6 +403,7 @@ public class MapTokenService {
         map.setNextEnemyNumber(1);
         mapRepository.save(map);
         publish(map, LiveEvent.Type.TOKEN_REMOVED, tokens);
+        imagesOf(tokens).forEach(images::release);
         if (combatChanged) {
             publishCombat(map);
         }
@@ -391,6 +449,7 @@ public class MapTokenService {
                 }
                 token.setName(name);
                 token.setEnemyNormalSize(request.normalSize() != null ? request.normalSize() : request.creatureSize());
+                token.setImage(images.takeBack(request.imageId(), campaign));
             }
         }
         token.setX(clamp(request.x()));
@@ -428,8 +487,8 @@ public class MapTokenService {
     }
 
     /**
-     * Called after a character, its sheet or its player changes: that decides its tokens' name, HP,
-     * conditions and normal size, and who may move them and see the numbers, so everyone gets them again.
+     * Called after a character, its sheet or its player changes: that decides its tokens' name, picture,
+     * HP, conditions and normal size, and who may move them and see the numbers, so everyone gets them again.
      */
     @Transactional
     public void characterChanged(PlayerCharacter character) {
@@ -439,13 +498,13 @@ public class MapTokenService {
         tokens.forEach(this::sendAgain);
     }
 
-    /** Called after an NPC's size changes, for the same reason. */
+    /** Called after an NPC's size or picture changes, for the same reason. */
     @Transactional
-    public void npcSizeChanged(Npc npc) {
-        for (MapToken token : tokenRepository.findByNpc(npc)) {
-            token.bumpVersion();
-            sendAgain(tokenRepository.save(token));
-        }
+    public void npcChanged(Npc npc) {
+        tokenRepository.bumpVersions(npc);
+        List<MapToken> tokens = tokenRepository.findByNpc(npc);
+        tokens.forEach(entityManager::refresh);
+        tokens.forEach(this::sendAgain);
     }
 
     private void sendAgain(MapToken token) {
@@ -826,6 +885,7 @@ public class MapTokenService {
                 token.getCharacter() == null ? null : token.getCharacter().getPublicId(),
                 token.getNpc() == null ? null : token.getNpc().getPublicId(),
                 owner,
+                token.picture() == null ? null : token.picture().getPublicId(),
                 token.getX(),
                 token.getY(),
                 token.getCreatureSize(),
