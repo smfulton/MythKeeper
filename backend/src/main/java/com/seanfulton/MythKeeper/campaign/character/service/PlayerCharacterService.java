@@ -97,7 +97,8 @@ public class PlayerCharacterService {
         PlayerCharacter character = new PlayerCharacter();
         character.setCampaign(campaign);
         character.setCreatedBy(user);
-        character.setSheetTemplate(sheetTemplates.basic());
+        character.setSheetTemplate(request.getSheetTemplateId() == null
+                ? sheetTemplates.basic() : sheetTemplates.get(request.getSheetTemplateId()));
         character.changeOwner(owner);
         character.setName(request.getName().trim());
         character.setRace(blankToNull(request.getRace()));

@@ -36,6 +36,7 @@ public final class CompiledTemplate {
     static final int MAX_RANKS = 12;
     static final int MAX_BOXES = 30;
     static final int MAX_LABEL = 60;
+    static final int MAX_SUGGESTIONS = 50;
     private static final int MAX_SUMMARY = 200;
 
     private static final Pattern KEY = Pattern.compile("[a-z][a-z0-9_]{0,39}");
@@ -362,6 +363,9 @@ public final class CompiledTemplate {
         only(field, "boxes", field.boxes(), FieldType.TRACK);
         only(field, "columns", field.columns(), FieldType.LIST);
         only(field, "formula", field.formula(), FieldType.CALCULATED);
+        only(field, "signed", field.signed(), FieldType.NUMBER, FieldType.CALCULATED);
+        only(field, "suggestions", field.suggestions(), FieldType.TEXT);
+        checkSuggestions(field.key(), field.suggestions());
         checkRange(field.key(), field.min(), field.max());
 
         if (field.type() == FieldType.TRACK
@@ -394,9 +398,14 @@ public final class CompiledTemplate {
                 throw invalid("The column " + column.key() + " of " + field.key()
                         + " has to be TEXT, LONG_TEXT, NUMBER or CHECKBOX");
             }
-            if (!number && (column.min() != null || column.max() != null || column.decimals() != null)) {
-                throw invalid("Only a NUMBER column can have min, max or decimals, not " + column.key());
+            if (!number && (column.min() != null || column.max() != null || column.decimals() != null
+                    || column.signed() != null)) {
+                throw invalid("Only a NUMBER column can have min, max, decimals or signed, not " + column.key());
             }
+            if (column.type() != FieldType.TEXT && column.suggestions() != null) {
+                throw invalid("Only a TEXT column can have suggestions, not " + column.key());
+            }
+            checkSuggestions(column.key(), column.suggestions());
             checkRange(column.key(), column.min(), column.max());
         }
     }
@@ -486,6 +495,19 @@ public final class CompiledTemplate {
     private static void only(Field field, String property, Object value, FieldType... types) {
         if (value != null && !List.of(types).contains(field.type())) {
             throw invalid("The field " + field.key() + " is a " + field.type() + " and can't have " + property);
+        }
+    }
+
+    private static void checkSuggestions(String key, List<String> suggestions) {
+        if (suggestions == null) {
+            return;
+        }
+        boolean fits = suggestions.stream()
+                .allMatch(text -> text != null && !text.isBlank() && text.length() <= MAX_LABEL);
+        if (suggestions.isEmpty() || suggestions.size() > MAX_SUGGESTIONS || !fits
+                || new HashSet<>(suggestions).size() != suggestions.size()) {
+            throw invalid("The suggestions of " + key + " have to be 1 to " + MAX_SUGGESTIONS
+                    + " different texts of 1 to " + MAX_LABEL + " characters");
         }
     }
 

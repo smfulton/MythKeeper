@@ -58,11 +58,7 @@ public class SheetService {
     public SheetResponse updateSheet(
             Long characterId, UpdateSheetRequest request, Campaign campaign, User user, CampaignRole role) {
 
-        PlayerCharacter character = repository.lockByIdAndCampaign(characterId, campaign)
-                .orElseThrow(SheetService::notFound);
-        if (!PlayerCharacterService.canEdit(character, user, role)) {
-            throw new ForbiddenException("Only the player who claimed this character or a GM can change it");
-        }
+        PlayerCharacter character = lockToEdit(characterId, campaign, user, role);
         SheetTemplate template = character.getSheetTemplate();
         if (!template.getPublicId().equals(request.templateId()) || !template.getVersion().equals(request.templateVersion())) {
             throw new ConflictException("This sheet's template has changed. Load the page again to edit it.");
@@ -93,10 +89,37 @@ public class SheetService {
             throw new BadRequestException("This sheet holds too much text");
         }
         character.setSheetValues(json);
+        return map(save(character, campaign), user, role);
+    }
+
+    /** Another template for the character; what was filled in on this one is kept for a return. */
+    @Transactional
+    public SheetResponse changeTemplate(
+            Long characterId, Long templateId, Campaign campaign, User user, CampaignRole role) {
+
+        PlayerCharacter character = lockToEdit(characterId, campaign, user, role);
+        SheetTemplate template = templates.get(templateId);
+        if (template.getId().equals(character.getSheetTemplate().getId())) {
+            return map(character, user, role);
+        }
+        SheetTemplateService.change(character, template);
+        return map(save(character, campaign), user, role);
+    }
+
+    private PlayerCharacter lockToEdit(Long characterId, Campaign campaign, User user, CampaignRole role) {
+        PlayerCharacter character = repository.lockByIdAndCampaign(characterId, campaign)
+                .orElseThrow(SheetService::notFound);
+        if (!PlayerCharacterService.canEdit(character, user, role)) {
+            throw new ForbiddenException("Only the player who claimed this character or a GM can change it");
+        }
+        return character;
+    }
+
+    private PlayerCharacter save(PlayerCharacter character, Campaign campaign) {
         PlayerCharacter saved = repository.saveAndFlush(character);
         events.publishEvent(LiveDelivery.toTable(
                 new LiveEvent(LiveEvent.Type.CHARACTERS_CHANGED, campaign.getPublicId(), null, null)));
-        return map(saved, user, role);
+        return saved;
     }
 
     private SheetResponse map(PlayerCharacter character, User user, CampaignRole role) {

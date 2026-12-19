@@ -1,6 +1,8 @@
 package com.seanfulton.MythKeeper.campaign.character.dto;
 
+import com.seanfulton.MythKeeper.campaign.character.sheet.entity.SheetTemplate;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
+import com.seanfulton.MythKeeper.common.publicid.PublicId;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -38,4 +40,8 @@ public class CreatePlayerCharacterRequest {
      * create characters for themselves.
      */
     private String ownerUsername;
+
+    /** Left out: Basic. */
+    @PublicId(SheetTemplate.class)
+    private Long sheetTemplateId;
 }

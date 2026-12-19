@@ -1,6 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.character.sheet.service;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,6 +16,8 @@ import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetValues;
 import com.seanfulton.MythKeeper.campaign.character.sheet.entity.SheetTemplate;
 import com.seanfulton.MythKeeper.campaign.character.sheet.repository.SheetTemplateRepository;
+
+import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.core.JacksonException;
@@ -45,6 +48,30 @@ public class SheetTemplateService {
     public SheetTemplate basic() {
         return repository.findByTemplateKey(SheetTemplate.BASIC)
                 .orElseThrow(() -> new IllegalStateException("The Basic sheet template is missing"));
+    }
+
+    /** The ones a character can have. */
+    public List<SheetTemplate> choices() {
+        return repository.findAllByOrderByIdAsc();
+    }
+
+    public SheetTemplate get(Long id) {
+        return repository.findById(id).orElseThrow(() -> new NotFoundException("Sheet template not found"));
+    }
+
+    /**
+     * Gives the character another template. What was filled in is put away under the old one and
+     * comes back when the character returns to it; nothing is carried over by name, because the same
+     * name may mean something else in another game. The profile isn't part of it.
+     */
+    static void change(PlayerCharacter character, SheetTemplate template) {
+        Map<String, Object> others = MAPPER.readValue(character.getOtherSheetValues(), VALUES);
+        others.put(character.getSheetTemplate().getTemplateKey(), storedValues(character));
+        Object earlier = others.remove(template.getTemplateKey());
+
+        character.setSheetTemplate(template);
+        character.setSheetValues(earlier == null ? "{}" : MAPPER.writeValueAsString(earlier));
+        character.setOtherSheetValues(toJson(others));
     }
 
     /** Reads and checks a definition. Throws InvalidTemplateException with what to fix. */

@@ -4,11 +4,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.ChangeTemplateRequest;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetResponse;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.UpdateSheetRequest;
 import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetService;
@@ -57,5 +59,19 @@ public class SheetController {
         User user = userService.getUserEntityByUsername(authentication.getName());
         CampaignAccess access = campaignService.getAccess(campaignId, user);
         return sheetService.updateSheet(characterId, request, access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Give the character another template (its player, or a GM)",
+            description = "What was filled in on the old one is kept, and comes back with it")
+    @PutMapping("/template")
+    public SheetResponse changeTemplate(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
+            @Valid @RequestBody ChangeTemplateRequest request,
+            Authentication authentication
+    ) {
+        User user = userService.getUserEntityByUsername(authentication.getName());
+        CampaignAccess access = campaignService.getAccess(campaignId, user);
+        return sheetService.changeTemplate(characterId, request.templateId(), access.campaign(), user, access.role());
     }
 }

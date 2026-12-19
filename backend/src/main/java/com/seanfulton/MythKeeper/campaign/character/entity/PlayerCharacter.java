@@ -116,6 +116,13 @@ public class PlayerCharacter extends PublicEntity {
 
 
 
+    /** What was filled in on the templates used before: a JSON object of sheetValues, by template key. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private String otherSheetValues = "{}";
+
+
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

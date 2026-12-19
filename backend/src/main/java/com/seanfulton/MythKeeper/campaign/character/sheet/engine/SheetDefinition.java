@@ -18,6 +18,8 @@ public record SheetDefinition(List<Section> sections, Map<String, List<Rank>> ra
      *
      * @param shared   other players may see it
      * @param fallback what formulas use while the field is empty; 0 without it
+     * @param signed shown with its sign, as "+3"
+     * @param suggestions offered while typing; any other text is fine too
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Field(
@@ -36,12 +38,17 @@ public record SheetDefinition(List<Section> sections, Map<String, List<Rank>> ra
             String maxFormula,
             Integer boxes,
             List<Column> columns,
-            String formula
+            String formula,
+            Boolean signed,
+            List<String> suggestions
     ) {}
 
     /** A column of a list: TEXT, LONG_TEXT, NUMBER or CHECKBOX. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Column(String key, FieldType type, String label, Double min, Double max, Boolean decimals) {}
+    public record Column(
+            String key, FieldType type, String label, Double min, Double max, Boolean decimals,
+            Boolean signed, List<String> suggestions
+    ) {}
 
     /** How well a character knows a skill, and the formula of what that adds. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
