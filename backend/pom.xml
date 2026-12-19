@@ -110,6 +110,13 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- The built-in database of the "testdb" profile; test scope, so never in the packaged app -->
+		<dependency>
+			<groupId>io.zonky.test</groupId>
+			<artifactId>embedded-postgres</artifactId>
+			<version>2.2.3</version>
+			<scope>test</scope>
+		</dependency>
 
 		<!-- API docs: Swagger UI at /swagger-ui.html, spec at /v3/api-docs.
 		     3.2.0 is the release built against Spring Boot 4.1. -->
@@ -137,6 +144,19 @@
 			<scope>runtime</scope>
 		</dependency>
 	</dependencies>
+
+	<dependencyManagement>
+		<dependencies>
+			<!-- PostgreSQL version of the built-in test database; same major version as CI -->
+			<dependency>
+				<groupId>io.zonky.test.postgres</groupId>
+				<artifactId>embedded-postgres-binaries-bom</artifactId>
+				<version>16.16.0</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<build>
 		<plugins>

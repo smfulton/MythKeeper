@@ -82,3 +82,7 @@ Thumbs.db
 
 backend/uploads/
 uploads/
+
+# Built-in test database (spring-boot:test-run)
+backend/.testdb/
+.testdb/

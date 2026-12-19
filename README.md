@@ -151,9 +151,23 @@ This project exists to demonstrate modern enterprise software development practi
 
 - Java 21+
 - Node 22+
-- PostgreSQL 16+
+- PostgreSQL 16+ (not needed for the built-in test database or the tests)
 - Maven
 - Docker (optional)
+
+### Quick start: built-in test database
+
+```bash
+cd backend
+./mvnw spring-boot:test-run
+```
+
+This runs the app on a real PostgreSQL 16 that Maven downloads and that starts and stops with the
+app: nothing to install or configure. Data and uploads stay in `backend/.testdb/` (gitignored);
+delete that folder to start over. In an IDE, run `TestMythKeeperApplication` from `backend/`. It is
+in the test sources, so it is never part of the packaged app.
+
+To use your own PostgreSQL instead, follow the next two sections.
 
 ### Database
 
@@ -171,7 +185,7 @@ your database and a `jwt.secret` of at least 32 characters.
 cd backend
 
 ./mvnw spring-boot:run      # http://localhost:8080/api/health
-./mvnw test                 # needs the database running
+./mvnw test                 # uses a fresh built-in database
 ```
 
 ### Frontend
