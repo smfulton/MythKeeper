@@ -6,6 +6,9 @@ import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { usePageTitle } from "../../../../contexts/PageTitleContext";
 import { getCharacters } from "../../characters/services/characterApi";
+import { getParty, playSheet } from "../../characters/sheet/services/sheetApi";
+import type { PartyMember } from "../../characters/sheet/types/party";
+import type { SheetPlayAction } from "../../characters/sheet/types/sheet";
 import type { PlayerCharacterResponse } from "../../characters/types/character";
 import { useMapImage } from "../../maps/hooks/useMapImage";
 import { getMaps, setMapGrid } from "../../maps/services/mapApi";
@@ -33,10 +36,10 @@ import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
 import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareMeasure, shareView, showMap, startLiveSession } from "../services/liveApi";
 import { useStoredFlag } from "../utils/storage";
 import { useCurrentSlug } from "../../hooks/useCurrentSlug";
-import { campaignPath } from "../../utils/campaignPaths";
+import { campaignPath, sheetPath } from "../../utils/campaignPaths";
 import { squaresOf, type CreatureSize } from "../../types/creatureSize";
 import { gridFromBox, snapCentre, snapResized, type MapPoint } from "../utils/grid";
-import { mergeMessages as merge, nextTokenId, nudge, nudgeOnGrid, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
+import { mergeMessages as merge, nextTokenId, nudge, nudgeOnGrid, placeTokens, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
 import type {
     LiveEvent,
     LiveMapResponse,
@@ -108,6 +111,9 @@ export default function LiveSessionPage() {
 
     const [speakers, setSpeakers] = useState<SpeakerOption[]>([]);
     const [characters, setCharacters] = useState<PlayerCharacterResponse[]>([]);
+    /** What the sheets say of the characters this user may change. */
+    const [party, setParty] = useState<PartyMember[]>([]);
+    const [playing, setPlaying] = useState(false);
     const [characterReload, setCharacterReload] = useState(0);
     const [npcs, setNpcs] = useState<NpcResponse[]>([]);
     const [maps, setMaps] = useState<CampaignMapResponse[]>([]);
@@ -154,8 +160,8 @@ export default function LiveSessionPage() {
     useEffect(() => {
         let cancelled = false;
 
-        Promise.all([getCampaign(campaignId), getLiveState(campaignId), getSpeakers(campaignId), getCharacters(campaignId), getNpcs(campaignId)])
-            .then(async ([campaignData, liveState, speakerOptions, characterList, npcList]) => {
+        Promise.all([getCampaign(campaignId), getLiveState(campaignId), getSpeakers(campaignId), getCharacters(campaignId), getNpcs(campaignId), getParty(campaignId)])
+            .then(async ([campaignData, liveState, speakerOptions, characterList, npcList, partyList]) => {
                 const mapList = canManageCampaign(campaignData.role) ? await getMaps(campaignId) : [];
                 if (!cancelled) {
                     setCampaign(campaignData);
@@ -163,6 +169,7 @@ export default function LiveSessionPage() {
                     setSpeakers(speakerOptions);
                     setCharacters(characterList);
                     setNpcs(npcList);
+                    setParty(partyList);
                     setMaps(mapList);
                     setLoadError("");
                 }
@@ -178,15 +185,17 @@ export default function LiveSessionPage() {
         };
     }, [campaignId, reloadKey]);
 
-    // Someone claimed, released or edited a character: who is in the party and who I can speak as.
+    // Someone claimed, released or edited a character, or its sheet: who is in the party, how they are
+    // and who I can speak as.
     useEffect(() => {
         if (characterReload === 0) {
             return;
         }
         let cancelled = false;
-        Promise.all([getCharacters(campaignId), getSpeakers(campaignId)])
-            .then(([characterList, speakerOptions]) => {
+        Promise.all([getCharacters(campaignId), getSpeakers(campaignId), getParty(campaignId)])
+            .then(([characterList, speakerOptions, partyList]) => {
                 if (!cancelled) {
+                    setParty(partyList);
                     setCharacters(characterList);
                     setSpeakers(speakerOptions);
                 }
@@ -294,6 +303,8 @@ export default function LiveSessionPage() {
         } else if (event.type === "TOKEN_REMOVED" && event.mapId != null) {
             const gone = new Set(event.removedTokenIds ?? []);
             applyTokens(event.mapId, list => list.filter(token => !gone.has(token.id)));
+        } else if (event.type === "TOKEN_MOVED" && event.mapId != null) {
+            applyTokens(event.mapId, list => placeTokens(list, event.tokens ?? []));
         } else if (event.type.startsWith("TOKEN_") && event.mapId != null) {
             applyTokens(event.mapId, list => upsert(list, event.tokens ?? []));
         } else {
@@ -426,7 +437,7 @@ export default function LiveSessionPage() {
         setActionError("");
         try {
             const saved = await moveTokens(campaignId, mapId, moves);
-            applyTokens(mapId, list => upsert(list, saved));
+            applyTokens(mapId, list => placeTokens(list, saved));
             if (isGm && recordUndo) {
                 pushUndo({ kind: "move", mapId, before });
             }
@@ -495,10 +506,26 @@ export default function LiveSessionPage() {
             if ((request.creatureSize || request.size) && grid?.snap && viewedMap && !saved.locked) {
                 const place = snapResized(saved, saved.size, grid, viewedMap);
                 const moved = await moveTokens(campaignId, mapId, [{ id: saved.id, ...place, version: saved.version }]);
-                applyTokens(mapId, list => upsert(list, moved));
+                applyTokens(mapId, list => placeTokens(list, moved));
             }
         } catch (err) {
             fail(err, "Could not change that token.");
+        }
+    }
+
+    /** Changes a character's sheet; the events that follow bring its token and the party up to date. */
+    async function handlePlay(member: PartyMember, action: SheetPlayAction): Promise<boolean> {
+        setPlaying(true);
+        setActionError("");
+        try {
+            await playSheet(member, action);
+            return true;
+        } catch (err) {
+            fail(err, "Could not change the sheet.");
+            return false;
+        } finally {
+            setPlaying(false);
+            setCharacterReload(key => key + 1);
         }
     }
 
@@ -553,7 +580,7 @@ export default function LiveSessionPage() {
         try {
             if (step.kind === "move") {
                 const saved = await moveTokens(campaignId, step.mapId, step.before);
-                applyTokens(step.mapId, list => upsert(list, saved));
+                applyTokens(step.mapId, list => placeTokens(list, saved));
             } else {
                 for (const token of step.tokens) {
                     const back = await restoreToken(campaignId, step.mapId, token);
@@ -867,6 +894,10 @@ export default function LiveSessionPage() {
                 <div className={panelCollapsed ? "hidden md:block" : "absolute inset-y-0 left-0 z-30 shadow-2xl md:static md:shadow-none"}>
                     <TablePanel
                         characters={characters}
+                        party={party}
+                        playing={playing}
+                        onPlay={handlePlay}
+                        sheetLink={characterId => sheetPath(campaign, characterId)}
                         npcs={npcs}
                         tokens={viewedMap ? tokens ?? [] : null}
                         isGm={isGm}

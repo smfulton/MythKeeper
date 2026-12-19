@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Eye, EyeOff, Lock, RotateCcw, Trash2, Unlock, X } from "lucide-react";
 
 import { COMMON_CONDITIONS, type MapTokenResponse, type UpdateTokenRequest } from "../../../maps/tokens/token";
@@ -8,6 +8,10 @@ import { timedCondition, withCondition } from "../../utils/initiative";
 
 interface Props {
     token: MapTokenResponse;
+    /** The controls of the character's sheet, for who may change it. */
+    sheet?: ReactNode;
+    /** The sheet keeps them, so the token has none of its own to edit. */
+    sheetKeeps?: { hp: boolean; conditions: boolean };
     isGm: boolean;
     /** The player's own character: they may set its conditions. */
     isOwn: boolean;
@@ -19,8 +23,11 @@ const small = "rounded border border-zinc-300 px-1.5 py-0.5 text-xs hover:bg-zin
 const sizeInput = "rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 const numberInput = "w-14 rounded border border-zinc-300 bg-white px-1 py-0.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
-/** Inline controls for the selected token: HP, conditions, hide, lock, size, remove (GM); conditions (own token). */
-export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: Props) {
+/**
+ * Inline controls for the selected token: HP, conditions, hide, lock, size, remove (GM); conditions (own token).
+ * HP and conditions that a character's sheet keeps are changed there.
+ */
+export default function TokenEditor({ token, sheet, sheetKeeps, isGm, isOwn, onUpdate, onRemove }: Props) {
     const [condition, setCondition] = useState("");
     const [rounds, setRounds] = useState("");
     // Edits start from the token; the parent remounts this editor (key) when the token changes.
@@ -72,7 +79,8 @@ export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: 
             className="mx-2 mb-2 space-y-2 rounded-md border border-zinc-200 bg-zinc-50 p-2 text-xs dark:border-zinc-800 dark:bg-zinc-900"
             onClick={event => event.stopPropagation()}
         >
-            {isGm ? (
+            {sheet}
+            {sheetKeeps?.hp ? null : isGm ? (
                 <div className="flex flex-wrap items-center gap-1">
                     <span className="text-zinc-500">HP</span>
                     <input
@@ -109,7 +117,7 @@ export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: 
                 <p className="text-zinc-600 dark:text-zinc-400">HP {token.hp} / {token.maxHp}</p>
             ) : null}
 
-            <div className="flex flex-wrap items-center gap-1">
+            {!sheetKeeps?.conditions && <div className="flex flex-wrap items-center gap-1">
                 {token.conditions.length === 0 && !canEditConditions && <span className="text-zinc-500">No conditions</span>}
                 {token.conditions.map(name => (
                     <span key={name} className="flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -157,7 +165,7 @@ export default function TokenEditor({ token, isGm, isOwn, onUpdate, onRemove }: 
                         </datalist>
                     </form>
                 )}
-            </div>
+            </div>}
 
             {isGm && (
                 <div className="flex flex-wrap items-center gap-1">

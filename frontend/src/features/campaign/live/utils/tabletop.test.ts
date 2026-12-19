@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MapTokenResponse } from "../../maps/tokens/token";
 import type { LiveMessageResponse } from "../types/live";
-import { PING_COLORS, mergeMessages, nextTokenId, nudge, pingColor, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
+import { PING_COLORS, mergeMessages, nextTokenId, nudge, pingColor, placeTokens, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
 
 function token(id: string, overrides: Partial<MapTokenResponse> = {}): MapTokenResponse {
     return {
@@ -37,6 +37,16 @@ describe("upsertTokens", () => {
         expect(upsertTokens(current, [token("1", { x: 0.1, version: 4 })])[0].x).toBe(0.9);
         expect(upsertTokens(current, [token("1", { x: 0.1, version: 5 })])[0].x).toBe(0.1);
         expect(upsertTokens(current, [token("1", { x: 0.2, version: 6 })])[0].x).toBe(0.2);
+    });
+});
+
+describe("placeTokens", () => {
+    it("takes only the place of a token it knows, and the rest from what is on screen", () => {
+        const current = [token("1", { hp: 4, conditions: ["Prone"], version: 5 })];
+        const moved = placeTokens(current, [token("1", { x: 0.9, hp: 9, version: 5 }), token("2", { hp: 7 })]);
+        expect(moved[0]).toMatchObject({ x: 0.9, hp: 4, conditions: ["Prone"], version: 5 });
+        expect(moved[1].hp).toBe(7);
+        expect(placeTokens(current, [token("1", { x: 0.9, version: 4 })])[0].x).toBe(0.5);
     });
 });
 
