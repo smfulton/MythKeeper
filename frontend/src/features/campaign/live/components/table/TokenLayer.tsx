@@ -4,8 +4,10 @@ import { TOKEN_COLORS, type MapTokenResponse, type TokenMove } from "../../../ma
 import type { MapGrid } from "../../../maps/types/map";
 import { sizeLabel } from "../../../types/creatureSize";
 import { gridSquares, snapCentre } from "../../utils/grid";
+import TokenFace from "./TokenFace";
 
 interface Props {
+    campaignId: string;
     tokens: MapTokenResponse[];
     /** The map's size in pixels. */
     width: number;
@@ -61,7 +63,7 @@ function describe(token: MapTokenResponse): string {
  * tokens move together); a press without a drag selects (Shift adds to the selection). The new
  * place shows at once and is saved on drop.
  */
-export default function TokenLayer({ tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, actingId }: Props) {
+export default function TokenLayer({ campaignId, tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, actingId }: Props) {
     const drag = useRef<{ startX: number; startY: number; ids: string[]; moved: boolean; additive: boolean; tokenId: string } | null>(null);
     const [offset, setOffset] = useState<{ ids: Set<string>; dx: number; dy: number } | null>(null);
 
@@ -191,7 +193,7 @@ export default function TokenLayer({ tokens, width, height, scale, selected, can
                                 aria-hidden
                             />
                         )}
-                        <span className={down ? "line-through" : ""}>{token.code}</span>
+                        <TokenFace campaignId={campaignId} token={token} diameter={diameter} scale={scale} />
 
                         {token.health === "BLOODIED" && (
                             <span

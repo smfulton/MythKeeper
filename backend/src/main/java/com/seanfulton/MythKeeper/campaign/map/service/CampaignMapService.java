@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
@@ -55,6 +57,8 @@ public class CampaignMapService {
     private final ApplicationEventPublisher events;
 
     private final LiveSessionService liveSessionService;
+
+    private final TokenImageService tokenImages;
 
     public List<CampaignMapResponse> list(CampaignAccess access) {
         if (!access.isOwnerOrDm()) {
@@ -139,9 +143,14 @@ public class CampaignMapService {
     @Transactional
     public void delete(Long mapId, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
-        CampaignMap map = find(mapId, access.campaign());
+        // Locked, so no enemy gets a picture while the map goes.
+        CampaignMap map = mapRepository.lockByIdAndCampaign(mapId, access.campaign())
+                .orElseThrow(() -> new NotFoundException("Map not found"));
+        List<TokenImage> enemyImages = tokenImages.onMap(map);
         liveSessionService.mapDeleted(map, user);
         mapRepository.delete(map);
+        mapRepository.flush(); // the database removes its tokens with it
+        enemyImages.forEach(tokenImages::delete);
         events.publishEvent(StoredFileCleanup.afterCommit(map.getStorageKey()));
     }
 

@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
@@ -29,5 +30,7 @@ public record RestoreTokenRequest(
         Integer hp,
         Integer maxHp,
         List<String> conditions,
-        Integer initiative
+        Integer initiative,
+        /** Enemies only. Without it, or when the picture is gone, the plain circle comes back. */
+        @PublicId(TokenImage.class) Long imageId
 ) {}

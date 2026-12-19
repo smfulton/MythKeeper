@@ -27,6 +27,7 @@ import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateS
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
@@ -75,7 +76,7 @@ class CombatServiceTest {
     void setUp() {
         ApplicationEventPublisher events = event -> deliveries.add((LiveDelivery) event);
         tokenService = new MapTokenService(tokens, maps, mock(PlayerCharacterRepository.class), mock(NpcRepository.class),
-                members, live, sheets, mock(EntityManager.class), events);
+                members, live, sheets, mock(TokenImageService.class), mock(EntityManager.class), events);
         service = new CombatService(tokens, maps, live, tokenService, new DiceRoller(), sheets, mock(SheetPlayService.class));
 
         gm = user(1L, "gwen");

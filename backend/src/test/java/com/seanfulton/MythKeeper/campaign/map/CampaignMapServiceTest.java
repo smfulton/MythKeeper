@@ -26,6 +26,8 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
 import com.seanfulton.MythKeeper.campaign.location.repository.LocationRepository;
 import com.seanfulton.MythKeeper.campaign.map.dto.CampaignMapResponse;
@@ -65,6 +67,9 @@ class CampaignMapServiceTest {
     @Mock
     private com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService liveSessionService;
 
+    @Mock
+    private TokenImageService tokenImages;
+
     private CampaignMapService service;
 
     private Campaign campaign;
@@ -73,7 +78,7 @@ class CampaignMapServiceTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        service = new CampaignMapService(mapRepository, locationRepository, storage, events, liveSessionService);
+        service = new CampaignMapService(mapRepository, locationRepository, storage, events, liveSessionService, tokenImages);
         campaign = new Campaign();
         campaign.setId(3L);
         campaign.setPublicId("p" + campaign.getId());
@@ -210,7 +215,9 @@ class CampaignMapServiceTest {
     @Test
     void delete_removesTheRow_thenTheFileAfterCommit() {
         CampaignMap existing = map(5L);
-        when(mapRepository.findByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(existing));
+        when(mapRepository.lockByIdAndCampaign(5L, campaign)).thenReturn(Optional.of(existing));
+        TokenImage enemies = new TokenImage();
+        when(tokenImages.onMap(existing)).thenReturn(java.util.List.of(enemies));
 
         service.delete(5L, access(CampaignRole.OWNER), gm);
 
@@ -218,6 +225,8 @@ class CampaignMapServiceTest {
         var order = org.mockito.Mockito.inOrder(liveSessionService, mapRepository);
         order.verify(liveSessionService).mapDeleted(existing, gm);
         order.verify(mapRepository).delete(existing);
+        order.verify(mapRepository).flush();
+        verify(tokenImages).delete(enemies);
         verify(events).publishEvent(StoredFileCleanup.afterCommit("campaigns/3/maps/m5.png"));
         verify(storage, never()).delete(anyString()); // not straight away
         assertThrows(ForbiddenException.class, () -> service.delete(5L, access(CampaignRole.PLAYER), gm));

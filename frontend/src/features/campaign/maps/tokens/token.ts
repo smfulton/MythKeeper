@@ -16,6 +16,8 @@ export interface MapTokenResponse {
     characterId: string | null;
     npcId: string | null;
     ownerUsername: string | null;
+    /** The picture's id; null when there is none. See pictures/pictureApi. */
+    imageId: string | null;
     /** Fractions (0..1) of the map's width and height. */
     x: number;
     y: number;

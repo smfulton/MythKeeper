@@ -18,6 +18,7 @@ import { addTokens, getTokens, moveTokens, removeToken, restoreToken, updateToke
 import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startCombat } from "../../maps/tokens/combatApi";
 import { getNpcs } from "../../npcs/services/npcApi";
 import type { NpcResponse } from "../../npcs/types/npc";
+import { setCharacterPicture, setEnemyPicture, setNpcPicture } from "../../pictures/pictureApi";
 import { getCampaign } from "../../services/campaignService";
 import { canManageCampaign, type CampaignResponse } from "../../types/campaign";
 
@@ -572,6 +573,20 @@ export default function LiveSessionPage() {
         }
     }
 
+    /** The picture picker shows what goes wrong. The events bring characters' and NPCs' tokens up to date. */
+    async function handlePicture(token: MapTokenResponse, picture: Blob | null, others: MapTokenResponse[]) {
+        if (token.characterId) {
+            await setCharacterPicture(campaignId, token.characterId, picture);
+        } else if (token.npcId) {
+            await setNpcPicture(campaignId, token.npcId, picture);
+        } else {
+            const saved = await setEnemyPicture(campaignId, token.mapId, [token, ...others].map(({ id }) => id), picture);
+            applyTokens(token.mapId, list => upsert(list, saved));
+            return;
+        }
+        setTokenReload(key => key + 1);
+    }
+
     /** Changes a character's sheet; the events that follow bring its token and the party up to date. */
     async function handlePlay(member: PartyMember, action: SheetPlayAction): Promise<boolean> {
         setPlaying(true);
@@ -968,6 +983,7 @@ export default function LiveSessionPage() {
                 {/* On phones the open panel floats over the map as a drawer. */}
                 <div className={panelCollapsed ? "hidden md:block" : "absolute inset-y-0 left-0 z-30 shadow-2xl md:static md:shadow-none"}>
                     <TablePanel
+                        campaignId={campaignId}
                         characters={characters}
                         party={party}
                         playing={playing}
@@ -1007,6 +1023,7 @@ export default function LiveSessionPage() {
                         onPlace={data => void handlePlace(data)}
                         onAddEnemies={handleAddEnemies}
                         onUpdate={(tokenId, request) => void handleUpdate(tokenId, request)}
+                        onPicture={handlePicture}
                         onRemove={tokenId => void handleRemove([tokenId])}
                     />
                 </div>
@@ -1097,6 +1114,7 @@ export default function LiveSessionPage() {
                                     <GridLayer grid={grid} width={viewedMap.width} height={viewedMap.height} scale={scale} />
                                 )}
                                 <TokenLayer
+                                    campaignId={campaignId}
                                     tokens={tokens}
                                     width={viewedMap.width}
                                     height={viewedMap.height}

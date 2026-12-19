@@ -22,6 +22,9 @@ import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.image.ImageFile;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
+import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
@@ -60,6 +63,8 @@ public class PlayerCharacterService {
     private final PlayerCharacterRepository repository;
 
     private final MapTokenService tokenService;
+
+    private final TokenImageService images;
 
     private final LiveSessionService liveSessionService;
 
@@ -194,7 +199,32 @@ public class PlayerCharacterService {
         }
         tokenService.characterDeleted(character);
         repository.delete(character);
+        images.delete(character.getImage());
         tellTable(campaign);
+    }
+
+    /** The picture. Every member sees every character, so its picture too. */
+    public ImageFile image(Long characterId, Long imageId, Campaign campaign) {
+        PlayerCharacter character = repository.findByIdAndCampaign(characterId, campaign)
+                .orElseThrow(() -> notFound(characterId));
+        return images.file(character.getImage(), imageId);
+    }
+
+    /** Gives the character a picture, or takes it away with null. Its tokens show it at once. */
+    @Transactional
+    public PlayerCharacterResponse setImage(
+            Long characterId, byte[] data, Campaign campaign, User user, CampaignRole role) {
+        PlayerCharacter character = lock(characterId, campaign);
+        if (!canEdit(character, user, role)) {
+            throw new ForbiddenException("Only the player who claimed this character or a GM can change it");
+        }
+        TokenImage previous = character.getImage();
+        character.setImage(data == null ? null : images.store(data, campaign));
+
+        PlayerCharacter saved = repository.saveAndFlush(character);
+        tokenService.characterChanged(saved);
+        images.delete(previous);
+        return changed(saved, user, role);
     }
 
     // --- Claiming ---
@@ -471,6 +501,7 @@ public class PlayerCharacterService {
                 .className(character.getClassName())
                 .level(character.getLevel())
                 .creatureSize(character.getCreatureSize())
+                .imageId(character.getImage() == null ? null : character.getImage().getPublicId())
                 .description(character.getDescription())
                 .summary(sheetTemplates.summary(character))
                 .claimStatus(owner != null ? ClaimStatus.CLAIMED

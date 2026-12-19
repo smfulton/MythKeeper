@@ -4,11 +4,15 @@ import { FileText, Pencil, Trash2, Undo2 } from "lucide-react";
 
 import { sizeLabel } from "../../types/creatureSize";
 import { sheetPath } from "../../utils/campaignPaths";
+import { characterPicture, setCharacterPicture } from "../../pictures/pictureApi";
+import PicturePicker from "../../pictures/PicturePicker";
 import type { PlayerCharacterResponse } from "../types/character";
 
 interface Props {
     character: PlayerCharacterResponse;
     onEdit: () => void;
+    /** Its picture changed. */
+    onChanged: () => void;
     onDelete: () => void;
     onRelease?: () => void;
     onClaim?: () => void;
@@ -32,7 +36,7 @@ function claimLine(character: PlayerCharacterResponse): string {
 }
 
 export default function CharacterCard({
-    character, onEdit, onDelete, onRelease, onClaim, busy = false, showPlayer = true, children
+    character, onEdit, onChanged, onDelete, onRelease, onClaim, busy = false, showPlayer = true, children
 }: Props) {
 
     const subtitle = [character.summary, character.creatureSize !== "MEDIUM" && sizeLabel(character.creatureSize)]
@@ -43,7 +47,13 @@ export default function CharacterCard({
     return (
         <div id={`character-${character.id}`} className="rounded-lg bg-zinc-100 p-4 dark:bg-zinc-900">
             <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+                <PicturePicker
+                    picture={characterPicture(character)}
+                    name={character.name}
+                    editable={character.editable}
+                    onChange={image => setCharacterPicture(character.campaignId, character.id, image).then(onChanged)}
+                />
+                <div className="min-w-0 flex-1">
                     <h3 className="truncate font-medium text-zinc-900 dark:text-zinc-100">
                         {character.name}
                     </h3>

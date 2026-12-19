@@ -33,7 +33,8 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Name, title, description and status (alive, dead, unknown)
 - Current location
 - GM notes and GM-only NPCs hidden from players
-- Portraits and relationships _(planned)_
+- Portraits, also shown on their tokens
+- Relationships _(planned)_
 
 ### Session Log
 
@@ -69,6 +70,7 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Initiative: roll, turn order, rounds, timed conditions; can be turned off per campaign
 - Square grid fitted to the map, snapping, ruler and area shapes (circle, cone, line, cube) the table sees
 - Fog of war: the GM reveals and hides areas with a rectangle or a brush
+- Token pictures for characters, NPCs and enemies
 - Handouts _(planned)_
 - See [docs/LIVE_TABLETOP_PLAN.md](docs/LIVE_TABLETOP_PLAN.md)
 

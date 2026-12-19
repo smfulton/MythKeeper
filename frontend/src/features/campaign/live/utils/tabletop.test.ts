@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { MapTokenResponse } from "../../maps/tokens/token";
 import type { LiveMessageResponse } from "../types/live";
-import { PING_COLORS, mergeMessages, nextTokenId, nudge, pingColor, placeTokens, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
+import { PING_COLORS, enemiesLike, mergeMessages, nextTokenId, nudge, pingColor, placeTokens, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
 
 function token(id: string, overrides: Partial<MapTokenResponse> = {}): MapTokenResponse {
     return {
         id, mapId: "m", kind: "ENEMY", number: Number(id), code: `E${id}`, name: `Goblin ${id}`,
-        characterId: null, npcId: null, ownerUsername: null, x: 0.5, y: 0.5, creatureSize: "MEDIUM", size: 1, normalSize: "MEDIUM", rotation: 0,
+        characterId: null, npcId: null, ownerUsername: null, imageId: null, x: 0.5, y: 0.5, creatureSize: "MEDIUM", size: 1, normalSize: "MEDIUM", rotation: 0,
         hidden: false, locked: false, hp: null, maxHp: null, health: null, conditions: [], initiative: null, version: 0,
         ...overrides
     };
@@ -20,6 +20,18 @@ describe("mergeMessages", () => {
         const merged = mergeMessages([message("1"), message("3")], [message("2"), message("3", "again")]);
         expect(merged.map(m => m.id)).toEqual(["1", "2", "3"]);
         expect(merged[2].text).toBe("again");
+    });
+});
+
+describe("enemiesLike", () => {
+    it("finds the others added together with an enemy, by name without its number", () => {
+        const list = [
+            token("1"), token("2"), token("3", { name: "Goblin" }), token("4", { name: "Goblin Boss 1" }),
+            token("5", { kind: "NPC", name: "Goblin 5" })
+        ];
+        expect(enemiesLike(list[0], list).map(t => t.id)).toEqual(["2", "3"]);
+        expect(enemiesLike(list[3], list)).toEqual([]);
+        expect(enemiesLike(list[4], list)).toEqual([]);
     });
 });
 

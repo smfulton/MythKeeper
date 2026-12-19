@@ -18,19 +18,19 @@ import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 
 public interface MapTokenRepository extends JpaRepository<MapToken, Long> {
 
-    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "npc"})
+    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image"})
     List<MapToken> findByMapOrderByKindAscNumberAsc(CampaignMap map);
 
-    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "npc"})
+    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image"})
     Optional<MapToken> findByIdAndMap(Long id, CampaignMap map);
 
-    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "npc"})
+    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image"})
     List<MapToken> findByMapAndPublicIdIn(CampaignMap map, Collection<String> publicIds);
 
-    @EntityGraph(attributePaths = {"map", "map.campaign", "character", "character.owner", "character.sheetTemplate"})
+    @EntityGraph(attributePaths = {"map", "map.campaign", "character", "character.owner", "character.sheetTemplate", "character.image"})
     List<MapToken> findByCharacter(PlayerCharacter character);
 
-    @EntityGraph(attributePaths = {"map", "map.campaign", "npc"})
+    @EntityGraph(attributePaths = {"map", "map.campaign", "npc", "npc.image"})
     List<MapToken> findByNpc(Npc npc);
 
     /**
@@ -40,6 +40,10 @@ public interface MapTokenRepository extends JpaRepository<MapToken, Long> {
     @Modifying(flushAutomatically = true)
     @Query("update MapToken t set t.version = t.version + 1 where t.character = :character")
     void bumpVersions(@Param("character") PlayerCharacter character);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update MapToken t set t.version = t.version + 1 where t.npc = :npc")
+    void bumpVersions(@Param("npc") Npc npc);
 
     boolean existsByMapAndCharacter(CampaignMap map, PlayerCharacter character);
 

@@ -2,7 +2,10 @@ package com.seanfulton.MythKeeper.campaign.npc.controller;
 
 import java.util.List;
 
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,10 +14,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.image.ImageFile;
+import com.seanfulton.MythKeeper.campaign.image.TokenImage;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.npc.dto.NpcRequest;
@@ -25,6 +32,7 @@ import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
@@ -85,6 +93,38 @@ public class NpcController {
             Authentication authentication
     ) {
         npcService.deleteNpc(npcId, access(campaignId, currentUser(authentication)));
+    }
+
+    @Operation(summary = "The picture itself (send the bearer token; fetch it as a blob)")
+    @GetMapping("/{npcId}/image/{imageId}")
+    public ResponseEntity<Resource> image(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Npc.class) Long npcId,
+            @PathVariable @PublicId(TokenImage.class) Long imageId,
+            Authentication authentication
+    ) {
+        return npcService.image(npcId, imageId, access(campaignId, currentUser(authentication))).toResponse();
+    }
+
+    @Operation(summary = "Set the picture: PNG, JPEG or WebP, at most 2 MB and 1024 x 1024 (OWNER/DM)")
+    @PutMapping(value = "/{npcId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public NpcResponse setImage(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Npc.class) Long npcId,
+            @RequestParam("file") MultipartFile file,
+            Authentication authentication
+    ) {
+        return npcService.setImage(npcId, ImageFile.bytes(file), access(campaignId, currentUser(authentication)));
+    }
+
+    @Operation(summary = "Take the picture away (OWNER/DM)")
+    @DeleteMapping("/{npcId}/image")
+    public NpcResponse removeImage(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(Npc.class) Long npcId,
+            Authentication authentication
+    ) {
+        return npcService.setImage(npcId, null, access(campaignId, currentUser(authentication)));
     }
 
     private CampaignAccess access(Long campaignId, User user) {

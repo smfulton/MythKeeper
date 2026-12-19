@@ -25,6 +25,9 @@ public class NpcResponse {
 
     private CreatureSize creatureSize;
 
+    /** The picture's id, for its address; null when there is none. */
+    private String imageId;
+
     /** Null when unset, or when the location is GM-only and the caller is a player. */
     private String locationId;
 

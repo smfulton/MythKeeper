@@ -21,6 +21,8 @@ public record MapTokenResponse(
         String npcId,
         /** PC tokens: who plays the character (they may move it). */
         String ownerUsername,
+        /** The picture's id, for its address; null when there is none. */
+        String imageId,
         double x,
         double y,
         CreatureSize creatureSize,

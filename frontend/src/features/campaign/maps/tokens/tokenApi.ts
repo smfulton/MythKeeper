@@ -52,7 +52,8 @@ export async function restoreToken(campaignId: string, mapId: string, token: Map
         hp: token.hp,
         maxHp: token.maxHp,
         conditions: token.conditions,
-        initiative: token.initiative
+        initiative: token.initiative,
+        imageId: token.kind === "ENEMY" ? token.imageId : null
     });
     return response.data;
 }
