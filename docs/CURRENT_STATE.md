@@ -344,6 +344,10 @@ transaction commits. The in-memory broker suits one server; several servers woul
 
 ## 5. Running locally
 
+Quickest: `cd backend && ./mvnw spring-boot:test-run` runs the app on a built-in PostgreSQL 16
+(`testdb` profile, `TestDatabaseConfig` in the test sources; data in `backend/.testdb/`), so steps 1
+to 3 aren't needed. H2 isn't possible: the migrations use PL/pgSQL, JSONB and partial indexes.
+
 1. Postgres: `docker compose up -d` (db `mythkeeper`, user `mythkeeper`, password `password`),
    or use a local install.
 2. Backend config: `application.properties` activates the `local` profile. Copy
@@ -354,7 +358,8 @@ transaction commits. The in-memory broker suits one server; several servers woul
 4. `cd frontend && npm install && npm run dev` → http://localhost:5173
    (set `VITE_API_URL` in `frontend/.env.local` to point the UI at another API).
 5. Uploaded maps and token pictures go to `backend/uploads/` (gitignored; `app.storage.dir` changes it).
-6. Tests: `./mvnw test`. **The context-load test needs the local Postgres running.**
+6. Tests: `./mvnw test`. They run on a fresh built-in PostgreSQL, never on your own database; CI
+   uses its own Postgres service (`SPRING_PROFILES_ACTIVE=ci`).
 
 ---
 
