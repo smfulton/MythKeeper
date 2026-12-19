@@ -1,0 +1,96 @@
+{
+  "template": {
+    "sections": [
+      {
+        "key": "profile",
+        "label": "Profile",
+        "fields": [
+          { "key": "race", "type": "TEXT", "label": "Race", "profile": "RACE" },
+          { "key": "class", "type": "TEXT", "label": "Class", "profile": "CLASS" },
+          { "key": "level", "type": "NUMBER", "label": "Level", "profile": "LEVEL", "min": 1, "max": 30 },
+          { "key": "description", "type": "LONG_TEXT", "label": "Description", "profile": "DESCRIPTION" },
+          { "key": "pronouns", "type": "TEXT", "label": "Pronouns", "public": true }
+        ]
+      },
+      {
+        "key": "core",
+        "label": "Abilities and skills",
+        "fields": [
+          { "key": "armor", "type": "CALCULATED", "label": "Armor class", "public": true, "formula": "if(@armored, 14, 10) + min(@dex_mod, 2)" },
+          { "key": "armored", "type": "CHECKBOX", "label": "Wears armor" },
+          { "key": "dex", "type": "ABILITY", "label": "Dexterity", "min": 1, "max": 30, "default": 10, "modifier": "floor((@dex - 10) / 2)" },
+          { "key": "str", "type": "ABILITY", "label": "Strength", "min": 1, "max": 30, "default": 10, "modifier": "floor((@str - 10) / 2)" },
+          { "key": "prof", "type": "CALCULATED", "label": "Proficiency", "formula": "2 + floor((@level - 1) / 4)" },
+          { "key": "stealth", "type": "SKILL", "label": "Stealth", "base": "@dex_mod", "ranks": "standard" },
+          { "key": "passive", "type": "CALCULATED", "label": "Passive stealth", "formula": "10 + @stealth" },
+          { "key": "speed", "type": "NUMBER", "label": "Speed", "default": 30, "min": 0 }
+        ]
+      },
+      {
+        "key": "health",
+        "label": "Health",
+        "fields": [
+          { "key": "hp", "type": "RESOURCE", "label": "Hit points", "maxFormula": "@level * (6 + @str_mod)" },
+          { "key": "luck", "type": "RESOURCE", "label": "Luck", "public": true },
+          { "key": "failures", "type": "TRACK", "label": "Death save failures", "boxes": 3 },
+          { "key": "hurt", "type": "CALCULATED", "label": "Hurt", "formula": "@hp < @hp_max / 2" },
+          { "key": "ratio", "type": "CALCULATED", "label": "Luck left (%)", "formula": "round(@luck * 100 / @luck_max)" },
+          { "key": "after_ratio", "type": "CALCULATED", "label": "Uses luck left", "formula": "@ratio + 1" }
+        ]
+      },
+      {
+        "key": "things",
+        "label": "Gear",
+        "fields": [
+          { "key": "gear", "type": "LIST", "label": "Gear", "columns": [
+            { "key": "item", "type": "TEXT", "label": "Item" },
+            { "key": "qty", "type": "NUMBER", "label": "Qty", "min": 0 },
+            { "key": "weight", "type": "NUMBER", "label": "Weight", "min": 0, "decimals": true },
+            { "key": "worn", "type": "CHECKBOX", "label": "Worn" }
+          ] },
+          { "key": "notes", "type": "LONG_TEXT", "label": "Notes" }
+        ]
+      }
+    ],
+    "ranks": {
+      "standard": [
+        { "key": "none", "label": "Untrained" },
+        { "key": "proficient", "label": "Proficient", "bonus": "@prof" },
+        { "key": "expert", "label": "Expertise", "bonus": "@prof * 2" }
+      ]
+    },
+    "roles": {
+      "hp": "hp",
+      "defense": "armor",
+      "speed": "speed",
+      "initiative": "1d20 + @dex_mod",
+      "summary": "Level {level} · {race} {class} · AC {armor}"
+    }
+  },
+  "cases": [
+    {
+      "name": "a new sheet: empty fields count as their default, and the unknown maximum only breaks what uses it",
+      "values": {},
+      "computed": {
+        "armor": 10, "dex_mod": 0, "str_mod": 0, "prof": 1, "stealth": 0, "passive": 10,
+        "hp_max": 0, "hurt": 0, "ratio": null, "after_ratio": null
+      }
+    },
+    {
+      "name": "everything filled in",
+      "values": {
+        "level": 5, "race": "Elf", "class": "Rogue", "armored": true, "dex": 18, "str": 8, "stealth": "expert",
+        "hp": { "current": 12 }, "luck": { "current": 1, "max": 3 }, "failures": 2
+      },
+      "computed": {
+        "armor": 16, "dex_mod": 4, "str_mod": -1, "prof": 3, "stealth": 10, "passive": 20,
+        "hp_max": 25, "hurt": 1, "ratio": 33, "after_ratio": 34
+      }
+    },
+    {
+      "name": "one rank lower",
+      "values": { "level": 5, "dex": 18, "stealth": "proficient" },
+      "computed": { "stealth": 7, "passive": 17 }
+    }
+  ]
+}

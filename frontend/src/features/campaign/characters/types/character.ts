@@ -13,6 +13,8 @@ export interface PlayerCharacterResponse {
     /** New tokens start with it. */
     creatureSize: CreatureSize;
     description: string | null;
+    /** The character in one line, worded by its sheet's template. */
+    summary: string | null;
     claimStatus: ClaimStatus;
     /** Null while unclaimed. */
     ownerUsername: string | null;

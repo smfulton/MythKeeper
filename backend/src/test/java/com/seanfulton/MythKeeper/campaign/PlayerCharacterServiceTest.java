@@ -32,6 +32,7 @@ import com.seanfulton.MythKeeper.campaign.character.dto.UpdatePlayerCharacterReq
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
@@ -67,6 +68,9 @@ class PlayerCharacterServiceTest {
 
     @Mock
     private ApplicationEventPublisher events;
+
+    @Mock
+    private SheetTemplateService sheetTemplates;
 
     @InjectMocks
     private PlayerCharacterService service;

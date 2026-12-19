@@ -1,0 +1,113 @@
+import { Check } from "lucide-react";
+
+import type { SheetColumn, SheetDefinition, SheetField, SheetNumbers, SheetRow, SheetValue } from "../types/sheet";
+import { formatBonus, formatNumber, rankIndex, ranksOf, resourceOf } from "../utils/sheetMath";
+
+interface Props {
+    definition: SheetDefinition;
+    field: SheetField;
+    value: SheetValue | undefined;
+    numbers: SheetNumbers;
+}
+
+const big = "text-lg font-semibold text-zinc-900 dark:text-zinc-100";
+const small = "text-sm text-zinc-500";
+
+/** What a field holds, for reading. */
+export default function SheetFieldView({ definition, field, value, numbers }: Props) {
+    switch (field.type) {
+        case "ABILITY":
+            return (
+                <p className={big}>
+                    {formatBonus(numbers[`${field.key}_mod`])}
+                    <span className={`ml-2 font-normal ${small}`}>{typeof value === "number" ? value : "–"}</span>
+                </p>
+            );
+        case "SKILL": {
+            const ranks = ranksOf(definition, field);
+            return (
+                <p className={big}>
+                    {formatBonus(numbers[field.key])}
+                    <span className={`ml-2 font-normal ${small}`}>{ranks[rankIndex(ranks, value)]?.label}</span>
+                </p>
+            );
+        }
+        case "CALCULATED":
+            return <p className={big}>{formatNumber(numbers[field.key])}</p>;
+        case "NUMBER":
+            return <p className={big}>{typeof value === "number" ? formatNumber(value) : "–"}</p>;
+        case "RESOURCE": {
+            const { current, max } = resourceOf(value);
+            return (
+                <p className={big}>
+                    {formatNumber(current)}
+                    <span className="font-normal text-zinc-500">
+                        {" / "}{formatNumber(field.maxFormula === undefined ? max : numbers[`${field.key}_max`])}
+                    </span>
+                </p>
+            );
+        }
+        case "TRACK": {
+            const ticked = typeof value === "number" ? value : 0;
+            return (
+                <p className="mt-1 flex flex-wrap gap-1" role="img" aria-label={`${ticked} of ${field.boxes}`}>
+                    {Array.from({ length: field.boxes ?? 0 }, (_, index) => (
+                        <span
+                            key={index}
+                            className={`h-5 w-5 rounded border ${index < ticked
+                                ? "border-indigo-600 bg-indigo-600"
+                                : "border-zinc-400 dark:border-zinc-600"}`}
+                        />
+                    ))}
+                </p>
+            );
+        }
+        case "CHECKBOX":
+            return <p className={big}>{value === true ? "Yes" : "No"}</p>;
+        case "LIST":
+            return <ListView columns={field.columns ?? []} rows={Array.isArray(value) ? value : []} />;
+        default:
+            return (
+                <p className="whitespace-pre-line break-words text-zinc-900 dark:text-zinc-100">
+                    {typeof value === "string" ? value : "–"}
+                </p>
+            );
+    }
+}
+
+function ListView({ columns, rows }: { columns: SheetColumn[]; rows: SheetRow[] }) {
+    if (rows.length === 0) {
+        return <p className={small}>Nothing yet.</p>;
+    }
+
+    function cell(column: SheetColumn, row: SheetRow) {
+        const value = row[column.key];
+        if (column.type === "CHECKBOX") {
+            return value === true ? <Check size={16} aria-label="Yes" /> : null;
+        }
+        return typeof value === "number" ? formatNumber(value) : value;
+    }
+
+    return (
+        <div className="mt-1 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+                <thead>
+                    <tr className="text-zinc-500">
+                        {columns.map(column => (
+                            <th key={column.key} scope="col" className="py-1 pr-3 font-medium">{column.label}</th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((row, index) => (
+                        <tr key={index} className="border-t border-zinc-200 text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
+                            {columns.map(column => (
+                                <td key={column.key} className="whitespace-pre-line py-1.5 pr-3 align-top">{cell(column, row)}</td>
+                            ))}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}

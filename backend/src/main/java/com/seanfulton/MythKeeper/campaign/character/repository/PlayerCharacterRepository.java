@@ -20,10 +20,10 @@ public interface PlayerCharacterRepository
         extends JpaRepository<PlayerCharacter, Long> {
 
     /** The people are fetched in the same query so mapping doesn't trigger N+1 lookups. */
-    @EntityGraph(attributePaths = {"owner", "createdBy", "reservedFor", "claimRequestedBy"})
+    @EntityGraph(attributePaths = {"owner", "createdBy", "reservedFor", "claimRequestedBy", "sheetTemplate"})
     List<PlayerCharacter> findByCampaignOrderByNameAsc(Campaign campaign);
 
-    @EntityGraph(attributePaths = "owner")
+    @EntityGraph(attributePaths = {"owner", "sheetTemplate"})
     Optional<PlayerCharacter> findByIdAndCampaign(Long id, Campaign campaign);
 
     Optional<PlayerCharacter> findByPublicIdAndCampaign(String publicId, Campaign campaign);
@@ -71,7 +71,7 @@ public interface PlayerCharacterRepository
     List<Campaign> findCampaignsToPickIn(@Param("user") User user);
 
     /** The user's own characters in the given campaigns, with campaign and owner loaded. */
-    @EntityGraph(attributePaths = {"owner", "campaign"})
+    @EntityGraph(attributePaths = {"owner", "campaign", "sheetTemplate"})
     List<PlayerCharacter> findByOwnerAndCampaignInOrderByNameAsc(User owner, Collection<Campaign> campaigns);
 
     long countByOwnerAndCampaignIn(User owner, Collection<Campaign> campaigns);

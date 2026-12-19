@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { Pencil, Trash2, Undo2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { FileText, Pencil, Trash2, Undo2 } from "lucide-react";
 
 import { sizeLabel } from "../../types/creatureSize";
+import { sheetPath } from "../../utils/campaignPaths";
 import type { PlayerCharacterResponse } from "../types/character";
 
 interface Props {
@@ -33,9 +35,9 @@ export default function CharacterCard({
     character, onEdit, onDelete, onRelease, onClaim, busy = false, showPlayer = true, children
 }: Props) {
 
-    const subtitle = [character.race, character.className]
+    const subtitle = [character.summary, character.creatureSize !== "MEDIUM" && sizeLabel(character.creatureSize)]
         .filter(Boolean)
-        .join(" ");
+        .join(" · ");
     const releaseLabel = character.claimStatus === "PENDING" ? "Withdraw claim on" : "Release";
 
     return (
@@ -46,9 +48,7 @@ export default function CharacterCard({
                         {character.name}
                     </h3>
                     <p className="text-sm text-zinc-500">
-                        Level {character.level}
-                        {subtitle && ` · ${subtitle}`}
-                        {character.creatureSize !== "MEDIUM" && ` · ${sizeLabel(character.creatureSize)}`}
+                        {subtitle}
                     </p>
                 </div>
 
@@ -98,6 +98,15 @@ export default function CharacterCard({
                     {character.description}
                 </p>
             )}
+
+            <Link
+                to={sheetPath({ id: character.campaignId, name: character.campaignName }, character.id)}
+                aria-label={`Sheet of ${character.name}`}
+                className="mt-2 inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+            >
+                <FileText size={14} aria-hidden="true" />
+                Character sheet
+            </Link>
 
             {showPlayer && (
                 <p className="mt-2 text-xs text-zinc-500">{claimLine(character)}</p>

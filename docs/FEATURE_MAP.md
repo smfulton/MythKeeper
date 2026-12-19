@@ -155,7 +155,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 | # | Feature | Notes |
 |---|---|---|
 | 5.0 | ✅ **Claimable characters** | The GM prepares characters and players who joined claim one. The claimer and the GM can edit and release it; a player acts only through the character they claimed. Doesn't need the sheet engine. See the details below |
-| 5.1 | **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost |
+| 5.1 | ✅ **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost. See the details below |
 | 5.2 | **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below) |
 | 5.3 | **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so |
 | 5.4 | **Play tracking** | Resources and tracks used and recovered during play; rests defined by the template (5e: short and long rest) |
@@ -239,6 +239,95 @@ locks and reservations, the release when a member leaves, and the tabletop's tok
 checks. On the frontend: badges and buttons follow the response flags.
 
 **Size:** M, one branch: `feature/claimable-characters`.
+
+### 5.1 Sheet engine: details
+
+Built on `feature/sheet-engine`. The engine reads a template and knows nothing about any game. The only template
+it ships with is **Basic** (race, class, level and description); 5.2 adds the 5th Edition one and the choice between them.
+
+**Template format.** JSON, checked by the server. Names are in capitals, as elsewhere in the API; unknown properties are refused.
+
+```json
+{
+  "sections": [
+    { "key": "main", "label": "Main", "fields": [
+      { "key": "level", "type": "NUMBER", "label": "Level", "profile": "LEVEL", "min": 1, "max": 30 },
+      { "key": "prof", "type": "CALCULATED", "label": "Proficiency", "formula": "2 + floor((@level - 1) / 4)" },
+      { "key": "dex", "type": "ABILITY", "label": "Dexterity", "default": 10, "modifier": "floor((@dex - 10) / 2)" },
+      { "key": "stealth", "type": "SKILL", "label": "Stealth", "base": "@dex_mod", "ranks": "standard" },
+      { "key": "hp", "type": "RESOURCE", "label": "Hit points", "maxFormula": "@level * 8" },
+      { "key": "deaths", "type": "TRACK", "label": "Failures", "boxes": 3 },
+      { "key": "gear", "type": "LIST", "label": "Gear", "columns": [
+        { "key": "item", "label": "Item", "type": "TEXT" }, { "key": "qty", "label": "Qty", "type": "NUMBER" } ] }
+    ] }
+  ],
+  "ranks": { "standard": [ { "key": "none", "label": "Untrained" }, { "key": "prof", "label": "Proficient", "bonus": "@prof" } ] },
+  "roles": { "hp": "hp", "initiative": "1d20 + @dex_mod", "summary": "Level {level} · {race} {class}" }
+}
+```
+
+| Type | What the character stores | What formulas can use |
+|---|---|---|
+| `NUMBER` (`min`, `max`, `decimals`) | A number, whole unless `decimals` | `@key` |
+| `TEXT`, `LONG_TEXT` | Up to 200 / 20,000 characters | – |
+| `CHECKBOX` | true / false | `@key` (1 or 0) |
+| `ABILITY` (`min`, `max`, `modifier`) | The score | `@key`, `@key_mod` |
+| `SKILL` (`base`, `ranks`) | The key of a rank; empty is the first one | `@key` (base + the rank's bonus) |
+| `RESOURCE` (`min`, `maxFormula`) | `{current, max}`; only `current` with a `maxFormula` | `@key`, `@key_max` |
+| `TRACK` (`boxes`, 1 to 30) | How many boxes are ticked | `@key` |
+| `LIST` (`columns`: text, long text, number, checkbox) | Up to 200 rows | – |
+| `CALCULATED` (`formula`) | Nothing | `@key` |
+
+- **Every field** has a `key` (small letters, digits, `_`; unique in the template, also against `_mod` and `_max`
+  names), a `label`, and may be `public`. An empty field counts as its `default`, or 0, in formulas.
+- **Profile fields.** `"profile": "RACE" | "CLASS" | "LEVEL" | "DESCRIPTION"` ties a field to what every
+  character has always had. Its value stays in that column, so it is kept in one place: the quick edit form, the search
+  and the sheet all show the same thing, and a change of template can't lose it.
+- **Formulas:** numbers, `@names`, `+ - * /`, brackets, comparisons (1 or 0) and `floor ceil round abs min max if`.
+  A small parser on the server and one in the page, never `eval`; both run the same cases from
+  `backend/src/test/resources/sheet/`. Limits: 500 characters, 200 parts, 40 levels of brackets. A field that depends on
+  itself, directly or not, makes the template invalid, and the message names the circle. Dividing by zero shows
+  "–" in that field and in those that use it, without breaking the rest.
+- **Roles**, all optional: `hp` (a resource), `defense` (a number), `speed` (a number or text), `initiative` (dice,
+  numbers and `@names` joined by + and -; 5.3 rolls it) and `summary` (text with `{names}`; a part between
+  "·" whose names are all empty is left out).
+- **Versions.** Values are read against the template as it is now: a new field is empty, a removed field's value
+  stays stored but isn't shown, and a value that no longer fits reads as empty. A page that still has the old version
+  can't save (409, reload).
+
+**Who sees and edits it** (the 5.0 rules)
+
+| | GM | The character's player | Unclaimed: any member | Another player |
+|---|---|---|---|---|
+| View | Everything | Everything | Everything (to choose one) | Name, summary, profile and `public` fields |
+| Edit | ✅ | ✅ | ❌ | ❌ |
+
+The server leaves the other fields out of the answer, template included. Race, class, level and description stay visible to the
+party, as before.
+
+**Data (V22)**
+- `sheet_template`: `public_id`, `template_key` (unique), `name`, `version`, `definition` (JSONB). A new or changed
+  preset is a migration that writes its row and raises its version.
+- `player_character`: `sheet_template_id` (existing characters get Basic) and `sheet_values` (JSONB, `{}`). The old
+  columns are untouched.
+
+**API**
+- `GET /campaigns/{id}/characters/{cid}/sheet`: the template, `values`, `computed` (every calculated name; null when it
+  can't be worked out), `editable` and `partial` (the public view).
+- `PATCH` the same: `{templateId, templateVersion, values}` with only the changed fields; null empties one. So two
+  people editing different fields don't undo each other. One bad value → 400 and nothing is saved.
+- Characters in other answers gain `summary`.
+
+**App:** `/c/{campaign}/{name}/characters/{id}/sheet`, opened from a character's card. Calculated values follow
+while editing; only changes are sent.
+
+**Left for later:** choosing a template (5.2), rolling (5.3), ticking resources and tracks during play (5.4), the roles on
+tokens and in the party view (5.5), templates made by users (5.8), and a template's own creature sizes.
+
+**Tests:** template checks, the shared formula and sheet cases on both sides, who sees and edits what, the migration of old
+characters, and templates changing under a character.
+
+**Size:** L, one branch: `feature/sheet-engine`.
 
 **Systems to review in 5.6** and what each tests in the engine:
 
@@ -367,12 +456,13 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 13. ✅ **X.21 public IDs**, on `feature/public-ids`: no database number leaves the server, and links are readable. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md).
 14. ✅ **4.3 initiative**, on `feature/initiative`, and **4.8 grid and measuring**, on `feature/grid-measuring`: combat is playable.
 15. ✅ **4.19 creature sizes**, on `feature/token-sizes`: 5th Edition token sizes, Tiny to Gargantuan.
-16. **5.1 sheet engine + 5.2 5th Edition preset**, then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
-17. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
-18. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
-19. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
-20. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
-21. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
+16. ✅ **5.1 sheet engine**, on `feature/sheet-engine`.
+17. **5.2 5th Edition preset** (with choosing a character's template), then 5.3 click to roll, 5.4 play tracking and 5.5 token link and party view.
+18. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
+19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
+20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
+21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
+22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features
 
