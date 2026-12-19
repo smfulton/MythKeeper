@@ -45,7 +45,7 @@ export default function PingLayer({ pings, width, height, scale }: Props) {
                             className="ping-label absolute whitespace-nowrap rounded px-1.5 py-0.5 font-medium text-white shadow"
                             style={{ left: 10 / scale, top: -28 / scale, fontSize: 12 / scale, background: color }}
                         >
-                            {ping.name}
+                            {ping.name}{ping.gmOnly && " (only GMs see this)"}
                         </span>
                     </div>
                 );

@@ -13,6 +13,27 @@ export interface MapGrid {
     diagonals: GridDiagonals;
 }
 
+/** A map's fog of war: what players see is a bitmap over the picture, whatever its grid. */
+export interface MapFog {
+    enabled: boolean;
+    cols: number;
+    rows: number;
+    /** Base64, one bit per cell (see utils/fog.ts); null while the fog is off. */
+    revealed: string | null;
+    /** The higher one is newer. */
+    version: number;
+}
+
+/** An area the GM reveals or hides. Points are fractions of the picture. */
+export interface FogStroke {
+    reveal: boolean;
+    /** A rectangle has two corners, a brush stroke any number of points. */
+    shape: "RECTANGLE" | "BRUSH";
+    points: { x: number; y: number }[];
+    /** Brush only: a fraction of the map's width. */
+    radius?: number;
+}
+
 export interface CampaignMapResponse {
     id: string;
     campaignId: string;
@@ -25,6 +46,7 @@ export interface CampaignMapResponse {
     locationName: string | null;
     createdByName: string | null;
     grid: MapGrid | null;
+    fog: MapFog;
     createdAt: string;
     updatedAt: string;
 }
