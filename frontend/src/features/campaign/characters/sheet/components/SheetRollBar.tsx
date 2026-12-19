@@ -25,17 +25,20 @@ interface Props {
     onLiveChange: (live: boolean) => void;
     /** Someone changed a character of the campaign, perhaps this one. */
     onCharactersChanged: () => void;
-    /** While editing there is nothing to roll. */
+    /** While editing nothing is rolled or counted. */
     hidden: boolean;
+    /** This person can roll something on this sheet while a live session runs. */
+    rollable: boolean;
     edge: Edge;
     onEdgeChange: (edge: Edge) => void;
     showAdvantage: boolean;
     mode: RollMode;
     onModeChange: (mode: RollMode) => void;
-    rolling: boolean;
+    busy: boolean;
     last: LastRoll | null;
     hasCriticals: boolean;
     onRollDamage: (critical: boolean) => void;
+    /** Why the last roll or change didn't happen. */
     error: string;
 }
 
@@ -44,7 +47,7 @@ interface Props {
  * bottom of the screen how the next roll goes and what the last one gave.
  */
 export default function SheetRollBar(props: Props) {
-    const { campaignId, live, onLiveChange, onCharactersChanged, rolling, last, hasCriticals, error } = props;
+    const { campaignId, live, onLiveChange, onCharactersChanged, busy, last, hasCriticals, error } = props;
 
     const load = useCallback(() => {
         getLiveState(campaignId)
@@ -70,17 +73,17 @@ export default function SheetRollBar(props: Props) {
         }
     }, load);
 
-    if (!live || props.hidden) {
+    const canRoll = live && props.rollable;
+    if (props.hidden || !(canRoll || last || error)) {
         return null;
     }
 
-    const roll = last?.result.message.rollDetail?.rolls[0];
     const critical = last?.result.critical ?? false;
     const damageButton = (ofCritical: boolean) => (
         <button
             type="button"
             onClick={() => props.onRollDamage(ofCritical)}
-            disabled={rolling}
+            disabled={busy}
             className={`rounded-md px-3 py-1.5 text-sm disabled:opacity-50 ${ofCritical === critical
                 ? "bg-indigo-600 text-white hover:bg-indigo-500"
                 : "border border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}
@@ -91,18 +94,21 @@ export default function SheetRollBar(props: Props) {
 
     return (
         <section
-            aria-label="Rolling"
+            aria-label="Rolls and changes"
             className="sticky -bottom-6 space-y-2 border-t border-zinc-200 bg-zinc-50 pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950"
         >
             <div aria-live="polite">
-                {last && roll && (
+                {last && (
                     <div className="flex flex-wrap items-center gap-2">
                         <p className="min-w-0 break-words text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                            {last.result.message.text}
+                            {last.result.label}
                             {critical && <span className="ml-2 text-emerald-600 dark:text-emerald-400">Critical hit!</span>}
                         </p>
-                        <RollView roll={roll} />
-                        {last.damage && (
+                        <RollView roll={last.result.roll} />
+                        {!last.result.message && (
+                            <p className="text-xs text-zinc-500">Only shown here: no live session is running.</p>
+                        )}
+                        {canRoll && last.damage && (
                             <div className="flex flex-wrap gap-2">
                                 {critical && hasCriticals && damageButton(true)}
                                 {damageButton(false)}
@@ -113,7 +119,7 @@ export default function SheetRollBar(props: Props) {
                 )}
             </div>
             {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
-            <div className="flex flex-wrap items-center gap-2">
+            {canRoll && <div className="flex flex-wrap items-center gap-2">
                 <Link to={props.livePath} className="text-xs text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
                     Live session
                 </Link>
@@ -124,7 +130,7 @@ export default function SheetRollBar(props: Props) {
                     mode={props.mode}
                     onModeChange={props.onModeChange}
                 />
-            </div>
+            </div>}
         </section>
     );
 }

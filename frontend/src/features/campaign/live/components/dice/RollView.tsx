@@ -50,6 +50,7 @@ export default function RollView({ roll }: { roll: DiceRoll }) {
                 <span className="font-mono">{roll.expression}</span>
                 {highlight === "crit" && <span className="font-semibold text-emerald-600 dark:text-emerald-400">Natural 20!</span>}
                 {highlight === "fumble" && <span className="font-semibold text-red-600 dark:text-red-400">Natural 1</span>}
+                {roll.outcome && <span className="font-semibold text-zinc-700 dark:text-zinc-200">{roll.outcome}</span>}
             </div>
         </div>
     );

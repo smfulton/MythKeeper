@@ -103,6 +103,18 @@ function inputs(fields: SheetField[], values: SheetValues): Map<string, number |
     return numbers;
 }
 
+/** Whether a formula of a roll holds for the sheet as it is: it has a result other than 0. */
+export function formulaHolds(
+    formula: string,
+    definition: SheetDefinition,
+    values: SheetValues,
+    computed: SheetNumbers
+): boolean {
+    const numbers = inputs(definition.sections.flatMap(section => section.fields), values);
+    Object.entries(computed).forEach(([name, number]) => numbers.set(name, number));
+    return Boolean(parseFormula(formula).evaluate(name => numbers.get(name)));
+}
+
 export function resourceOf(value: SheetValue | undefined): ResourceValue {
     return typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
 }
@@ -148,6 +160,23 @@ export function formatBonus(value: number | null | undefined): string {
 /** A number as its field or column wants it: "signed" ones are bonuses. */
 export function formatFor(field: { signed?: boolean }, value: number | null | undefined): string {
     return field.signed ? formatBonus(value) : formatNumber(value);
+}
+
+/**
+ * The draft on top of a newer version of the sheet. A resource is one field with two numbers: the one
+ * that wasn't edited follows the newer version.
+ */
+export function rebaseDraft(draft: SheetValues, loaded: SheetValues, newer: SheetValues): SheetValues {
+    return Object.fromEntries(Object.entries(draft).map(([key, value]) => {
+        if (typeof value !== "object" || value === null || Array.isArray(value)) {
+            return [key, value];
+        }
+        const was = resourceOf(loaded[key]);
+        const is = resourceOf(newer[key]);
+        const part = (name: "current" | "max") =>
+            (value[name] ?? null) === (was[name] ?? null) ? is[name] : value[name];
+        return [key, { current: part("current"), max: part("max") }];
+    }));
 }
 
 /** The fields of the draft that differ from what was loaded: what a save sends. */

@@ -37,7 +37,7 @@ export interface DiceRoll {
     total: number;
     breakdown: string;
     terms: RollTerm[];
-    /** Reserved for other game systems (successes, result bands). */
+    /** What the result means in the game, when a sheet's roll says so: "Failure". */
     outcome?: string;
 }
 

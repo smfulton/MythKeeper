@@ -1,8 +1,10 @@
-import { useId } from "react";
 import { Plus, X } from "lucide-react";
 
-import type { FieldType, SheetColumn, SheetDefinition, SheetField, SheetNumbers, SheetRow, SheetValue } from "../types/sheet";
+import type { FieldType, SheetDefinition, SheetField, SheetNumbers, SheetRow, SheetValue } from "../types/sheet";
 import { formatBonus, formatFor, formatNumber, rankIndex, ranksOf, resourceOf } from "../utils/sheetMath";
+import { inputClass } from "./inputClass";
+import SimpleInput from "./SimpleInput";
+import TrackBoxes from "./TrackBoxes";
 
 interface Props {
     definition: SheetDefinition;
@@ -12,10 +14,6 @@ interface Props {
     onChange: (value: SheetValue) => void;
 }
 
-const inputClass = `
-    w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900
-    dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
-`;
 /** So that a list with many columns scrolls sideways instead of squeezing them. */
 const cellWidth: Partial<Record<FieldType, string>> = { NUMBER: "min-w-20", TEXT: "min-w-32", LONG_TEXT: "min-w-60" };
 /** The server's limits. */
@@ -69,26 +67,8 @@ export default function SheetFieldInput({ definition, field, value, numbers, onC
                 </div>
             );
         }
-        case "TRACK": {
-            const ticked = typeof value === "number" ? value : 0;
-            return (
-                <div className="flex flex-wrap gap-1 py-1">
-                    {Array.from({ length: field.boxes ?? 0 }, (_, index) => (
-                        <button
-                            key={index}
-                            type="button"
-                            aria-label={`${field.label}, box ${index + 1}`}
-                            aria-pressed={index < ticked}
-                            // Ticks up to here; the last ticked box unticks itself.
-                            onClick={() => onChange(index + 1 === ticked ? index || null : index + 1)}
-                            className={`h-6 w-6 rounded border ${index < ticked
-                                ? "border-indigo-600 bg-indigo-600"
-                                : "border-zinc-400 hover:border-indigo-500 dark:border-zinc-600"}`}
-                        />
-                    ))}
-                </div>
-            );
-        }
+        case "TRACK":
+            return <TrackBoxes field={field} ticked={typeof value === "number" ? value : 0} onChange={count => onChange(count || null)} />;
         case "LIST":
             return <ListInput field={field} rows={Array.isArray(value) ? value : []} onChange={onChange} />;
         default:
@@ -101,76 +81,6 @@ export default function SheetFieldInput({ definition, field, value, numbers, onC
                     maxLength={field.profile === "RACE" || field.profile === "CLASS" ? 100 : undefined}
                     onChange={onChange}
                 />
-            );
-    }
-}
-
-interface SimpleInputProps {
-    column: SheetColumn;
-    value: unknown;
-    /** Shown while it is empty: what formulas count it as. */
-    fallback?: number;
-    required?: boolean;
-    maxLength?: number;
-    onChange: (value: string | number | boolean | null) => void;
-}
-
-/** A number, text or checkbox: a field of its own, or a cell of a list. */
-function SimpleInput({ column, value, fallback, required, maxLength, onChange }: SimpleInputProps) {
-    const listId = useId();
-    switch (column.type) {
-        case "NUMBER":
-            return (
-                <input
-                    type="number"
-                    aria-label={column.label}
-                    min={column.min}
-                    max={column.max}
-                    step={column.decimals ? "any" : 1}
-                    required={required}
-                    placeholder={fallback?.toString()}
-                    value={typeof value === "number" ? value : ""}
-                    onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))}
-                    className={inputClass}
-                />
-            );
-        case "CHECKBOX":
-            return (
-                <input
-                    type="checkbox"
-                    aria-label={column.label}
-                    checked={value === true}
-                    onChange={e => onChange(e.target.checked || null)}
-                    className="my-2 h-4 w-4 accent-indigo-600"
-                />
-            );
-        case "LONG_TEXT":
-            return (
-                <textarea
-                    aria-label={column.label}
-                    rows={3}
-                    value={typeof value === "string" ? value : ""}
-                    onChange={e => onChange(e.target.value || null)}
-                    className={inputClass}
-                />
-            );
-        default:
-            return (
-                <>
-                    <input
-                        aria-label={column.label}
-                        maxLength={maxLength ?? 200}
-                        list={column.suggestions && listId}
-                        value={typeof value === "string" ? value : ""}
-                        onChange={e => onChange(e.target.value || null)}
-                        className={inputClass}
-                    />
-                    {column.suggestions && (
-                        <datalist id={listId}>
-                            {column.suggestions.map(text => <option key={text} value={text} />)}
-                        </datalist>
-                    )}
-                </>
             );
     }
 }

@@ -1,6 +1,7 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { isAxiosError } from "axios";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Pencil, Replace } from "lucide-react";
+import { ArrowLeft, BedDouble, Pencil, Replace } from "lucide-react";
 
 import { getErrorMessage } from "../../../../../api/client";
 import { usePageTitle } from "../../../../../contexts/PageTitleContext";
@@ -9,21 +10,22 @@ import type { Edge } from "../../../live/components/dice/trayCommand";
 import { SHOW_ADVANTAGE_KEY, useRollMode, useStoredFlag } from "../../../live/utils/storage";
 import { itemPath, livePath } from "../../../utils/campaignPaths";
 import ChangeTemplateForm from "../components/ChangeTemplateForm";
-import RollButton from "../components/RollButton";
+import FieldRoll from "../components/FieldRoll";
+import RestForm from "../components/RestForm";
 import SheetFieldInput from "../components/SheetFieldInput";
 import SheetFieldView from "../components/SheetFieldView";
 import SheetRollBar, { type LastRoll } from "../components/SheetRollBar";
-import { getSheet, rollFromSheet, updateSheet } from "../services/sheetApi";
-import type { SheetResponse, SheetValues } from "../types/sheet";
-import { canRollField, damageAfter, hasRolls, type RollTarget } from "../utils/rolls";
-import { changedValues, sheetCalculator } from "../utils/sheetMath";
+import { getSheet, playSheet, rollFromSheet, updateSheet } from "../services/sheetApi";
+import type { SheetPlayAction, SheetResponse, SheetValues } from "../types/sheet";
+import { damageAfter, hasRolls, type RollTarget } from "../utils/rolls";
+import { changedValues, rebaseDraft, sheetCalculator } from "../utils/sheetMath";
 
 const ROLL_MODES = { everyone: "EVERYONE", gm: "GM", self: "SELF" } as const;
 const EDGES = { none: "NONE", adv: "ADVANTAGE", dis: "DISADVANTAGE" } as const;
 
 /**
- * A character's sheet, whatever its template: to read, and for its player and the GMs to edit and,
- * during a live session, to roll from.
+ * A character's sheet, whatever its template: to read, and for its player and the GMs to edit, to
+ * count on during play and, during a live session, to roll from.
  */
 export default function CharacterSheetPage() {
     const { campaignId = "", characterId = "" } = useParams();
@@ -44,9 +46,15 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
     const [edge, setEdge] = useState<Edge>("none");
     const [rollMode, setRollMode] = useRollMode();
     const [wantsAdvantage] = useStoredFlag(SHOW_ADVANTAGE_KEY, true);
-    const [rolling, setRolling] = useState(false);
+    /** A roll or a change during play is on its way. */
+    const [busy, setBusy] = useState(false);
     const [lastRoll, setLastRoll] = useState<LastRoll | null>(null);
-    const [rollError, setRollError] = useState("");
+    /** Why the last roll or change didn't happen. */
+    const [playError, setPlayError] = useState("");
+    /** The key of the rest that is being looked at. */
+    const [resting, setResting] = useState<string | null>(null);
+    /** The last reload, and whether its answer is still to come. */
+    const reloading = useRef({ number: 0, waiting: false });
 
     useCurrentSlug(sheet?.campaignName);
     usePageTitle(sheet ? sheet.characterName : undefined);
@@ -95,19 +103,55 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
     const numbers = calculate ? calculate(values) : sheet.computed;
 
     const rollable = sheet.editable && hasRolls(definition);
-    const rollsNow = rollable && live === true && !editing;
+    const playing = sheet.editable && !editing;
+    const rest = playing ? definition.rests?.find(({ key }) => key === resting) : undefined;
 
     /** The sheet as it is now on the server. A failure leaves the one on the page. */
     function reload() {
-        getSheet(campaignId, characterId).then(setSheet).catch(() => undefined);
+        const number = ++reloading.current.number;
+        reloading.current.waiting = true;
+        getSheet(campaignId, characterId)
+            .then(data => number === reloading.current.number && setSheet(data))
+            .catch(() => undefined)
+            .finally(() => {
+                if (number === reloading.current.number) {
+                    reloading.current.waiting = false;
+                }
+            });
+    }
+
+    /** Shows the answer to a change. A reload that is under way may be older than it: ask again. */
+    function show(changed: SheetResponse) {
+        setSheet(changed);
+        if (reloading.current.waiting) {
+            reload();
+        }
+    }
+
+    async function handlePlay(action: SheetPlayAction): Promise<boolean> {
+        if (!sheet) {
+            return false;
+        }
+        setPlayError("");
+        setBusy(true);
+        try {
+            show(await playSheet(sheet, action));
+            return true;
+        } catch (err) {
+            setPlayError(getErrorMessage(err, "Could not change the sheet."));
+            reload();
+            return false;
+        } finally {
+            setBusy(false);
+        }
     }
 
     async function handleRoll(target: RollTarget, toGm: boolean, critical = false) {
         if (!sheet || !definition) {
             return;
         }
-        setRollError("");
-        setRolling(true);
+        setPlayError("");
+        setBusy(true);
         try {
             const result = await rollFromSheet(campaignId, characterId, {
                 templateId: sheet.template.id,
@@ -117,16 +161,19 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                 edge: definition.rolls?.advantage ? EDGES[edge] : "NONE",
                 critical
             });
+            if (result.sheet) {
+                show(result.sheet);
+            }
             setLastRoll({ result, damage: damageAfter(definition, target, numbers), toGm });
             // As in the dice tray, advantage is for one roll.
             setEdge("none");
         } catch (err) {
-            setRollError(getErrorMessage(err, "Could not roll."));
+            setPlayError(getErrorMessage(err, "Could not roll."));
             setLastRoll(null);
             // It may have been changed or released: show how it is now.
             reload();
         } finally {
-            setRolling(false);
+            setBusy(false);
         }
     }
 
@@ -142,13 +189,26 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
             setSheet(await updateSheet(campaignId, characterId, {
                 templateId: sheet.template.id,
                 templateVersion: sheet.template.version,
-                values: changes
+                values: changes,
+                shown: Object.fromEntries(Object.keys(changes).map(key => [key, sheet.values[key] ?? null]))
             }));
             setDraft(null);
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the character sheet."));
+            if (isAxiosError(err) && err.response?.status === 409) {
+                await followWhileEditing(sheet);
+            }
         } finally {
             setSaving(false);
+        }
+    }
+
+    /** Puts the draft on top of what someone else saved meanwhile, so that saving again is a choice. */
+    async function followWhileEditing(loaded: SheetResponse) {
+        const newer = await getSheet(campaignId, characterId).catch(() => null);
+        if (newer && newer.template.id === loaded.template.id && newer.template.version === loaded.template.version) {
+            setDraft(current => current && rebaseDraft(current, loaded.values, newer.values));
+            setSheet(newer);
         }
     }
 
@@ -179,9 +239,24 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                 </div>
                 {sheet.editable && !editing && !changingTemplate && (
                     <div className="flex flex-wrap gap-2">
+                        {definition.rests?.map(({ key, label }) => (
+                            <button
+                                key={key}
+                                type="button"
+                                aria-expanded={rest?.key === key}
+                                onClick={() => setResting(rest?.key === key ? null : key)}
+                                className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                            >
+                                <BedDouble size={16} />
+                                {label}
+                            </button>
+                        ))}
                         <button
                             type="button"
-                            onClick={() => setChangingTemplate(true)}
+                            onClick={() => {
+                                setResting(null);
+                                setChangingTemplate(true);
+                            }}
                             className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                         >
                             <Replace size={16} />
@@ -191,7 +266,11 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                             // A new element, not the Save button reused: its click must not submit the form.
                             key="edit"
                             type="button"
-                            onClick={() => setDraft({})}
+                            onClick={() => {
+                                setResting(null);
+                                setPlayError("");
+                                setDraft({});
+                            }}
                             className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
                         >
                             <Pencil size={16} />
@@ -210,6 +289,45 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                     }}
                     onCancel={() => setChangingTemplate(false)}
                 />
+            )}
+
+            {rest && (
+                <RestForm
+                    key={rest.key}
+                    sheet={sheet}
+                    rest={rest}
+                    onRested={rested => {
+                        show(rested);
+                        setResting(null);
+                    }}
+                    onCancel={() => setResting(null)}
+                >
+                    {definition.sections.flatMap(section => section.fields)
+                        .filter(field => rest.rolls?.includes(field.key))
+                        .map(field => (
+                            <div key={field.key} className="flex flex-wrap items-center gap-3 text-sm">
+                                <span className="text-zinc-500">{field.label}</span>
+                                <SheetFieldView
+                                    definition={definition}
+                                    field={field}
+                                    value={values[field.key]}
+                                    numbers={numbers}
+                                    onRollCell={null}
+                                    onPlay={null}
+                                    busy={busy}
+                                />
+                                <FieldRoll
+                                    definition={definition}
+                                    field={field}
+                                    values={values}
+                                    numbers={numbers}
+                                    live={live === true}
+                                    busy={busy}
+                                    onRoll={(target, toGm) => void handleRoll(target, toGm)}
+                                />
+                            </div>
+                        ))}
+                </RestForm>
             )}
 
             {sheet.partial && (
@@ -251,22 +369,27 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                             onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
                                         />
                                     ) : (
-                                        <div className="flex items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div className="min-w-0 flex-1">
                                                 <SheetFieldView
                                                     definition={definition}
                                                     field={field}
                                                     value={values[field.key]}
                                                     numbers={numbers}
-                                                    onRollCell={rollsNow ? (target, toGm) => void handleRoll(target, toGm) : null}
-                                                    rolling={rolling}
+                                                    onRollCell={playing && live ? (target, toGm) => void handleRoll(target, toGm) : null}
+                                                    onPlay={playing ? handlePlay : null}
+                                                    busy={busy}
                                                 />
                                             </div>
-                                            {rollsNow && canRollField(field, numbers) && (
-                                                <RollButton
-                                                    label={field.roll?.label ?? field.label}
-                                                    disabled={rolling}
-                                                    onRoll={toGm => void handleRoll({ field: field.key }, toGm)}
+                                            {playing && (
+                                                <FieldRoll
+                                                    definition={definition}
+                                                    field={field}
+                                                    values={values}
+                                                    numbers={numbers}
+                                                    live={live === true}
+                                                    busy={busy}
+                                                    onRoll={(target, toGm) => void handleRoll(target, toGm)}
                                                 />
                                             )}
                                         </div>
@@ -280,26 +403,26 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
 
             {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
 
-            {rollable && (
-                <SheetRollBar
-                    campaignId={campaignId}
-                    livePath={livePath({ id: campaignId, name: sheet.campaignName })}
-                    live={live === true}
-                    onLiveChange={setLive}
-                    onCharactersChanged={() => !editing && reload()}
-                    hidden={editing}
-                    edge={edge}
-                    onEdgeChange={setEdge}
-                    showAdvantage={wantsAdvantage && definition.rolls?.advantage !== undefined}
-                    mode={rollMode}
-                    onModeChange={setRollMode}
-                    rolling={rolling}
-                    last={lastRoll}
-                    hasCriticals={definition.rolls?.critical !== undefined}
-                    onRollDamage={critical => lastRoll?.damage && void handleRoll(lastRoll.damage, lastRoll.toGm, critical)}
-                    error={rollError}
-                />
-            )}
+            {/* Also for those who only read: their sheet follows what changes during play. */}
+            <SheetRollBar
+                campaignId={campaignId}
+                livePath={livePath({ id: campaignId, name: sheet.campaignName })}
+                live={live === true}
+                onLiveChange={setLive}
+                onCharactersChanged={() => !editing && reload()}
+                hidden={editing}
+                rollable={rollable}
+                edge={edge}
+                onEdgeChange={setEdge}
+                showAdvantage={wantsAdvantage && definition.rolls?.advantage !== undefined}
+                mode={rollMode}
+                onModeChange={setRollMode}
+                busy={busy}
+                last={lastRoll}
+                hasCriticals={definition.rolls?.critical !== undefined}
+                onRollDamage={critical => lastRoll?.damage && void handleRoll(lastRoll.damage, lastRoll.toGm, critical)}
+                error={playError}
+            />
 
             {editing && (
                 <div className="sticky bottom-0 flex items-center gap-2 border-t border-zinc-200 bg-zinc-50 py-3 dark:border-zinc-800 dark:bg-zinc-950">
