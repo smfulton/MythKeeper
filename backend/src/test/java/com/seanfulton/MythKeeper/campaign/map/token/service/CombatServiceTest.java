@@ -22,6 +22,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
@@ -53,6 +54,7 @@ class CombatServiceTest {
     private final CampaignMapRepository maps = mock(CampaignMapRepository.class);
     private final CampaignMemberRepository members = mock(CampaignMemberRepository.class);
     private final LiveSessionService live = mock(LiveSessionService.class);
+    private final SheetTemplateService sheets = mock(SheetTemplateService.class);
     private final List<LiveDelivery> deliveries = new ArrayList<>();
     private final List<MapToken> onMap = new ArrayList<>();
 
@@ -71,7 +73,7 @@ class CombatServiceTest {
         ApplicationEventPublisher events = event -> deliveries.add((LiveDelivery) event);
         tokenService = new MapTokenService(tokens, maps, mock(PlayerCharacterRepository.class), mock(NpcRepository.class),
                 members, live, events);
-        service = new CombatService(tokens, maps, live, tokenService, new DiceRoller());
+        service = new CombatService(tokens, maps, live, tokenService, new DiceRoller(), sheets);
 
         gm = user(1L, "gwen");
         pip = user(2L, "pip");
@@ -113,6 +115,23 @@ class CombatServiceTest {
 
         assertEquals(List.of(5, 5, 5), rolled.stream().map(MapTokenResponse::initiative).toList());
         assertEquals(5, eventsFor("pip").get(0).tokens().get(0).initiative());
+    }
+
+    @Test
+    void withoutDice_aCharacterRollsItsSheets_andTheOthers1d20() {
+        lenient().when(sheets.initiative(rogue.getCharacter())).thenReturn("1d2+100");
+
+        service.roll(5L, roll(" ", "t1", "t2"), gmAccess(), gm);
+        assertTrue(rogue.getInitiative() > 100);
+        assertTrue(goblin.getInitiative() <= 20);
+
+        service.roll(5L, roll("7", "t1"), gmAccess(), gm);
+        assertEquals(7, rogue.getInitiative());
+
+        // A sheet that says nothing.
+        lenient().when(sheets.initiative(rogue.getCharacter())).thenReturn(null);
+        service.roll(5L, roll(null, "t1"), gmAccess(), gm);
+        assertTrue(rogue.getInitiative() <= 20);
     }
 
     @Test

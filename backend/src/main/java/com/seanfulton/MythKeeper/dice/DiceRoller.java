@@ -148,6 +148,35 @@ public class DiceRoller {
         return expressions.stream().map(this::roll).toList();
     }
 
+    /** Throws BadRequestException when the expression can't be rolled. */
+    public static void check(String expression) {
+        parse(expression);
+    }
+
+    /**
+     * The expression with its first single die of that many sides rolled twice, keeping the highest
+     * (advantage) or lowest: "1d20+5" becomes "2d20kh1+5". Without such a die it stays the same.
+     */
+    public static String withEdge(String expression, int sides, boolean advantage) {
+        List<Term> terms = new ArrayList<>(parse(expression));
+        for (int i = 0; i < terms.size(); i++) {
+            Term term = terms.get(i);
+            if (term.sides() == sides && term.count() == 1 && term.direction() > 0) {
+                terms.set(i, new Term(1, 2, sides, advantage ? "h" : "l", 1, 0));
+                break;
+            }
+        }
+        return format(terms);
+    }
+
+    /** The expression with twice as many dice and the same numbers: "1d8+3" becomes "2d8+3". */
+    public static String withDoubleDice(String expression) {
+        return format(parse(expression).stream()
+                .map(term -> term.sides() == 0 ? term : new Term(
+                        term.direction(), term.count() * 2, term.sides(), term.keepMode(), term.keep() * 2, 0))
+                .toList());
+    }
+
     /** One validated term: a constant (sides == 0) or count dice of `sides` sides. */
     private record Term(int direction, int count, int sides, String keepMode, int keep, int constant) {}
 
@@ -195,6 +224,10 @@ public class DiceRoller {
             total += term.direction() * value;
         }
 
+        return new DiceRoll(format(terms), total, String.join("", parts), detail, null);
+    }
+
+    private static String format(List<Term> terms) {
         StringBuilder normalized = new StringBuilder();
         for (Term term : terms) {
             if (term.direction() < 0) {
@@ -204,8 +237,7 @@ public class DiceRoller {
             }
             normalized.append(term.sides() == 0 ? String.valueOf(term.constant()) : label(term));
         }
-
-        return new DiceRoll(normalized.toString(), total, String.join("", parts), detail, null);
+        return normalized.toString();
     }
 
     private static String label(Term term) {

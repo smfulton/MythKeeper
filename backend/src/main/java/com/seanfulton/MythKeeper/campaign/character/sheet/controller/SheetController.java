@@ -1,18 +1,24 @@
 package com.seanfulton.MythKeeper.campaign.character.sheet.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.ChangeTemplateRequest;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetResponse;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRollRequest;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.SheetRollResponse;
 import com.seanfulton.MythKeeper.campaign.character.sheet.dto.UpdateSheetRequest;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetRollService;
 import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
@@ -33,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 public class SheetController {
 
     private final SheetService sheetService;
+    private final SheetRollService rollService;
     private final CampaignService campaignService;
     private final UserService userService;
 
@@ -59,6 +66,21 @@ public class SheetController {
         User user = userService.getUserEntityByUsername(authentication.getName());
         CampaignAccess access = campaignService.getAccess(campaignId, user);
         return sheetService.updateSheet(characterId, request, access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Roll a value of the sheet into the live chat (its player, or a GM)",
+            description = "The server works out the dice from the saved sheet. 409 when no live session is running, "
+                    + "or the sheet isn't the one on the page any more")
+    @PostMapping("/rolls")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SheetRollResponse roll(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(PlayerCharacter.class) Long characterId,
+            @Valid @RequestBody SheetRollRequest request,
+            Authentication authentication
+    ) {
+        User user = userService.getUserEntityByUsername(authentication.getName());
+        return rollService.roll(characterId, request, campaignService.getAccess(campaignId, user), user);
     }
 
     @Operation(summary = "Give the character another template (its player, or a GM)",

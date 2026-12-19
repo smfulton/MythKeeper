@@ -11,8 +11,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -22,7 +26,11 @@ import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Field;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Rank;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Roles;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Roll;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Rolls;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Section;
+import com.seanfulton.MythKeeper.common.exception.BadRequestException;
+import com.seanfulton.MythKeeper.dice.DiceRoller;
 
 /**
  * A template that was checked and is ready to use: its formulas are read, and sorted so that each
@@ -42,9 +50,13 @@ public final class CompiledTemplate {
     private static final Pattern KEY = Pattern.compile("[a-z][a-z0-9_]{0,39}");
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
 
-    private static final String ROLL_TERM = "(?:\\d{0,3}d(?:\\d{1,4}|%)(?:k[hl]\\d{1,3})?|\\d{1,4}|@[a-z][a-z0-9_]*)";
+    /** Before a column's key in the roll of a list: the value in the same row. */
+    private static final String ROW = "@row.";
+    private static final String ROLL_TERM =
+            "(?:\\d{0,3}d(?:\\d{1,4}|%)(?:k[hl]\\d{1,3})?|\\d{1,4}|@(?:row\\.)?[a-z][a-z0-9_]*)";
     private static final Pattern ROLL = Pattern.compile("\\s*-?\\s*" + ROLL_TERM + "(?:\\s*[-+]\\s*" + ROLL_TERM + ")*\\s*");
-    private static final Pattern NAME = Pattern.compile("@([a-z][a-z0-9_]*)");
+    private static final Pattern ROLL_PART = Pattern.compile("([-+]?)\\s*(" + ROLL_TERM + ")");
+    private static final Pattern NAME = Pattern.compile("@(?:row\\.)?[a-z][a-z0-9_]*");
 
     private static final Set<FieldType> TEXTS = EnumSet.of(FieldType.TEXT, FieldType.LONG_TEXT);
 
@@ -84,6 +96,7 @@ public final class CompiledTemplate {
             sort(name, unsorted, new LinkedHashSet<>());
         }
         checkRoles(inputs);
+        checkRolls(inputs);
     }
 
     public SheetDefinition definition() {
@@ -169,8 +182,68 @@ public final class CompiledTemplate {
         Map<String, Double> numbers = inputs(values);
         numbers.putAll(compute(values));
 
+        return line(pattern, name -> summaryText(name, values, numbers));
+    }
+
+    // --- Rolling ---
+
+    /** The dice a character rolls for initiative, or null when its sheet doesn't say. */
+    public String initiative(Map<String, Object> values) {
+        Roles roles = definition.roles();
+        return roles == null || roles.initiative() == null ? null : dice(roles.initiative(), values, Map.of());
+    }
+
+    /**
+     * What a field, or a column in this row of a list, rolls: "1d20 + @dex_mod" becomes "1d20+3". Null
+     * when a value it uses has no result, or a cell it uses is empty.
+     */
+    public String dice(Roll roll, Map<String, Object> values, Map<String, Object> row) {
+        return dice(roll.dice(), values, row);
+    }
+
+    private String dice(String pattern, Map<String, Object> values, Map<String, Object> row) {
+        if (pattern.startsWith(ROW) && row.get(pattern.substring(ROW.length())) instanceof String typed) {
+            return typed;
+        }
+        Map<String, Double> numbers = inputs(values);
+        numbers.putAll(compute(values));
+
+        StringBuilder dice = new StringBuilder();
+        Matcher part = ROLL_PART.matcher(pattern);
+        while (part.find()) {
+            boolean minus = "-".equals(part.group(1));
+            String term = part.group(2);
+            if (term.startsWith("@")) {
+                Object number = term.startsWith(ROW)
+                        ? row.get(term.substring(ROW.length())) : numbers.get(term.substring(1));
+                if (number == null) {
+                    return null;
+                }
+                long whole = (long) Math.floor(((Number) number).doubleValue());
+                if (whole == 0) {
+                    continue;
+                }
+                minus ^= whole < 0;
+                term = String.valueOf(Math.abs(whole));
+            }
+            dice.append(minus ? "-" : dice.isEmpty() ? "" : "+").append(term);
+        }
+        return dice.isEmpty() ? null : dice.toString();
+    }
+
+    /** What the chat calls this roll of a list's column. */
+    public String rollLabel(Column column, Map<String, Object> row) {
+        String label = column.roll().label() == null ? null : line(column.roll().label(), name -> {
+            Object cell = row.get(name);
+            return cell instanceof Number number ? plain(number.doubleValue()) : cell instanceof String text ? text : "";
+        });
+        return label == null ? column.label() : label;
+    }
+
+    /** A pattern such as "Level {level} · {race}" filled in; null when every part of it is empty. */
+    private static String line(String pattern, UnaryOperator<String> valueOf) {
         String line = Arrays.stream(pattern.split("·"))
-                .map(part -> summaryPart(part, values, numbers))
+                .map(part -> linePart(part, valueOf))
                 .filter(part -> !part.isEmpty())
                 .collect(Collectors.joining(" · "));
         if (line.isEmpty()) {
@@ -180,10 +253,10 @@ public final class CompiledTemplate {
     }
 
     /** "Level {level}" filled in, or "" when it has names and all of them are empty. */
-    private String summaryPart(String part, Map<String, Object> values, Map<String, Double> numbers) {
+    private static String linePart(String part, UnaryOperator<String> valueOf) {
         List<String> filled = new ArrayList<>();
         String text = PLACEHOLDER.matcher(part).replaceAll(match -> {
-            String value = summaryText(match.group(1), values, numbers);
+            String value = valueOf.apply(match.group(1));
             filled.add(value);
             return Matcher.quoteReplacement(value);
         });
@@ -202,6 +275,10 @@ public final class CompiledTemplate {
         if (number == null || empty) {
             return "";
         }
+        return plain(number);
+    }
+
+    private static String plain(double number) {
         return BigDecimal.valueOf(number).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
@@ -216,7 +293,7 @@ public final class CompiledTemplate {
         sections.stream().flatMap(section -> section.fields().stream())
                 .filter(field -> field.ranks() != null)
                 .forEach(field -> ranks.put(field.ranks(), ranksOf(field)));
-        return new SheetDefinition(sections, ranks.isEmpty() ? null : ranks, null);
+        return new SheetDefinition(sections, ranks.isEmpty() ? null : ranks, null, null);
     }
 
     /** Whether any member may see this field, or this value worked out for a field. */
@@ -365,6 +442,8 @@ public final class CompiledTemplate {
         only(field, "formula", field.formula(), FieldType.CALCULATED);
         only(field, "signed", field.signed(), FieldType.NUMBER, FieldType.CALCULATED);
         only(field, "suggestions", field.suggestions(), FieldType.TEXT);
+        only(field, "roll", field.roll(), FieldType.NUMBER, FieldType.ABILITY, FieldType.SKILL,
+                FieldType.CALCULATED, FieldType.TRACK);
         checkSuggestions(field.key(), field.suggestions());
         checkRange(field.key(), field.min(), field.max());
 
@@ -463,14 +542,7 @@ public final class CompiledTemplate {
         checkRole("speed", roles.speed(), EnumSet.of(FieldType.NUMBER, FieldType.CALCULATED, FieldType.TEXT));
 
         if (roles.initiative() != null) {
-            if (roles.initiative().length() > Formula.MAX_LENGTH || !ROLL.matcher(roles.initiative()).matches()) {
-                throw invalid("The role initiative has to be dice, numbers and @names joined by + and -");
-            }
-            NAME.matcher(roles.initiative()).results().map(match -> match.group(1)).forEach(name -> {
-                if (!calculations.containsKey(name) && !inputs.contains(name)) {
-                    throw invalid("The role initiative uses @" + name + ", which isn't a number on this sheet");
-                }
-            });
+            checkDice("The role initiative", roles.initiative(), inputs, Set.of());
         }
         if (roles.summary() != null) {
             if (roles.summary().isBlank() || roles.summary().length() > MAX_SUMMARY) {
@@ -489,6 +561,101 @@ public final class CompiledTemplate {
         if (key != null && (!fields.containsKey(key) || !types.contains(fields.get(key).type()))) {
             throw invalid("The role " + role + " has to name a field of type "
                     + types.stream().map(Enum::name).collect(Collectors.joining(" or ")) + ", not " + key);
+        }
+    }
+
+    /** The rolls of fields and columns, and the game's rules for them. */
+    private void checkRolls(Set<String> inputs) {
+        for (Field field : fields.values()) {
+            if (field.roll() != null) {
+                String what = "The roll of " + field.key();
+                checkRollLabel(what, field.roll());
+                if (field.roll().damage() != null) {
+                    throw invalid(what + " can't have damage: only a column of a list can");
+                }
+                checkDice(what, field.roll().dice(), inputs, Set.of());
+            }
+            if (field.type() == FieldType.LIST) {
+                checkColumnRolls(field, inputs);
+            }
+        }
+
+        Rolls rolls = definition.rolls();
+        if (rolls == null) {
+            return;
+        }
+        checkSides("advantage", rolls.advantage());
+        if (rolls.critical() != null) {
+            if (rolls.critical().from() == null || rolls.critical().damage() == null) {
+                throw invalid("The rolls' critical needs from and damage");
+            }
+            checkSides("critical from", rolls.critical().from());
+        }
+    }
+
+    private void checkColumnRolls(Field list, Set<String> inputs) {
+        Map<String, Column> columns = list.columns().stream().collect(Collectors.toMap(Column::key, Function.identity()));
+        Set<String> numbers = columns.values().stream()
+                .filter(column -> column.type() == FieldType.NUMBER).map(Column::key).collect(Collectors.toSet());
+
+        for (Column column : list.columns()) {
+            Roll roll = column.roll();
+            if (roll == null) {
+                continue;
+            }
+            String what = "The roll of " + list.key() + "." + column.key();
+            checkRollLabel(what, roll);
+            if (roll.label() != null) {
+                PLACEHOLDER.matcher(roll.label()).results().map(match -> match.group(1)).forEach(name -> {
+                    Column used = columns.get(name);
+                    if (used == null || (used.type() != FieldType.TEXT && used.type() != FieldType.NUMBER)) {
+                        throw invalid(what + " uses {" + name + "}, which isn't a short column of the list");
+                    }
+                });
+            }
+            if (roll.damage() != null && (!columns.containsKey(roll.damage()) || columns.get(roll.damage()).roll() == null)) {
+                throw invalid(what + " has the damage " + roll.damage() + ", which isn't a column with a roll");
+            }
+            switch (column.type()) {
+                case NUMBER -> checkDice(what, roll.dice(), inputs, numbers);
+                case TEXT -> {
+                    if (!(ROW + column.key()).equals(roll.dice())) {
+                        throw invalid(what + " has to be " + ROW + column.key() + ", the dice typed in it");
+                    }
+                }
+                default -> throw invalid("Only a NUMBER or TEXT column can have a roll, not " + column.key());
+            }
+        }
+    }
+
+    private void checkDice(String what, String dice, Set<String> inputs, Set<String> rowNumbers) {
+        if (dice == null || dice.length() > Formula.MAX_LENGTH || !ROLL.matcher(dice).matches()) {
+            throw invalid(what + " has to be dice, numbers and @names joined by + and -");
+        }
+        NAME.matcher(dice).results().map(MatchResult::group).forEach(name -> {
+            boolean known = name.startsWith(ROW) ? rowNumbers.contains(name.substring(ROW.length()))
+                    : calculations.containsKey(name.substring(1)) || inputs.contains(name.substring(1));
+            if (!known) {
+                throw invalid(what + " uses " + name + ", which isn't a number on this sheet");
+            }
+        });
+        try {
+            DiceRoller.check(NAME.matcher(dice).replaceAll("1"));
+        } catch (BadRequestException ex) {
+            throw invalid(what + " can't be rolled: " + ex.getMessage());
+        }
+    }
+
+    private static void checkRollLabel(String what, Roll roll) {
+        if (roll.label() != null && (roll.label().isBlank() || roll.label().length() > MAX_LABEL)) {
+            throw invalid("The label of " + what.substring(0, 1).toLowerCase(Locale.ROOT) + what.substring(1)
+                    + " needs 1 to " + MAX_LABEL + " characters");
+        }
+    }
+
+    private static void checkSides(String what, Integer sides) {
+        if (sides != null && (sides < 2 || sides > DiceRoller.MAX_SIDES)) {
+            throw invalid("The rolls' " + what + " has to be 2 to " + DiceRoller.MAX_SIDES);
         }
     }
 

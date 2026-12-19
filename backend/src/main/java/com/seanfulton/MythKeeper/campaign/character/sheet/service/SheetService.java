@@ -22,7 +22,6 @@ import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
-import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -60,9 +59,7 @@ public class SheetService {
 
         PlayerCharacter character = lockToEdit(characterId, campaign, user, role);
         SheetTemplate template = character.getSheetTemplate();
-        if (!template.getPublicId().equals(request.templateId()) || !template.getVersion().equals(request.templateVersion())) {
-            throw new ConflictException("This sheet's template has changed. Load the page again to edit it.");
-        }
+        SheetTemplateService.requireCurrent(template, request.templateId(), request.templateVersion());
 
         CompiledTemplate compiled = templates.compiled(template);
         Map<String, Object> stored = SheetTemplateService.storedValues(character);

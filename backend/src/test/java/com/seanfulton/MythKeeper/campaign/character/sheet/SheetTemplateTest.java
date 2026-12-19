@@ -142,6 +142,100 @@ class SheetTemplateTest {
                 + "'roles': {" + role + "}}"));
     }
 
+    // --- Rolls ---
+
+    /** A field n, a calculated c (its half), a nothing (no result) and a list with numbers and typed dice. */
+    private static CompiledTemplate rolling(String nRoll, String hitRoll, String damageRoll, String rules) {
+        return template("""
+                {'sections': [{'key': 's', 'label': 'S', 'fields': [
+                    {'key': 'n', 'type': 'NUMBER', 'label': 'N', 'roll': %s},
+                    {'key': 'c', 'type': 'CALCULATED', 'label': 'C', 'formula': '@n / 2'},
+                    {'key': 'nothing', 'type': 'CALCULATED', 'label': 'X', 'formula': '1 / 0'},
+                    {'key': 't', 'type': 'TEXT', 'label': 'T'},
+                    {'key': 'list', 'type': 'LIST', 'label': 'List', 'columns': [
+                        {'key': 'name', 'type': 'TEXT', 'label': 'Name'},
+                        {'key': 'hit', 'type': 'NUMBER', 'label': 'Hit', 'roll': %s},
+                        {'key': 'damage', 'type': 'TEXT', 'label': 'Damage', 'roll': %s},
+                        {'key': 'notes', 'type': 'LONG_TEXT', 'label': 'Notes'}]}]}],
+                 'rolls': %s}""".formatted(nRoll, hitRoll, damageRoll, rules));
+    }
+
+    private static final String HIT = "{'dice': '1d20 + @row.hit', 'label': '{name} · Attack', 'damage': 'damage'}";
+    private static final String DAMAGE = "{'dice': '@row.damage'}";
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "1d20 + @n       | 3   | 1d20+3",
+            "1d20 + @n       | -2  | 1d20-2",
+            "1d20 - @n       | -2  | 1d20+2",
+            "1d20 + @n       | 0   | 1d20",
+            "@n + 2d6kh1 - 1 | 4   | 4+2d6kh1-1",
+            "-@n + 1d4       | 4   | -4+1d4",
+            "1d20 + @c       | 5   | 1d20+2",
+            "1d20 + @c       | -5  | 1d20-3"
+    })
+    void dice_takeTheSheetsNumbers(String dice, long n, String expected) {
+        CompiledTemplate sheet = rolling("{'dice': '" + dice + "'}", HIT, DAMAGE, "null");
+        assertEquals(expected, sheet.dice(sheet.fields().get("n").roll(), Map.of("n", n), Map.of()));
+    }
+
+    @Test
+    void dice_withoutAResultOrWithAnEmptyCell_areNothing() {
+        CompiledTemplate sheet = rolling("{'dice': '1d20 + @nothing'}", HIT, DAMAGE, "null");
+        assertNull(sheet.dice(sheet.fields().get("n").roll(), Map.of(), Map.of()));
+        for (var column : sheet.fields().get("list").columns().subList(1, 3)) {
+            assertNull(sheet.dice(column.roll(), Map.of(), Map.of("name", "Fireball")));
+        }
+    }
+
+    @Test
+    void listRolls_useTheirRow_andNameIt() {
+        CompiledTemplate sheet = rolling("null", HIT, DAMAGE, "null");
+        var hit = sheet.fields().get("list").columns().get(1);
+        var damage = sheet.fields().get("list").columns().get(2);
+        Map<String, Object> bow = Map.of("name", "Bow $1", "hit", 7L, "damage", "1d8 + 4");
+        assertEquals("1d20+7", sheet.dice(hit.roll(), Map.of(), bow));
+        assertEquals("Bow $1 · Attack", sheet.rollLabel(hit, bow));
+        assertEquals("Attack", sheet.rollLabel(hit, Map.of("hit", 7L)));
+        assertEquals("1d8 + 4", sheet.dice(damage.roll(), Map.of(), bow));
+        assertEquals("Damage", sheet.rollLabel(damage, bow));
+    }
+
+    @Test
+    void initiative_comesFromItsRole() {
+        assertNull(rolling("null", "null", "null", "null").initiative(Map.of()));
+        assertEquals("1d20+4", template.initiative(Map.of("dex", 18L)));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "{'dice': '1d20 * 2'}                    | null | null | null | The roll of n has to be dice",
+            "{}                                      | null | null | null | The roll of n has to be dice",
+            "{'dice': '1d1'}                         | null | null | null | The roll of n can't be rolled",
+            "{'dice': '1d20 + @t'}                   | null | null | null | uses @t, which isn't a number",
+            "{'dice': '1d20 + @row.hit'}             | null | null | null | uses @row.hit, which isn't a number",
+            "{'dice': '1d20', 'label': ' '}          | null | null | null | The label of the roll of n",
+            "{'dice': '1d20', 'damage': 'damage'}    | null | null | null | can't have damage",
+            "null | {'dice': '1d20 + @row.name'}     | null | null | uses @row.name",
+            "null | {'dice': '1d20', 'damage': 'x'}  | null | null | which isn't a column with a roll",
+            "null | {'dice': '1d20', 'damage': 'damage'} | null | null | which isn't a column with a roll",
+            "null | {'dice': '1d20', 'label': '{notes}'} | null | null | isn't a short column",
+            "null | null | {'dice': '1d6'}           | null | has to be @row.damage",
+            "null | null | null | {'advantage': 1}   | advantage has to be 2 to 1000",
+            "null | null | null | {'critical': {'from': 20}} | needs from and damage",
+            "null | null | null | {'critical': {'from': 20, 'damage': 'TRIPLE'}} | can't be read"
+    })
+    void invalidRolls_areRefused(String n, String hit, String damage, String rules, String message) {
+        assertRefused(message, () -> rolling(n, hit, damage, rules));
+    }
+
+    @Test
+    void otherFields_cantHaveARoll() {
+        assertRefused("can't have roll", () -> fields("{'key': 'a', 'type': 'TEXT', 'label': 'A', 'roll': {'dice': '1d6'}}"));
+        assertRefused("Only a NUMBER or TEXT column can have a roll", () -> fields(
+                "{'key': 'a', 'type': 'LIST', 'label': 'A', 'columns': [{'key': 'b', 'type': 'CHECKBOX', 'label': 'B', 'roll': {'dice': '1d6'}}]}"));
+    }
+
     @Test
     void notATemplate_isRefused() {
         for (String json : List.of("", "null", "[]", "{}", "{'sections': []}", "{'sections': [null]}",

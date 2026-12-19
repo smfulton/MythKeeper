@@ -7,6 +7,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
@@ -46,6 +47,7 @@ public class CombatService {
     private final LiveSessionService liveSessionService;
     private final MapTokenService tokenService;
     private final DiceRoller diceRoller;
+    private final SheetTemplateService sheetTemplates;
 
     public CombatResponse get(Long mapId, CampaignAccess access) {
         CampaignMap map = mapRepository.findByIdAndCampaign(mapId, access.campaign())
@@ -77,10 +79,10 @@ public class CombatService {
             }
         }
 
-        String dice = request.dice() == null || request.dice().isBlank() ? DEFAULT_DICE : request.dice().strip();
+        String given = request.dice() == null || request.dice().isBlank() ? null : request.dice().strip();
         boolean shown = liveSessionService.isShownToTable(access.campaign(), map.getId());
         for (MapToken token : tokens) {
-            DiceRoll roll = diceRoller.roll(dice);
+            DiceRoll roll = diceRoller.roll(given != null ? given : ownDice(token));
             MapTokenService.checkInitiative(roll.total());
             token.setInitiative(roll.total());
             token.bumpVersion();
@@ -92,6 +94,12 @@ public class CombatService {
         List<MapToken> saved = tokenRepository.saveAll(tokens);
         tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved, MapTokenService.hiddenIds(saved));
         return saved.stream().map(token -> MapTokenService.toResponse(token, gm, user.getUsername())).toList();
+    }
+
+    /** What the character's sheet says, or 1d20 for everyone and everything else. */
+    private String ownDice(MapToken token) {
+        String dice = token.getCharacter() == null ? null : sheetTemplates.initiative(token.getCharacter());
+        return dice == null ? DEFAULT_DICE : dice;
     }
 
     @Transactional

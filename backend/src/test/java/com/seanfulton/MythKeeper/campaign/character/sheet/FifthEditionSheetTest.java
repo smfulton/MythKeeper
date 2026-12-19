@@ -1,6 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.character.sheet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -47,7 +48,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The 5th Edition preset as V23 stored it, and choosing a character's template. */
+/** The 5th Edition preset as V24 left it, and choosing a character's template. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -116,6 +117,26 @@ class FifthEditionSheetTest {
                         test.get("name") + ": " + expected.getKey());
             });
         }
+    }
+
+    @Test
+    void whatCanBeRolled() {
+        CompiledTemplate template = service.compiled(fifth);
+        Map<String, Object> rogue = Map.of("level", 5L, "dex", 18L, "str", 8L, "stealth", "expertise", "initiative_bonus", 2L);
+        Map.of("str", "1d20-1", "dex_save", "1d20+4", "stealth", "1d20+10", "initiative", "1d20+6", "death_successes", "1d20")
+                .forEach((field, dice) -> assertEquals(dice,
+                        template.dice(template.fields().get(field).roll(), rogue, Map.of()), field));
+        // No spellcasting ability, no spell attack.
+        assertNull(template.dice(template.fields().get("spell_attack").roll(), rogue, Map.of()));
+        assertEquals("1d20+6", template.initiative(rogue));
+        assertEquals(33, template.fields().values().stream().filter(field -> field.roll() != null).count());
+        assertEquals(20, template.definition().rolls().advantage());
+        assertEquals(20, template.definition().rolls().critical().from());
+
+        Map<String, Object> bow = Map.of("name", "Bow", "to_hit", 7L, "damage", "1d8+4", "type", "Piercing");
+        var columns = template.fields().get("attacks").columns();
+        assertEquals("Bow · Attack", template.rollLabel(columns.get(1), bow));
+        assertEquals("Bow · Damage · Piercing", template.rollLabel(columns.get(2), bow));
     }
 
     @Test
