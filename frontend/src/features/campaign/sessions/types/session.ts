@@ -54,6 +54,15 @@ export interface SessionChatResponse {
     hasMore: boolean;
 }
 
+/** A summary drafted from the entry's /pubnote lines; nothing is saved. */
+export interface SessionRecapResponse {
+    /** Empty when there are no public notes. */
+    draft: string;
+    noteCount: number;
+    /** The summary saved when the draft was made. */
+    currentSummary: string | null;
+}
+
 /** Formats a yyyy-mm-dd date without the UTC shift that `new Date("yyyy-mm-dd")` causes. */
 export function formatPlayedOn(date: string): string {
     const [year, month, day] = date.split("-").map(Number);

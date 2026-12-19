@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.live.dto.SessionChatResponse;
+import com.seanfulton.MythKeeper.campaign.live.dto.SessionRecapResponse;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessage;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
@@ -73,6 +74,16 @@ public class GameSessionController {
     ) {
         User user = currentUser(authentication);
         return liveSessionService.getSessionChat(sessionId, before, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "A draft of the summary from the entry's /pubnote lines (GM); nothing is saved")
+    @GetMapping("/{sessionId}/recap")
+    public SessionRecapResponse draftRecap(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(GameSession.class) Long sessionId,
+            Authentication authentication
+    ) {
+        return liveSessionService.draftRecap(sessionId, access(campaignId, currentUser(authentication)));
     }
 
     @PostMapping

@@ -31,7 +31,6 @@ import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessage;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessageKind;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveSession;
 import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
-import com.seanfulton.MythKeeper.auth.service.JwtService;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import jakarta.persistence.EntityManager;
@@ -41,6 +40,10 @@ import jakarta.persistence.EntityManager;
 @AutoConfigureMockMvc
 @Transactional
 class SessionChatApiTest {
+
+    private static final String ROLL_DETAIL = """
+            {"rolls": [{"expression": "1d20+5", "total": 17, "breakdown": "1d20 [12] + 5", "terms": [], "outcome": "Success"}]}
+            """;
 
     @Autowired
     private MockMvc mvc;
@@ -174,6 +177,67 @@ class SessionChatApiTest {
                 """))
                 .andExpect(jsonPath("$.summary").value("Short."))
                 .andExpect(jsonPath("$.gmNotes").isEmpty());
+    }
+
+    @Test
+    void sheetRolls_keepTheirDiceAndOutcome_andTheirAudience() throws Exception {
+        LiveMessage roll = message(first, pip, LiveMessageKind.ROLL, LiveAudience.TABLE, "Stealth");
+        roll.setSpeakerName("Pippin");
+        roll.setRollDetail(ROLL_DETAIL);
+        message(first, pip, LiveMessageKind.ROLL, LiveAudience.GM, "Death save").setRollDetail(ROLL_DETAIL);
+
+        chat(wren)
+                .andExpect(texts("Stealth"))
+                .andExpect(jsonPath("$.messages[0].speakerName").value("Pippin"))
+                .andExpect(jsonPath("$.messages[0].rollDetail.rolls[0].total").value(17))
+                .andExpect(jsonPath("$.messages[0].rollDetail.rolls[0].outcome").value("Success"));
+        chat(gm).andExpect(texts("Stealth", "Death save"));
+    }
+
+    @Test
+    void messagesOfAnotherCampaign_cannotBeReadThroughThisOne() throws Exception {
+        message(first, gm, LiveMessageKind.CHAT, LiveAudience.TABLE, "chat");
+        Campaign theirs = new Campaign();
+        theirs.setName("Theirs");
+        theirs.setOwner(stranger);
+        em.persist(theirs);
+        CampaignMember owner = new CampaignMember();
+        owner.setCampaign(theirs);
+        owner.setUser(stranger);
+        owner.setRole(CampaignRole.OWNER);
+        em.persist(owner);
+
+        String path = "/api/v1/campaigns/" + theirs.getPublicId() + "/sessions/" + log.getPublicId();
+        call(stranger, get(path + "/messages")).andExpect(status().isNotFound());
+        call(stranger, get(path + "/recap")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void recap_isDraftedFromPublicNotesOnly_andSavesNothing() throws Exception {
+        log.setSummary("Mine.");
+        message(first, pip, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE, "met the innkeeper");
+        message(first, gm, LiveMessageKind.DM_NOTE, LiveAudience.GM, "he is a spy");
+        message(first, pip, LiveMessageKind.PRIVATE_NOTE, LiveAudience.AUTHOR, "I robbed him");
+        message(first, pip, LiveMessageKind.CHAT, LiveAudience.TABLE, "hello");
+        message(first, wren, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE, "Found [[1d20+5]] coins!").setRollDetail(ROLL_DETAIL);
+        message(live(entry(2), true), pip, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE, "another entry");
+        message(live(log, false), wren, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE, "left town.");
+
+        call(dm, get(url(log) + "/recap"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.draft").value("Met the innkeeper. Found 17 (1d20+5) coins!\n\nLeft town."))
+                .andExpect(jsonPath("$.noteCount").value(3))
+                .andExpect(jsonPath("$.currentSummary").value("Mine."));
+        call(gm, get(url(log))).andExpect(jsonPath("$.summary").value("Mine."));
+    }
+
+    @Test
+    void recap_isForGms_andEmptyWithoutNotes() throws Exception {
+        call(pip, get(url(log) + "/recap")).andExpect(status().isForbidden());
+        call(stranger, get(url(log) + "/recap")).andExpect(status().isNotFound());
+        call(gm, get(url(log) + "/recap"))
+                .andExpect(jsonPath("$.draft").value(""))
+                .andExpect(jsonPath("$.noteCount").value(0));
     }
 
     private void say(User user, String text) throws Exception {

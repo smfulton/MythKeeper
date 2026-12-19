@@ -1,6 +1,6 @@
 import { api } from "../../../../api/client";
 
-import type { GameSessionRequest, GameSessionResponse, SessionChatResponse } from "../types/session";
+import type { GameSessionRequest, GameSessionResponse, SessionChatResponse, SessionRecapResponse } from "../types/session";
 
 const base = (campaignId: string) => `/v1/campaigns/${campaignId}/sessions`;
 
@@ -16,6 +16,12 @@ export async function getSessionChat(
     before?: string
 ): Promise<SessionChatResponse> {
     const response = await api.get<SessionChatResponse>(`${base(campaignId)}/${sessionId}/messages`, { params: { before } });
+    return response.data;
+}
+
+/** Drafts a summary from the entry's public notes, for the GM to edit. */
+export async function getSessionRecap(campaignId: string, sessionId: string): Promise<SessionRecapResponse> {
+    const response = await api.get<SessionRecapResponse>(`${base(campaignId)}/${sessionId}/recap`);
     return response.data;
 }
 

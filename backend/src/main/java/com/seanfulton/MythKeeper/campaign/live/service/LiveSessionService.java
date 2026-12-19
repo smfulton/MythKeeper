@@ -32,6 +32,7 @@ import com.seanfulton.MythKeeper.campaign.live.dto.LiveSessionResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveStateResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.RollDetail;
 import com.seanfulton.MythKeeper.campaign.live.dto.SessionChatResponse;
+import com.seanfulton.MythKeeper.campaign.live.dto.SessionRecapResponse;
 import com.seanfulton.MythKeeper.campaign.live.dto.SpeakAs;
 import com.seanfulton.MythKeeper.campaign.live.dto.SpeakerOption;
 import com.seanfulton.MythKeeper.campaign.live.dto.StartLiveSessionRequest;
@@ -155,6 +156,40 @@ public class LiveSessionService {
                         .map(this::toResponse)
                         .toList(),
                 hasMore);
+    }
+
+    /**
+     * A draft of the entry's summary from its public notes: a sentence for each note, a paragraph for
+     * each live session. Nothing is saved.
+     */
+    public SessionRecapResponse draftRecap(Long gameSessionId, CampaignAccess access) {
+        access.requireOwnerOrDm();
+        GameSession log = gameSessionRepository.findByIdAndCampaign(gameSessionId, access.campaign())
+                .orElseThrow(() -> new NotFoundException("Session not found"));
+
+        List<LiveMessage> notes = messageRepository.findInLog(log, LiveMessageKind.PUBLIC_NOTE, LiveAudience.TABLE);
+        Map<Long, List<String>> paragraphs = new LinkedHashMap<>();
+        for (LiveMessage note : notes) {
+            paragraphs.computeIfAbsent(note.getLiveSession().getId(), id -> new ArrayList<>()).add(sentence(plainText(note)));
+        }
+        String draft = paragraphs.values().stream()
+                .map(sentences -> String.join(" ", sentences))
+                .collect(Collectors.joining("\n\n"));
+        return new SessionRecapResponse(draft, notes.size(), log.getSummary());
+    }
+
+    /** The message's text with the results of its inline rolls. */
+    private String plainText(LiveMessage message) {
+        return message.getRollDetail() == null ? message.getText()
+                : DiceRoller.withResults(message.getText(), jsonMapper.readValue(message.getRollDetail(), RollDetail.class).rolls());
+    }
+
+    /** "met the innkeeper" becomes "Met the innkeeper." */
+    private static String sentence(String text) {
+        String line = text.strip();
+        int first = line.offsetByCodePoints(0, 1);
+        String result = line.substring(0, first).toUpperCase(Locale.ROOT) + line.substring(first);
+        return result.matches("(?s).*[.!?\u2026][\"')\u201d\u2019]*") ? result : result + ".";
     }
 
     /** Who the user may post as: themself, their characters here, and (GM) every NPC. */

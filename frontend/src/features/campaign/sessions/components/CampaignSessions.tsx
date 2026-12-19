@@ -10,6 +10,7 @@ import SessionForm from "./SessionForm";
 import {
     createSession,
     deleteSession,
+    getSessionRecap,
     getSessions,
     updateSession
 } from "../services/sessionApi";
@@ -146,6 +147,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive, my
                             initial={session}
                             onSubmit={request => handleUpdate(session.id, request)}
                             onCancel={() => setEditingId(null)}
+                            onDraft={session.playedLive ? () => getSessionRecap(campaignId, session.id) : undefined}
                         />
                     ) : (
                         <SessionCard

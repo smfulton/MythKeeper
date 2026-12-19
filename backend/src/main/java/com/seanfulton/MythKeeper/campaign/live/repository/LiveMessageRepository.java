@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveAudience;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessage;
+import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessageKind;
 import com.seanfulton.MythKeeper.campaign.live.entity.LiveSession;
 import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -64,4 +65,19 @@ public interface LiveMessageRepository extends JpaRepository<LiveMessage, Long> 
             @Param("table") LiveAudience table,
             @Param("gmAudience") LiveAudience gmAudience,
             Pageable page);
+
+    /** Every message of one kind and audience played under a session log entry, oldest first. */
+    @Query("""
+            select m
+            from LiveMessage m
+            join fetch m.liveSession live
+            where live.gameSession = :log
+              and m.kind = :kind
+              and m.audience = :audience
+            order by m.id
+            """)
+    List<LiveMessage> findInLog(
+            @Param("log") GameSession log,
+            @Param("kind") LiveMessageKind kind,
+            @Param("audience") LiveAudience audience);
 }
