@@ -47,6 +47,8 @@ export interface PlayerCharacterRequest {
     description: string;
     /** Creating, GM only: who will play it. Left out: unclaimed. */
     ownerUsername?: string | null;
+    /** Creating: the kind of sheet. Left out: Basic. */
+    sheetTemplateId?: string;
 }
 
 /** How players get characters in a campaign. */

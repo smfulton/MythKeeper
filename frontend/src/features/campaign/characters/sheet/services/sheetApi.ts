@@ -1,5 +1,5 @@
 import { api } from "../../../../../api/client";
-import type { SheetResponse, UpdateSheetRequest } from "../types/sheet";
+import type { SheetResponse, SheetTemplateOption, UpdateSheetRequest } from "../types/sheet";
 
 const url = (campaignId: string, characterId: string) =>
     `/v1/campaigns/${campaignId}/characters/${characterId}/sheet`;
@@ -16,5 +16,21 @@ export async function updateSheet(
     request: UpdateSheetRequest
 ): Promise<SheetResponse> {
     const response = await api.patch<SheetResponse>(url(campaignId, characterId), request);
+    return response.data;
+}
+
+/** The templates a character of this campaign can have, the default one first. */
+export async function getSheetTemplates(campaignId: string): Promise<SheetTemplateOption[]> {
+    const response = await api.get<SheetTemplateOption[]>(`/v1/campaigns/${campaignId}/sheet-templates`);
+    return response.data;
+}
+
+/** The character's player or a GM. What was filled in on the old template comes back with it. */
+export async function changeSheetTemplate(
+    campaignId: string,
+    characterId: string,
+    templateId: string
+): Promise<SheetResponse> {
+    const response = await api.put<SheetResponse>(`${url(campaignId, characterId)}/template`, { templateId });
     return response.data;
 }

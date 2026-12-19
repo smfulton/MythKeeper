@@ -1,7 +1,8 @@
+import { useId } from "react";
 import { Plus, X } from "lucide-react";
 
-import type { SheetColumn, SheetDefinition, SheetField, SheetNumbers, SheetRow, SheetValue } from "../types/sheet";
-import { formatBonus, formatNumber, rankIndex, ranksOf, resourceOf } from "../utils/sheetMath";
+import type { FieldType, SheetColumn, SheetDefinition, SheetField, SheetNumbers, SheetRow, SheetValue } from "../types/sheet";
+import { formatBonus, formatFor, formatNumber, rankIndex, ranksOf, resourceOf } from "../utils/sheetMath";
 
 interface Props {
     definition: SheetDefinition;
@@ -15,6 +16,8 @@ const inputClass = `
     w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900
     dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
 `;
+/** So that a list with many columns scrolls sideways instead of squeezing them. */
+const cellWidth: Partial<Record<FieldType, string>> = { NUMBER: "min-w-20", TEXT: "min-w-32", LONG_TEXT: "min-w-60" };
 /** The server's limits. */
 const MAX_ROWS = 200;
 
@@ -46,7 +49,7 @@ export default function SheetFieldInput({ definition, field, value, numbers, onC
             );
         }
         case "CALCULATED":
-            return <p className="py-1 text-lg font-semibold">{formatNumber(numbers[field.key])}</p>;
+            return <p className="py-1 text-lg font-semibold">{formatFor(field, numbers[field.key])}</p>;
         case "RESOURCE": {
             const resource = resourceOf(value);
             const part = (name: "current" | "max", label: string, min: number) => (
@@ -114,6 +117,7 @@ interface SimpleInputProps {
 
 /** A number, text or checkbox: a field of its own, or a cell of a list. */
 function SimpleInput({ column, value, fallback, required, maxLength, onChange }: SimpleInputProps) {
+    const listId = useId();
     switch (column.type) {
         case "NUMBER":
             return (
@@ -152,13 +156,21 @@ function SimpleInput({ column, value, fallback, required, maxLength, onChange }:
             );
         default:
             return (
-                <input
-                    aria-label={column.label}
-                    maxLength={maxLength ?? 200}
-                    value={typeof value === "string" ? value : ""}
-                    onChange={e => onChange(e.target.value || null)}
-                    className={inputClass}
-                />
+                <>
+                    <input
+                        aria-label={column.label}
+                        maxLength={maxLength ?? 200}
+                        list={column.suggestions && listId}
+                        value={typeof value === "string" ? value : ""}
+                        onChange={e => onChange(e.target.value || null)}
+                        className={inputClass}
+                    />
+                    {column.suggestions && (
+                        <datalist id={listId}>
+                            {column.suggestions.map(text => <option key={text} value={text} />)}
+                        </datalist>
+                    )}
+                </>
             );
     }
 }
@@ -170,7 +182,7 @@ function ListInput({ field, rows, onChange }: { field: SheetField; rows: SheetRo
         <div className="mt-1 space-y-2">
             {rows.length > 0 && (
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-md text-left text-sm">
+                    <table className="w-full text-left text-sm">
                         <thead>
                             <tr className="text-zinc-500">
                                 {columns.map(column => (
@@ -184,12 +196,14 @@ function ListInput({ field, rows, onChange }: { field: SheetField; rows: SheetRo
                                 <tr key={index}>
                                     {columns.map(column => (
                                         <td key={column.key} className={`pb-2 pr-2 align-top ${column.type === "NUMBER" ? "w-24" : ""}`}>
-                                            <SimpleInput
-                                                column={{ ...column, label: `${column.label}, row ${index + 1}` }}
-                                                value={row[column.key]}
-                                                onChange={cell => onChange(rows.map((other, i) =>
-                                                    (i === index ? { ...row, [column.key]: cell } : other)))}
-                                            />
+                                            <div className={cellWidth[column.type]}>
+                                                <SimpleInput
+                                                    column={{ ...column, label: `${column.label}, row ${index + 1}` }}
+                                                    value={row[column.key]}
+                                                    onChange={cell => onChange(rows.map((other, i) =>
+                                                        (i === index ? { ...row, [column.key]: cell } : other)))}
+                                                />
+                                            </div>
                                         </td>
                                     ))}
                                     <td className="w-8 align-top">

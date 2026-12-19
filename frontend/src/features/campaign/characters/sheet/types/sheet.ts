@@ -22,6 +22,10 @@ export interface SheetField {
     boxes?: number;
     columns?: SheetColumn[];
     formula?: string;
+    /** Shown with its sign: "+3". */
+    signed?: boolean;
+    /** Offered while typing; any other text is fine too. */
+    suggestions?: string[];
 }
 
 export interface SheetColumn {
@@ -31,6 +35,14 @@ export interface SheetColumn {
     min?: number;
     max?: number;
     decimals?: boolean;
+    signed?: boolean;
+    suggestions?: string[];
+}
+
+/** A template to choose. */
+export interface SheetTemplateOption {
+    id: string;
+    name: string;
 }
 
 export interface SheetRank {

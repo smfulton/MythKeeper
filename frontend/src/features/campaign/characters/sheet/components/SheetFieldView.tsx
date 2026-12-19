@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 
 import type { SheetColumn, SheetDefinition, SheetField, SheetNumbers, SheetRow, SheetValue } from "../types/sheet";
-import { formatBonus, formatNumber, rankIndex, ranksOf, resourceOf } from "../utils/sheetMath";
+import { formatBonus, formatFor, formatNumber, rankIndex, ranksOf, resourceOf } from "../utils/sheetMath";
 
 interface Props {
     definition: SheetDefinition;
@@ -33,9 +33,9 @@ export default function SheetFieldView({ definition, field, value, numbers }: Pr
             );
         }
         case "CALCULATED":
-            return <p className={big}>{formatNumber(numbers[field.key])}</p>;
+            return <p className={big}>{formatFor(field, numbers[field.key])}</p>;
         case "NUMBER":
-            return <p className={big}>{typeof value === "number" ? formatNumber(value) : "–"}</p>;
+            return <p className={big}>{typeof value === "number" ? formatFor(field, value) : "–"}</p>;
         case "RESOURCE": {
             const { current, max } = resourceOf(value);
             return (
@@ -85,7 +85,7 @@ function ListView({ columns, rows }: { columns: SheetColumn[]; rows: SheetRow[] 
         if (column.type === "CHECKBOX") {
             return value === true ? <Check size={16} aria-label="Yes" /> : null;
         }
-        return typeof value === "number" ? formatNumber(value) : value;
+        return typeof value === "number" ? formatFor(column, value) : value;
     }
 
     return (
@@ -102,7 +102,9 @@ function ListView({ columns, rows }: { columns: SheetColumn[]; rows: SheetRow[] 
                     {rows.map((row, index) => (
                         <tr key={index} className="border-t border-zinc-200 text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
                             {columns.map(column => (
-                                <td key={column.key} className="whitespace-pre-line py-1.5 pr-3 align-top">{cell(column, row)}</td>
+                                <td key={column.key} className="py-1.5 pr-3 align-top">
+                                    <div className={`whitespace-pre-line ${column.type === "LONG_TEXT" ? "min-w-60" : ""}`}>{cell(column, row)}</div>
+                                </td>
                             ))}
                         </tr>
                     ))}
