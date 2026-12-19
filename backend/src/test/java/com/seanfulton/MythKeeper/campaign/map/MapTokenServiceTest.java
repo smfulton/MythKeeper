@@ -28,6 +28,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
@@ -57,6 +58,8 @@ import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import jakarta.persistence.EntityManager;
+
 @ExtendWith(MockitoExtension.class)
 class MapTokenServiceTest {
 
@@ -66,6 +69,8 @@ class MapTokenServiceTest {
     @Mock private NpcRepository npcRepository;
     @Mock private CampaignMemberRepository memberRepository;
     @Mock private LiveSessionService liveSessionService;
+    @Mock private SheetTemplateService sheetTemplates;
+    @Mock private EntityManager entityManager;
     @Mock private ApplicationEventPublisher events;
 
     private MapTokenService service;
@@ -83,7 +88,7 @@ class MapTokenServiceTest {
     @BeforeEach
     void setUp() {
         service = new MapTokenService(tokenRepository, mapRepository, characterRepository, npcRepository,
-                memberRepository, liveSessionService, events);
+                memberRepository, liveSessionService, sheetTemplates, entityManager, events);
 
         gm = user(1L, "gwen");
         pip = user(3L, "pip");
@@ -439,12 +444,12 @@ class MapTokenServiceTest {
     }
 
     @Test
-    void characterSizeChanged_leavesItsTokens_butTellsTheGmTheirNormalSize() {
+    void characterChanged_leavesItsTokens_butTellsTheGmTheirNormalSize() {
         MapToken token = pcToken(pipsCharacter, 1);
         when(tokenRepository.findByCharacter(pipsCharacter)).thenReturn(List.of(token));
         pipsCharacter.setCreatureSize(CreatureSize.SMALL);
 
-        service.characterSizeChanged(pipsCharacter);
+        service.characterChanged(pipsCharacter);
 
         MapTokenResponse sent = forUser("gwen").get(0).event().tokens().get(0);
         assertEquals(CreatureSize.MEDIUM, sent.creatureSize());
@@ -569,7 +574,7 @@ class MapTokenServiceTest {
     }
 
     @Test
-    void characterOwnerChanged_sendsTheTokenAgain_withHpOnlyForTheNewPlayer() {
+    void characterChanged_sendsTheTokenAgain_withHpOnlyForTheNewPlayer() {
         when(liveSessionService.isShownToTable(campaign, 5L)).thenReturn(true);
         MapToken token = token(TokenKind.PC, 1);
         token.setCharacter(pipsCharacter);
@@ -578,7 +583,7 @@ class MapTokenServiceTest {
         when(tokenRepository.findByCharacter(pipsCharacter)).thenReturn(List.of(token));
         pipsCharacter.changeOwner(wren);
 
-        service.characterOwnerChanged(pipsCharacter);
+        service.characterChanged(pipsCharacter);
 
         assertEquals(3, deliveries.size());
         for (LiveDelivery delivery : deliveries) {
@@ -589,7 +594,7 @@ class MapTokenServiceTest {
 
         deliveries.clear();
         token.setHidden(true);
-        service.characterOwnerChanged(pipsCharacter);
+        service.characterChanged(pipsCharacter);
         assertEquals(List.of(java.util.Set.of("gwen")), deliveries.stream().map(LiveDelivery::usernames).toList());
     }
 

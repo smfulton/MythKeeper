@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -164,12 +165,11 @@ class PlayerCharacterServiceTest {
         UpdatePlayerCharacterRequest request = update("Thorin", 3);
         assertEquals(CreatureSize.MEDIUM,
                 service.updateCharacter(5L, request, campaign, alice, CampaignRole.PLAYER).getCreatureSize());
-        verify(tokenService, never()).characterSizeChanged(any());
 
         request.setCreatureSize(CreatureSize.SMALL);
         assertEquals(CreatureSize.SMALL,
                 service.updateCharacter(5L, request, campaign, alice, CampaignRole.PLAYER).getCreatureSize());
-        verify(tokenService).characterSizeChanged(character);
+        verify(tokenService, times(2)).characterChanged(character);
         assertThrows(ForbiddenException.class, () ->
                 service.updateCharacter(5L, request, campaign, bob, CampaignRole.PLAYER));
     }
@@ -287,7 +287,7 @@ class PlayerCharacterServiceTest {
         assertTrue(response.isCanRelease());
         assertFalse(response.isCanDelete()); // the GM made it
         assertNotNull(character.getClaimedAt());
-        verify(tokenService).characterOwnerChanged(character);
+        verify(tokenService).characterChanged(character);
         verify(liveSessionService).announce(campaign, "ALICE claimed Thorin.");
         verify(events).publishEvent(any(LiveDelivery.class));
     }
@@ -315,7 +315,7 @@ class PlayerCharacterServiceTest {
         assertEquals("The GM has locked claims for now", claimConflict());
 
         assertNull(character.getOwner());
-        verify(tokenService, never()).characterOwnerChanged(any());
+        verify(tokenService, never()).characterChanged(any());
     }
 
     @Test
@@ -451,7 +451,7 @@ class PlayerCharacterServiceTest {
         assertNull(played.getOwner());
         assertNull(reserved.getReservedFor());
         assertNull(requested.getClaimRequestedBy());
-        verify(tokenService).characterOwnerChanged(played);
+        verify(tokenService).characterChanged(played);
     }
 
     // --- Deleting and settings ---

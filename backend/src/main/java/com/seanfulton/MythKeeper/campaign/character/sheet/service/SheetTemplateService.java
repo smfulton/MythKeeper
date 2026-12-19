@@ -13,6 +13,7 @@ import com.seanfulton.MythKeeper.campaign.character.sheet.engine.InvalidTemplate
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.ProfileField;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Field;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetRoles;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetValues;
 import com.seanfulton.MythKeeper.campaign.character.sheet.entity.SheetTemplate;
 import com.seanfulton.MythKeeper.campaign.character.sheet.repository.SheetTemplateRepository;
@@ -136,6 +137,11 @@ public class SheetTemplateService {
     /** The character in one line, as its template words it; may be null. */
     public String summary(PlayerCharacter character) {
         return compiled(character.getSheetTemplate()).summary(values(character));
+    }
+
+    /** The character's hit points, conditions and so on, as its template names them. */
+    public SheetRoles roles(PlayerCharacter character) {
+        return new SheetRoles(compiled(character.getSheetTemplate()), values(character));
     }
 
     /** Everything stored, also for fields the template doesn't have any more. */

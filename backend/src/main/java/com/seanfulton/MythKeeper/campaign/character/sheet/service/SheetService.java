@@ -25,6 +25,7 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
+import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
@@ -49,6 +50,7 @@ public class SheetService {
 
     private final PlayerCharacterRepository repository;
     private final SheetTemplateService templates;
+    private final MapTokenService tokenService;
     private final ApplicationEventPublisher events;
 
     public SheetResponse getSheet(Long characterId, Campaign campaign, User user, CampaignRole role) {
@@ -193,6 +195,7 @@ public class SheetService {
 
     private PlayerCharacter save(PlayerCharacter character, Campaign campaign) {
         PlayerCharacter saved = repository.saveAndFlush(character);
+        tokenService.characterChanged(saved);
         events.publishEvent(LiveDelivery.toTable(
                 new LiveEvent(LiveEvent.Type.CHARACTERS_CHANGED, campaign.getPublicId(), null, null)));
         return saved;

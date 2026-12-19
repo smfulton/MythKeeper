@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetRoles;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
@@ -46,6 +48,7 @@ import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -59,6 +62,10 @@ import lombok.extern.slf4j.Slf4j;
  * only for their own character's token (everyone gets "bloodied" / "down"). Every change is pushed
  * to each reader in the version they may see: a token hidden from players arrives as removed, and
  * one revealed arrives as added.
+ *
+ * A character's token shows the HP and conditions of its sheet when the template has those roles, and
+ * they are changed there; what the token itself holds is unused then. Other players see the
+ * conditions only if the sheet shows them to everyone.
  */
 @Slf4j
 @Service
@@ -81,6 +88,8 @@ public class MapTokenService {
     private final NpcRepository npcRepository;
     private final CampaignMemberRepository memberRepository;
     private final LiveSessionService liveSessionService;
+    private final SheetTemplateService sheetTemplates;
+    private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
 
     public List<MapTokenResponse> list(Long mapId, CampaignAccess access, User user) {
@@ -118,6 +127,9 @@ public class MapTokenService {
                 }
                 MapToken token = newToken(map, TokenKind.PC, x, y, hidden, request.hp(), request.maxHp());
                 token.setCharacter(character);
+                if (request.maxHp() != null) {
+                    requireOwnHp(token);
+                }
                 resize(token, character.getCreatureSize(), null);
                 created.add(token);
             }
@@ -238,6 +250,12 @@ public class MapTokenService {
         }
 
         boolean wasHidden = token.isHidden();
+        if (request.hp() != null || request.maxHp() != null || request.clearHp() != null) {
+            requireOwnHp(token);
+        }
+        if (request.conditions() != null && keepsConditions(sheet(token))) {
+            throw new BadRequestException(token.displayName() + "'s conditions are on its sheet. Change them there");
+        }
 
         if (request.name() != null) {
             if (token.getKind() != TokenKind.ENEMY) {
@@ -373,9 +391,15 @@ public class MapTokenService {
         token.setRotation(Math.floorMod(request.rotation(), 360));
         token.setHidden(request.hidden());
         token.setLocked(request.locked());
-        token.setHp(request.hp());
-        token.setMaxHp(request.maxHp());
-        token.setConditionList(request.conditions() == null ? List.of() : cleanConditions(request.conditions()));
+        // What the page showed of a sheet stays on the sheet.
+        SheetRoles sheet = sheet(token);
+        if (!keepsHp(sheet)) {
+            token.setHp(request.hp());
+            token.setMaxHp(request.maxHp());
+        }
+        if (!keepsConditions(sheet)) {
+            token.setConditionList(request.conditions() == null ? List.of() : cleanConditions(request.conditions()));
+        }
         if (request.initiative() != null) {
             checkInitiative(request.initiative());
             token.setInitiative(request.initiative());
@@ -396,34 +420,29 @@ public class MapTokenService {
     }
 
     /**
-     * Called after a character changes hands: who may move its tokens and see their HP changed,
-     * so everyone gets them again.
+     * Called after a character, its sheet or its player changes: that decides its tokens' name, HP,
+     * conditions and normal size, and who may move them and see the numbers, so everyone gets them again.
      */
     @Transactional
-    public void characterOwnerChanged(PlayerCharacter character) {
-        sendAgain(tokenRepository.findByCharacter(character));
-    }
-
-    /** Called after a character's size changes: its tokens keep theirs, but their normal size is another. */
-    @Transactional
-    public void characterSizeChanged(PlayerCharacter character) {
-        sendAgain(tokenRepository.findByCharacter(character));
+    public void characterChanged(PlayerCharacter character) {
+        tokenRepository.bumpVersions(character);
+        List<MapToken> tokens = tokenRepository.findByCharacter(character);
+        tokens.forEach(entityManager::refresh); // some may have been read before
+        tokens.forEach(this::sendAgain);
     }
 
     /** Called after an NPC's size changes, for the same reason. */
     @Transactional
     public void npcSizeChanged(Npc npc) {
-        sendAgain(tokenRepository.findByNpc(npc));
+        for (MapToken token : tokenRepository.findByNpc(npc)) {
+            token.bumpVersion();
+            sendAgain(tokenRepository.save(token));
+        }
     }
 
-    private void sendAgain(List<MapToken> tokens) {
-        for (MapToken token : tokens) { // at most one per map
-            token.bumpVersion();
-            MapToken saved = tokenRepository.save(token);
-            // "Was hidden before" for a hidden token, so players hear nothing about it.
-            publish(saved.getMap(), LiveEvent.Type.TOKEN_UPDATED, List.of(saved),
-                    saved.isHidden() ? Set.of(saved.getId()) : Set.of());
-        }
+    private void sendAgain(MapToken token) {
+        // "Was hidden before" for a hidden token, so players hear nothing about it.
+        publish(token.getMap(), LiveEvent.Type.TOKEN_UPDATED, List.of(token), hiddenIds(List.of(token)));
     }
 
     /** Called before an NPC is deleted, for the same reason. */
@@ -682,11 +701,52 @@ public class MapTokenService {
         return tokens.stream().map(MapToken::getPublicId).toList();
     }
 
-    /** A token for one reader: the GM sees everything; a player sees HP numbers only on their own character. */
-    static MapTokenResponse toResponse(MapToken token, boolean gm, String viewerUsername) {
+    // --- A character's sheet ---
+
+    /** Null for a token without a character. */
+    private SheetRoles sheet(MapToken token) {
+        return token.getCharacter() == null ? null : sheetTemplates.roles(token.getCharacter());
+    }
+
+    private static boolean keepsHp(SheetRoles sheet) {
+        return sheet != null && sheet.hasHp();
+    }
+
+    private static boolean keepsConditions(SheetRoles sheet) {
+        return sheet != null && sheet.hasConditions();
+    }
+
+    private void requireOwnHp(MapToken token) {
+        if (keepsHp(sheet(token))) {
+            throw new BadRequestException(token.displayName() + "'s HP is on its sheet. Change it there");
+        }
+    }
+
+    private static Integer whole(Double number) {
+        return number == null ? null : Integer.valueOf((int) Math.round(number));
+    }
+
+    /**
+     * A token for one reader: the GM sees everything; a player sees HP numbers only on their own character.
+     * "Bloodied" and "down" are for everyone, also when the sheet keeps its HP private.
+     */
+    MapTokenResponse toResponse(MapToken token, boolean gm, String viewerUsername) {
         String owner = token.getKind() == TokenKind.PC && token.getCharacter().getOwner() != null
                 ? token.getCharacter().getOwner().getUsername() : null;
-        boolean showHp = gm || (owner != null && owner.equals(viewerUsername));
+        boolean own = gm || (owner != null && owner.equals(viewerUsername));
+
+        SheetRoles sheet = sheet(token);
+        Integer hp = token.getHp();
+        Integer maxHp = token.getMaxHp();
+        if (keepsHp(sheet)) {
+            SheetRoles.Hp onSheet = sheet.hp();
+            hp = whole(onSheet.current());
+            maxHp = whole(onSheet.max());
+        }
+        List<String> conditions = token.conditionList();
+        if (keepsConditions(sheet)) {
+            conditions = own || sheet.conditionsArePublic() ? sheet.conditionNames() : List.of();
+        }
         return new MapTokenResponse(
                 token.getPublicId(),
                 token.getMap().getPublicId(),
@@ -705,18 +765,16 @@ public class MapTokenService {
                 token.getRotation(),
                 token.isHidden(),
                 token.isLocked(),
-                showHp ? token.getHp() : null,
-                showHp ? token.getMaxHp() : null,
-                health(token),
-                token.conditionList(),
+                own ? hp : null,
+                own ? maxHp : null,
+                health(hp, maxHp),
+                conditions,
                 token.getInitiative(),
                 token.getVersion()
         );
     }
 
-    static Health health(MapToken token) {
-        Integer hp = token.getHp();
-        Integer max = token.getMaxHp();
+    private static Health health(Integer hp, Integer max) {
         if (hp == null || max == null || max <= 0) {
             return null;
         }
