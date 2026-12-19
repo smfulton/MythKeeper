@@ -194,6 +194,7 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
                                     setEditingId(character.id);
                                     setOpen(null);
                                 }}
+                                onChanged={load}
                                 onDelete={() => handleDelete(character)}
                                 onRelease={() => handleRelease(character)}
                                 onClaim={() => handleClaim(character)}

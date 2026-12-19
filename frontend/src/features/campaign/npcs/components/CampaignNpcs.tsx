@@ -188,6 +188,7 @@ export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChan
                                     setEditingId(npc.id);
                                     setCreating(false);
                                 }}
+                                onChanged={load}
                                 onDelete={() => handleDelete(npc)}
                             />
                         )

@@ -167,6 +167,7 @@ export default function MyCharacters() {
                                     character={character}
                                     showPlayer={false}
                                     onEdit={() => setEditingId(character.id)}
+                                    onChanged={load}
                                     onDelete={() => handleDelete(character)}
                                     onRelease={() => handleRelease(character)}
                                 />

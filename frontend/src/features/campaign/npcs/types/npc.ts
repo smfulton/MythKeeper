@@ -17,6 +17,8 @@ export interface NpcResponse {
     status: NpcStatus;
     /** New tokens start with it. */
     creatureSize: CreatureSize;
+    /** The picture's id; null when there is none. See pictures/pictureApi. */
+    imageId: string | null;
     /** Null when unset, or when the location is GM-only and the caller is a player. */
     locationId: string | null;
     locationName: string | null;

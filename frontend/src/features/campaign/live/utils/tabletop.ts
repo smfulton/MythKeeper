@@ -100,6 +100,17 @@ export function nextTokenId(tokens: MapTokenResponse[], lastSelectedId: string |
     return tokens[(start + step + tokens.length) % tokens.length].id;
 }
 
+/** "Goblin 3" is one of the Goblins. */
+export function enemyGroup(name: string): string {
+    return name.replace(/\s+\d+$/, "");
+}
+
+/** The other enemies of the same name, whatever their number: those added together with it. */
+export function enemiesLike(token: MapTokenResponse, tokens: MapTokenResponse[]): MapTokenResponse[] {
+    return token.kind !== "ENEMY" ? [] : tokens.filter(other =>
+        other.kind === "ENEMY" && other.id !== token.id && enemyGroup(other.name) === enemyGroup(token.name));
+}
+
 /** A steady colour per person, so a table can tell whose ping is whose. */
 export const PING_COLORS = ["#f59e0b", "#22c55e", "#3b82f6", "#ec4899", "#a855f7", "#14b8a6", "#f97316", "#eab308"];
 

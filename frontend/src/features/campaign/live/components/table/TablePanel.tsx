@@ -11,10 +11,16 @@ import { TOKEN_COLORS, TOKEN_DRAG_TYPE, type MapTokenResponse, type TokenDragDat
 import type { NpcResponse } from "../../../npcs/types/npc";
 import CreatureSizeSelect from "../../../components/CreatureSizeSelect";
 import type { CreatureSize } from "../../../types/creatureSize";
+import { tokenPicture } from "../../../pictures/pictureApi";
 import { useStoredFlag } from "../../utils/storage";
+import { enemiesLike } from "../../utils/tabletop";
 import TokenEditor from "./TokenEditor";
 
+/** Saves a picture for a token, or takes it away with null; an enemy's also for the others given. */
+type PictureChange = (token: MapTokenResponse, image: Blob | null, others: MapTokenResponse[]) => Promise<unknown>;
+
 interface Props {
+    campaignId: string;
     characters: PlayerCharacterResponse[];
     /** What the sheets say of the characters this user may change. */
     party: PartyMember[];
@@ -39,6 +45,7 @@ interface Props {
     onPlace: (data: TokenDragData) => void;
     onAddEnemies: (name: string, count: number, maxHp: number | null, hidden: boolean, size: CreatureSize) => Promise<string | null>;
     onUpdate: (tokenId: string, request: UpdateTokenRequest) => void;
+    onPicture: PictureChange;
     onRemove: (tokenId: string) => void;
 }
 
@@ -109,10 +116,13 @@ function Status({ token, isGm, hpElsewhere }: { token?: MapTokenResponse; isGm: 
 }
 
 interface RowProps {
+    campaignId: string;
     kind: TokenKind;
     name: string;
     detail?: string | null;
     token?: MapTokenResponse;
+    /** Enemies: the others of the same name. */
+    alike?: MapTokenResponse[];
     /** A character this user may change: what its sheet says, and the controls for it. */
     member?: PartyMember;
     sheet?: ReactNode;
@@ -127,10 +137,11 @@ interface RowProps {
     onPick: (tokenId: string) => void;
     onPlace: (data: TokenDragData) => void;
     onUpdate: (tokenId: string, request: UpdateTokenRequest) => void;
+    onPicture: PictureChange;
     onRemove: (tokenId: string) => void;
 }
 
-function Row({ kind, name, detail, token, member, sheet, onToggle, badge, isGm, isOwn, selected, placeable, onPick, onPlace, onUpdate, onRemove }: RowProps) {
+function Row({ campaignId, kind, name, detail, token, alike = [], member, sheet, onToggle, badge, isGm, isOwn, selected, placeable, onPick, onPlace, onUpdate, onPicture, onRemove }: RowProps) {
     const { conditions: onSheet } = member ?? {};
     const conditions = onSheet ? onSheet.rows.map(row => conditionText(onSheet, row)) : token?.conditions ?? [];
     return (
@@ -190,7 +201,10 @@ function Row({ kind, name, detail, token, member, sheet, onToggle, badge, isGm, 
                     sheetKeeps={{ hp: !!member?.hp, conditions: !!onSheet }}
                     isGm={isGm}
                     isOwn={isOwn}
+                    picture={tokenPicture(campaignId, token)}
+                    alike={alike}
                     onUpdate={request => onUpdate(token.id, request)}
+                    onPicture={(image, others) => onPicture(token, image, others)}
                     onRemove={() => onRemove(token.id)}
                 />
             )}
@@ -280,7 +294,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
  * of them and for a player their own, also without a token. Collapses to a thin strip.
  */
 export default function TablePanel(props: Props) {
-    const { characters, party, playing, onPlay, sheetLink, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onRemove } = props;
+    const { campaignId, characters, party, playing, onPlay, sheetLink, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onPicture, onRemove } = props;
     /** The character without a token whose controls are open. */
     const [openId, setOpenId] = useState<string | null>(null);
     const rests = useMemo(() => partyRests(party), [party]);
@@ -316,7 +330,7 @@ export default function TablePanel(props: Props) {
     const extraNpcTokens = onMap.filter(t => t.kind === "NPC" && t.npcId != null && !npcIds.has(t.npcId));
     const canPlace = isGm && tokens != null;
     const npcDetail = (npc: NpcResponse) => [npc.title, npc.locationName].filter(Boolean).join(" · ") || null;
-    const shared = { isGm, onPick, onPlace, onUpdate, onRemove };
+    const shared = { campaignId, isGm, onPick, onPlace, onUpdate, onPicture, onRemove };
 
     return (
         <aside
@@ -423,7 +437,7 @@ export default function TablePanel(props: Props) {
                         <Empty>No enemies in sight.</Empty>
                     ) : null}
                     {enemies.map(token => (
-                        <Row key={token.id} {...shared} kind="ENEMY" name={token.name} token={token} isOwn={false} selected={selected.has(token.id)} />
+                        <Row key={token.id} {...shared} kind="ENEMY" name={token.name} token={token} alike={enemiesLike(token, enemies)} isOwn={false} selected={selected.has(token.id)} />
                     ))}
                     {canPlace && <AddEnemyForm onAdd={onAddEnemies} />}
                 </Group>

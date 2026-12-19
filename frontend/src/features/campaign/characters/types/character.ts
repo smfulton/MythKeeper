@@ -12,6 +12,8 @@ export interface PlayerCharacterResponse {
     level: number;
     /** New tokens start with it. */
     creatureSize: CreatureSize;
+    /** The picture's id; null when there is none. See pictures/pictureApi. */
+    imageId: string | null;
     description: string | null;
     /** The character in one line, worded by its sheet's template. */
     summary: string | null;

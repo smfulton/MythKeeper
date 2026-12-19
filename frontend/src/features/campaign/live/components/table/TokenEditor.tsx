@@ -4,6 +4,9 @@ import { Eye, EyeOff, Lock, RotateCcw, Trash2, Unlock, X } from "lucide-react";
 import { COMMON_CONDITIONS, type MapTokenResponse, type UpdateTokenRequest } from "../../../maps/tokens/token";
 import CreatureSizeSelect from "../../../components/CreatureSizeSelect";
 import { GARGANTUAN_SQUARES, sizeLabel, squaresOf } from "../../../types/creatureSize";
+import type { Picture } from "../../../pictures/picture";
+import PicturePicker from "../../../pictures/PicturePicker";
+import { enemyGroup } from "../../utils/tabletop";
 import { timedCondition, withCondition } from "../../utils/initiative";
 
 interface Props {
@@ -15,7 +18,12 @@ interface Props {
     isGm: boolean;
     /** The player's own character: they may set its conditions. */
     isOwn: boolean;
+    picture: Picture | null;
+    /** The other enemies of the same name; they can share its picture. */
+    alike: MapTokenResponse[];
     onUpdate: (request: UpdateTokenRequest) => void;
+    /** Saves a picture for the token, or takes it away with null; an enemy's also for the others given. */
+    onPicture: (image: Blob | null, others: MapTokenResponse[]) => Promise<unknown>;
     onRemove: () => void;
 }
 
@@ -27,12 +35,14 @@ const numberInput = "w-14 rounded border border-zinc-300 bg-white px-1 py-0.5 te
  * Inline controls for the selected token: HP, conditions, hide, lock, size, remove (GM); conditions (own token).
  * HP and conditions that a character's sheet keeps are changed there.
  */
-export default function TokenEditor({ token, sheet, sheetKeeps, isGm, isOwn, onUpdate, onRemove }: Props) {
+export default function TokenEditor({ token, sheet, sheetKeeps, isGm, isOwn, picture, alike, onUpdate, onPicture, onRemove }: Props) {
     const [condition, setCondition] = useState("");
     const [rounds, setRounds] = useState("");
     // Edits start from the token; the parent remounts this editor (key) when the token changes.
     const [hp, setHp] = useState(token.hp?.toString() ?? "");
     const [maxHp, setMaxHp] = useState(token.maxHp?.toString() ?? "");
+
+    const [forAll, setForAll] = useState(true);
 
     const canEditConditions = isGm || isOwn;
     const normal = token.normalSize;
@@ -166,6 +176,28 @@ export default function TokenEditor({ token, sheet, sheetKeeps, isGm, isOwn, onU
                     </form>
                 )}
             </div>}
+
+            {(isGm || isOwn) && (
+                <div className="flex items-center gap-2 text-zinc-500">
+                    <PicturePicker
+                        picture={picture}
+                        name={token.name}
+                        editable
+                        onChange={image => onPicture(image, forAll ? alike : [])}
+                        className="size-9"
+                    />
+                    {token.kind !== "ENEMY" ? (
+                        <span>Picture, on every map</span>
+                    ) : alike.length > 0 ? (
+                        <label className="flex items-center gap-1">
+                            <input type="checkbox" checked={forAll} onChange={e => setForAll(e.target.checked)} />
+                            Same picture for every {enemyGroup(token.name)} here ({alike.length + 1})
+                        </label>
+                    ) : (
+                        <span>Picture</span>
+                    )}
+                </div>
+            )}
 
             {isGm && (
                 <div className="flex flex-wrap items-center gap-1">
