@@ -552,6 +552,64 @@ Failures from damage at 0 hit points are ticked by hand, and concentration isn't
 
 **Size:** M, one branch: `feature/play-tracking`.
 
+### 5.5 Token link and party view: details
+
+A character's hit points and conditions exist once, on its sheet. Its tokens show them and the party view changes them, through the template's
+roles, so nothing here knows 5th Edition.
+
+**One copy.** A token of a character whose template has the role `hp` has no hit points of its own: it shows the sheet's. The same goes for the new role
+`conditions`, separately. Damage on the map is the same request as on the sheet (`POST .../sheet/play`), so hits at the same moment both count and
+temporary hit points go first. Every change of the sheet, however it is made, sends its tokens again to those who may see them. One character on three maps is the same
+everywhere. NPCs and enemies keep working as they did.
+
+```json
+"roles": { "hp": "hp", "defense": "ac", "conditions": { "list": "conditions", "name": "name", "rounds": "rounds" }, ... }
+```
+
+- **`conditions`** names a `LIST` that can be changed in play, its `TEXT` column with the name and, optionally, a `NUMBER` column (`play`) with the rounds left.
+  When the character's turn ends, one round goes from each condition that has rounds, and those without any left are removed from the sheet.
+- **No such role** (Basic has neither): the token keeps its own hit points and conditions, and is edited as before.
+- **Hit points that aren't filled in** on the sheet aren't shown on the token, and it isn't "down".
+
+**Values already on tokens.** V26 copies them to the sheet where it would otherwise lose something: hit points if the sheet has none, and conditions it doesn't name yet. With tokens on several
+maps, the one changed last counts. The token's own columns stay as they are: unused while the sheet has the role, and shown again if the character goes back to a
+template without it. The server refuses to write to them meanwhile (400).
+
+**Who sees what**
+
+| | GM | The character's player | Other players |
+|---|---|---|---|
+| Hit points in numbers, defense, temporary hit points | ✅ | ✅ | ❌ |
+| "Bloodied" (half or less) and "down" (0) | ✅ | ✅ | ✅ on a token they can see |
+| Conditions | ✅ | ✅ | ✅ on a token they can see, if the template makes the list public |
+| Change them | any character | their own | ❌ |
+
+Bloodied and down say something about hit points that the sheet keeps private. That is on purpose, and the only exception: at a table everyone sees who is hurt, and it has been the rule for every
+token since 4.7. It holds only for tokens on the map being shown, and never for hidden ones.
+
+**Party view.** The group "Players" in the left panel of the live page. For the GM every character shows its `defense`, `hp`, `summary` and conditions, with or without a token
+and with or without a map or a live session. Opening one gives damage and healing with the template's words, conditions to add and remove, and a link to the sheet. A player has the same for their own
+character. It loads again at every change of a character.
+
+**What earlier features left to 5.5**
+
+| | |
+|---|---|
+| Damage taken off a token (5.3, 5.4) | **In:** the selected token of a character has the same buttons as its sheet |
+| A rest for the whole party (5.4) | **In,** for the GM: a button per rest in the party view lists what each character gets back; characters can be left out. Every sheet rests by its own template, and one that changed meanwhile isn't touched but shown again |
+| The sheet beside the map (5.3) | **Later (5.11).** The sheet is laid out for a whole window and can hold unsaved edits, so it needs a narrow layout and care when the map changes. Until then the party view opens it in a new tab, where rolls reach the same chat |
+| Damage to several tokens at once | **Later,** with saves for half damage |
+
+**API**
+- `GET /campaigns/{id}/characters/party` → for each character the caller may change: `{characterId, characterName, campaignId, template, summary, defense, hp, conditions, rests}`. Changes go through `.../sheet/play` and `.../sheet/rests`.
+- `PATCH .../tokens/{id}` answers 400 for hit points or conditions that a sheet keeps.
+
+**Data (V26):** version 4 of the 5th Edition template, with the role `conditions`, and the copy described above.
+
+**Tests:** the role's checks, what a token shows from each template, who sees what in answers and events, rounds at the end of a turn, the migration; what the page sends in Vitest.
+
+**Size:** M, one branch: `feature/token-party-view`.
+
 **Systems to review in 5.6** and what each tests in the engine:
 
 | System style | What the engine must handle |
