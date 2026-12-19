@@ -164,8 +164,12 @@ cd backend
 
 This runs the app on a real PostgreSQL 16 that Maven downloads and that starts and stops with the
 app: nothing to install or configure. Data and uploads stay in `backend/.testdb/` (gitignored);
-delete that folder to start over. In an IDE, run `TestMythKeeperApplication` from `backend/`. It is
-in the test sources, so it is never part of the packaged app.
+delete that folder to start over. Sign in as `testuser` with password `testpassword`; the app creates
+this user at startup if it is missing.
+
+IntelliJ (opened on `backend/`) has a run configuration for it: "MythKeeper test app". In another IDE,
+run `TestMythKeeperApplication` from `backend/`. All of this is in the test sources, so it is never part
+of the packaged app.
 
 To use your own PostgreSQL instead, follow the next two sections.
 

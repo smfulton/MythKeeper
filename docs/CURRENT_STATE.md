@@ -345,7 +345,8 @@ transaction commits. The in-memory broker suits one server; several servers woul
 ## 5. Running locally
 
 Quickest: `cd backend && ./mvnw spring-boot:test-run` runs the app on a built-in PostgreSQL 16
-(`testdb` profile, `TestDatabaseConfig` in the test sources; data in `backend/.testdb/`), so steps 1
+(`testdb` profile, `TestDatabaseConfig` in the test sources; data in `backend/.testdb/`,
+user `testuser` / `testpassword`, IntelliJ run configuration in `backend/.run/`), so steps 1
 to 3 aren't needed. H2 isn't possible: the migrations use PL/pgSQL, JSONB and partial indexes.
 
 1. Postgres: `docker compose up -d` (db `mythkeeper`, user `mythkeeper`, password `password`),
