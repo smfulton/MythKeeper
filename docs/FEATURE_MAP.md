@@ -80,7 +80,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.7 | ✅ **Live tabletop** | Shared map with numbered tokens (P1 / N1 / E1), collapsible Players / NPCs / Enemies panel, chat dock, hidden tokens, enemy HP and conditions, pings, "look here", whispers, emotes, speak-as. Built on `feature/live-tabletop` (M1–M6). See [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | 4.3 | ✅ **Initiative tracker** | Built on `feature/initiative`. In the tabletop's left panel: roll initiative for tokens (using the sheet's `initiative` role once Phase 5 exists, a typed roll before that), sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players. Some systems have no initiative order, so the tracker can be switched off per campaign |
 | 4.8 | ✅ **Grid & measuring** | Built on `feature/grid-measuring`; hex grids are still open. Square grid (hex later), cell size and offset fitted to the map, snapping, scale (5 ft per square), ruler, area shapes (cone, circle, line, cube), token sizes (the size column exists from 4.7) |
-| 4.9 | **Fog of war** | The GM reveals and hides areas by hand; players see only revealed areas |
+| 4.9 | ✅ **Fog of war** | Built on `feature/fog-of-war`. The GM reveals and hides areas by hand; players see only revealed areas. What is in the fog stays on the server, except the picture itself, which is only covered in the browser. See the details below |
 | 4.10 | **Drawing & text on the map** | Freehand, shapes and text; GM-only or shared; clear all |
 | 4.11 | **Custom token images** | Upload a token picture (reuses 3.2) or use the character's or NPC's portrait; a border colour per group keeps the P / N / E coding |
 | 4.12 | **Handouts** | The GM shows an image or text to everyone or to chosen players during a session; kept in a handouts list afterwards |
@@ -132,6 +132,32 @@ Tiny wasn't possible, the names weren't shown, and every token started at 1.
   removal keeping the size, and players not being able to change a token's size.
 
 **Size:** S to M, one branch: `feature/token-sizes`.
+
+### 4.9 Fog of war: details
+
+Built on `feature/fog-of-war`. The **Fog of war** button above the map (owner and DMs) turns a map's fog on and opens its tools.
+
+- **Per map, off until a GM turns it on.** Existing maps stay fully visible. New fog covers the whole map; turning it off keeps what was
+  revealed for the next time. It can be prepared while the map isn't shown.
+- **Tools:** reveal or hide with a rectangle or a round brush of any size, reveal all, hide all. With a grid that snaps, a
+  rectangle covers every square it touches; maps without a grid work the same without that. Every change counts at once for everyone;
+  Ctrl+Z doesn't undo it, since players have already seen it.
+- **GMs see through it.** Players get an opaque cover, under the grid's lines and the tokens.
+- **Tokens:** a token is in the fog when its middle is. Players don't get such tokens, other party members' included. The one exception is a
+  player's own character: they always see it and may move it, also in the dark, but the fog around it stays. Nothing is revealed by
+  walking (that is 4.15). A token that moves into the light, or whose place is revealed, appears; one that goes into the fog disappears.
+  "Hidden" still hides a token anywhere, also from its own player.
+- **What else could tell** is kept on the server too: initiative and scores of tokens in the fog (players see "someone" acting, unless it is
+  their own turn), the chat line for such a character's initiative roll, and a GM's ping or measurement that starts or ends in the fog,
+  which only GMs get (their ping says so). A player's own ping or measurement goes to the table as before: they know only of
+  darkness there. Asking for a token in the fog by its id answers "not found". The party view holds only a player's own characters and says
+  nothing of the map. "Look here" moves everyone's view wherever the GM points it.
+- **The picture is not protected.** A player's browser downloads the whole map image and covers the hidden parts, so someone who opens the
+  browser's developer tools can look at it. Cutting it up on the server would mean a new picture of several megabytes for every player
+  after each stroke, and a new library for WebP. For a real secret, use a separate map.
+- **Data (V27):** `campaign_map` + fog_enabled, fog_revealed (a bitmap, 512 cells along the longer side, whatever the grid) and
+  fog_version, so that pages keep the newest of two copies.
+- **Tests:** the bitmap and its shapes on both sides, and over HTTP every path above as GM, as the token's player and as another player.
 
 ### 4.14 Session chat log & recap: details
 
@@ -775,7 +801,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
     needs (2d6 moves, ranked d20, percentile, Fate, heist crew), and 5.8 the custom sheet builder; Daggerheart, Savage Worlds style and
     d10 pools after it, if wanted and allowed.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
-20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`. Then **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools**.
+20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`, and **4.9 fog of war**, on `feature/fog-of-war`. Then **4.11 token images, 4.12 handouts, 4.13 safety tools**.
 21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 

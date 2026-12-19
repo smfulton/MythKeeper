@@ -35,7 +35,13 @@ function FogLayer({ fog, width, height, seeThrough }: Props) {
             width={fog.cols}
             height={fog.rows}
             className="pointer-events-none absolute inset-0"
-            style={{ width, height, opacity: seeThrough ? 0.55 : 1 }}
+            style={{
+                width,
+                height,
+                opacity: seeThrough ? 0.55 : 1,
+                // The picture's smoothed edge would show around the cover as a thin coloured line.
+                outline: seeThrough ? undefined : `${Math.max(width, height) / 400}px solid rgb(9 9 14)`
+            }}
             aria-hidden
         />
     );

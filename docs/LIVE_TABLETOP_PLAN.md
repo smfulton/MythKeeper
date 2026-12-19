@@ -74,6 +74,8 @@ Legend: ⬜ planned · 🔨 in progress · ✅ done
 | Place, remove, hide, reveal, lock tokens | ✅ | ❌ |
 | Move tokens | any unlocked token | only their own character's token, when unlocked |
 | See hidden tokens | ✅ | ❌ never sent to them |
+| Fog of war: turn on or off, reveal and hide | ✅ and sees through it | ❌ |
+| See tokens in the fog | ✅ | only their own character's; others are never sent to them |
 | See enemy HP numbers | ✅ | ❌ (players see a "bloodied" or "down" marker only) |
 | Set conditions | any token | their own token |
 | Ping | ✅ | ✅ |
@@ -310,7 +312,7 @@ These are planned in the [feature map](FEATURE_MAP.md):
 |---|---|
 | ✅ Initiative tracker in the left panel (done) | 4.3 |
 | ✅ Grid, snapping, scale, ruler, area shapes (done; square grids only) | 4.8 |
-| Fog of war | 4.9 |
+| ✅ Fog of war (done; revealed by hand, and the picture itself is only covered in the browser) | 4.9 |
 | Drawing and text on the map | 4.10 |
 | Custom token images | 4.11 |
 | Handouts | 4.12 |
