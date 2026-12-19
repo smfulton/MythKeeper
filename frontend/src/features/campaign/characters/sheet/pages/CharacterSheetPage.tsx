@@ -357,7 +357,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                             return (
                                 <div
                                     key={field.key}
-                                    className={`min-w-0 rounded-lg bg-zinc-100 px-3 py-2 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 ${wide ? "col-span-full" : ""}`}
+                                    className={`min-w-0 rounded-lg bg-zinc-100 px-3 py-2 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 ${wide ? "col-span-full" : field.amounts ? "sm:col-span-2" : ""}`}
                                 >
                                     <p className="mb-1 break-words text-xs font-medium text-zinc-500">{field.label}</p>
                                     {editing ? (
@@ -370,7 +370,8 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                         />
                                     ) : (
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <div className="min-w-0 flex-1">
+                                            {/* The buttons of a resource don't shrink: its dice go below them instead. */}
+                                            <div className={`flex-1 ${field.type === "RESOURCE" ? "min-w-fit" : "min-w-0"}`}>
                                                 <SheetFieldView
                                                     definition={definition}
                                                     field={field}

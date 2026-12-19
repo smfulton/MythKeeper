@@ -47,7 +47,7 @@ export function Stepper({ label, canLose, canGain, busy, onStep, children }: Ste
         </button>
     );
     return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
             {button(-1, canLose)}
             {children}
             {button(1, canGain)}

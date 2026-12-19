@@ -66,7 +66,7 @@ export default function SheetFieldView({ definition, field, value, numbers, onRo
             const { current } = resource;
             const max = field.maxFormula === undefined ? resource.max : numbers[`${field.key}_max`];
             const text = (
-                <p className={big}>
+                <p className={`whitespace-nowrap ${big}`}>
                     {formatNumber(current)}
                     <span className="font-normal text-zinc-500">{" / "}{formatNumber(max)}</span>
                 </p>

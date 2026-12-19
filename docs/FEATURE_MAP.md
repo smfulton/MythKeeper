@@ -158,7 +158,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 | 5.1 | ✅ **Sheet engine** | Templates (JSON, validated on the server), characters store `template_id` and `values` (JSON), formulas evaluated on the server and in the page, roles. Existing characters get a "Basic" template holding today's fields (race, class, level, description), so nothing is lost. See the details below |
 | 5.2 | ✅ **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below). A character's template is chosen when it is made, and can be changed. See the details below |
 | 5.3 | ✅ **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so. The initiative tracker rolls what the sheet says. See the details below |
-| 5.4 | **Play tracking** | Resources and tracks used and recovered during play; rests defined by the template (5e: short and long rest) |
+| 5.4 | ✅ **Play tracking** | Resources and tracks used and recovered during play, straight on the sheet; rests defined by the template (5e: short and long rest); hit dice and death saves count themselves. See the details below |
 | 5.5 | **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system |
 | 5.6 | **Review of other systems** | Before more presets: study the sheets of popular systems and note what the engine needs (see the list below). Output: a short doc per system and any new field or dice types |
 | 5.7 | **More presets** | Built from 5.6, most likely: Pathfinder 2e, Call of Cthulhu style percentile, Blades in the Dark style action ratings, Powered by the Apocalypse style moves, Fate, Savage Worlds, Daggerheart |
@@ -540,7 +540,7 @@ Failures from damage at 0 hit points are ticked by hand, and concentration isn't
 
 **API** (all with `templateId` and `templateVersion`, as the others)
 - `POST .../sheet/play` `{field, action, amount?, value?, shown?, column?, row?}` → the sheet. `action`: `CHANGE` (`amount`), `SET` (`value`, `shown`), `ADD_ROW`, `REMOVE_ROW` (`row`).
-- `GET .../sheet/rests/{key}` → `{key, label, changes: [{field, row, label, from, to}]}`; `POST` the same with `{shown, skip}` (`skip`: places in the list) → the sheet.
+- `GET .../sheet/rests/{key}` → `{key, label, changes: [{field, column, row, label, from, to}]}`; `POST` the same with `{shown, skip}` (`skip`: places in the list) → the sheet.
 - `POST .../sheet/rolls` takes `die`, and answers `{message, label, roll, critical, sheet}`: `message` is null without a live session, `sheet` null when nothing on it changed.
 - `PATCH .../sheet` takes `shown`.
 
@@ -681,7 +681,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 15. ✅ **4.19 creature sizes**, on `feature/token-sizes`: 5th Edition token sizes, Tiny to Gargantuan.
 16. ✅ **5.1 sheet engine**, on `feature/sheet-engine`.
 17. ✅ **5.2 5th Edition preset** (with choosing a character's template), on `feature/5e-preset`, and
-    **5.3 click to roll**, on `feature/click-to-roll`. Next: 5.4 play tracking and 5.5 token link and party view.
+    **5.3 click to roll**, on `feature/click-to-roll`, and **5.4 play tracking**, on `feature/play-tracking`. Next: 5.5 token link
+    and party view.
 18. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
 20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
