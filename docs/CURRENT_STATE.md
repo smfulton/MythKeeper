@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-18 · branch `feature/5e-preset`_
+_Last reviewed: 2026-12-19 · branch `feature/session-chat-log`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -19,7 +19,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Claimable characters (the GM prepares them; players claim, release; GM assigns, reserves, approves, locks) | ✅ Working (the Characters panel of a campaign) |
 | Character sheets (a template of fields, formulas and roles for any game system; Basic and 5th Edition fantasy so far, chosen when a character is made and changeable later; read and edit a sheet, with calculated values; during a live session its die buttons roll into the chat, with advantage, damage and critical hits; hit points, slots, hit dice, death saves, conditions and other counts change straight on the sheet, with or without a live session, and short and long rests give back what the template says) | ✅ Working (**Character sheet** on a character's card) |
 | Public IDs (random ids in links, API, live events and images; readable campaign links; same 404 for missing and forbidden) | ✅ Working |
-| Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
+| Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY; the chat log of an entry played live, and a summary drafted from its public notes) | ✅ Working (in the campaign workspace) |
 | NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
 | Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (in the campaign workspace) |
 | Quests (status ACTIVE / COMPLETED / FAILED, reward, quest giver, location, GM notes, visibility, status tabs) | ✅ Working (in the campaign workspace) |
@@ -35,7 +35,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 493 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 161 frontend unit tests (Vitest) for sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 503 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 169 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -87,7 +87,8 @@ the action rules:
 | Assign or reserve a character, answer claims, change the claim settings | ✅ | ✅ | ❌ |
 | See PUBLIC sessions | ✅ | ✅ | ✅ |
 | See GM_ONLY sessions and GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
-| Log, edit, delete sessions | ✅ | ✅ | ❌ |
+| Log, edit, delete sessions; draft a summary from the public notes | ✅ | ✅ | ❌ |
+| Read the chat log of a session played live | ✅ what a GM reads live | ✅ same | ✅ PUBLIC sessions, what they read live |
 | See PUBLIC NPCs | ✅ | ✅ | ✅ |
 | See GM_ONLY NPCs and NPC GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
 | Add, edit, delete NPCs | ✅ | ✅ | ❌ |
@@ -202,10 +203,12 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PUT | `/campaigns/{id}/characters/{cid}/reservation` | OWNER/DM; `{username}`, or null for anyone. Claimed → 409 |
 | POST | `/campaigns/{id}/characters/{cid}/claim/approve`, `.../claim/decline` | OWNER/DM; nobody waiting → 409 |
 | GET / PUT | `/campaigns/{id}/characters/settings` | Member reads, OWNER/DM changes: `{maxPerPlayer (1–20), claimsLocked, claimsNeedApproval, playersCreate}` |
-| GET | `/campaigns/{id}/sessions` | Newest first. Players get PUBLIC only, with `gmNotes` null |
+| GET | `/campaigns/{id}/sessions` | Newest first. Players get PUBLIC only, with `gmNotes` null. `playedLive`: it has a chat log |
 | POST | `/campaigns/{id}/sessions` | OWNER/DM → **201**; `{title, sessionNumber?, playedOn?, summary?, gmNotes?, visibility?}`. No number = next one; a taken number → 409 |
 | GET | `/campaigns/{id}/sessions/{sid}` | A GM_ONLY session → 404 for players |
-| PUT | `/campaigns/{id}/sessions/{sid}` | OWNER/DM; a null number or visibility keeps the current value |
+| PUT | `/campaigns/{id}/sessions/{sid}` | OWNER/DM; a null number or visibility keeps the current value. `baseSummary` and `baseGmNotes` (optional) are the texts the form opened with: lines added since by `/pubnote` and `/dmnote` are kept after the edited text |
+| GET | `/campaigns/{id}/sessions/{sid}/messages` | Member. `{liveSessions: [{id, startedByName, startedAt, endedAt}], messages, hasMore}`: the chat, rolls and notes played under the entry that **this user may read**, the newest 100 or, with `?before={messageId}`, the 100 before it, oldest first. A GM_ONLY session → 404 for players |
+| GET | `/campaigns/{id}/sessions/{sid}/recap` | OWNER/DM. `{draft, noteCount, currentSummary}`: a summary drafted from the entry's `/pubnote` lines. Saves nothing |
 | DELETE | `/campaigns/{id}/sessions/{sid}` | OWNER/DM → **204** |
 | GET | `/campaigns/{id}/npcs` | Alphabetical. Players get PUBLIC only, with `gmNotes` null |
 | POST | `/campaigns/{id}/npcs` | OWNER/DM → **201**; `{name, title?, status?, creatureSize?, description?, gmNotes?, visibility?}` (defaults ALIVE / MEDIUM / PUBLIC) |
