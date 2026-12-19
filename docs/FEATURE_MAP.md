@@ -85,7 +85,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.11 | **Custom token images** | Upload a token picture (reuses 3.2) or use the character's or NPC's portrait; a border colour per group keeps the P / N / E coding |
 | 4.12 | **Handouts** | The GM shows an image or text to everyone or to chosen players during a session; kept in a handouts list afterwards |
 | 4.13 | **Safety tools** | Lines and veils set in session zero (shown to the table), and an anonymous X-card button in the live view that only tells the GM "someone tapped it" |
-| 4.14 | **Session chat log & recap** | Read a past live session's chat and rolls from its session log entry; draft the summary from its `/pubnote` lines |
+| 4.14 | ✅ **Session chat log & recap** | Built on `feature/session-chat-log`. Read a past live session's chat and rolls from its session log entry; draft the summary from its `/pubnote` lines. See the details below |
 | 4.2 | (moved to 6.2) | Encounters and monsters are part of the compendium phase |
 | 4.4 | 💡 AI helpers | Draft an NPC, a tavern, a session recap or loot with an LLM, always as a draft the GM edits |
 | 4.5 | (moved) | PDF export is 7.8; notifications are 7.2 |
@@ -132,6 +132,25 @@ Tiny wasn't possible, the names weren't shown, and every token started at 1.
   removal keeping the size, and players not being able to change a token's size.
 
 **Size:** S to M, one branch: `feature/token-sizes`.
+
+### 4.14 Session chat log & recap: details
+
+Built on `feature/session-chat-log`. A session log entry that was played live has a **Chat log** button.
+
+- **What it shows:** chat, rolls (with their dice and, from a sheet, what the result means) and notes, drawn as at the live table. An entry
+  played on several evenings is one log, with the date above each. The newest 100 messages load first; "Show earlier messages" loads more.
+- **Who reads what:** the same rule as at the live table, checked in the same query on the server. Rolls and messages to the GM are read by the GMs
+  and whoever sent them, whispers by the two people, rolls and notes to oneself by the author only, not even the GM. The role that counts is
+  the reader's role today. A GM-only entry hides its whole log from players.
+- **While the session runs** the open log and the summary on the campaign page follow along.
+- **Draft summary from public notes** (GMs, in the entry's form): a sentence for each `/pubnote` line, with the results of inline rolls, and a
+  paragraph for each evening, without names. It only fills the form: the GM edits and saves it, and text that is already there is replaced only
+  after asking.
+- **No lost notes:** `/pubnote` and `/dmnote` still add their line to the entry at once. Lines added while a GM has the form open are kept after
+  the edited text when saving, and two notes at the same moment don't replace each other.
+- **Data:** no migration; the messages were already stored. Deleting an entry deletes its log, and the question before it says so.
+- **Tests:** who reads what (both GMs, the author, the recipient, another player, a stranger, another campaign), pages, several evenings, sheet rolls
+  with their outcome, the draft, and notes added while editing.
 
 ## Phase 5: Characters (system-agnostic sheets)
 
@@ -752,10 +771,11 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
     **5.3 click to roll**, on `feature/click-to-roll`, and **5.4 play tracking**, on `feature/play-tracking`, and
     **5.5 token link and party view**, on `feature/token-party-view`.
 18. ✅ **5.6 review of other systems**, on `feature/systems-review`: [docs/systems](systems/README.md).
-    **Next: 5.7**, one branch per preset with the engine parts it needs: 2d6 moves, ranked d20, percentile, Fate, heist crew.
-    Then 5.8 the custom sheet builder; Daggerheart, Savage Worlds style and d10 pools after it, if wanted and allowed.
+    **Phase 5 is paused here:** 5.7 to 5.11 wait until they are asked for. Then: 5.7, one branch per preset with the engine parts it
+    needs (2d6 moves, ranked d20, percentile, Fate, heist crew), and 5.8 the custom sheet builder; Daggerheart, Savage Worlds style and
+    d10 pools after it, if wanted and allowed.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
-20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.
+20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`. Then **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools**.
 21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 

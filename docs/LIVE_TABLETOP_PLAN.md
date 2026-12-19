@@ -315,7 +315,7 @@ These are planned in the [feature map](FEATURE_MAP.md):
 | Custom token images | 4.11 |
 | Handouts | 4.12 |
 | Safety tools (lines and veils, X-card) | 4.13 |
-| Past session chat log and recap | 4.14 |
+| ✅ Past session chat log and recap (done) | 4.14 |
 | ✅ HP and conditions linked to character sheets (any system, through the sheet's roles; done) | 5.5 |
 | Dice for other systems: success counting, roll-under, exploding, Fate dice | 4.1 v3 with Phase 5 presets |
 | Dropping a whole encounter onto the map | 6.3 (on hold) |

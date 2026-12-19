@@ -2,15 +2,21 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import type { CampaignLive } from "../../live/hooks/useCampaignLive";
+import type { LiveMessageResponse } from "../../live/types/live";
 import SessionCard from "./SessionCard";
+import SessionChatLog from "./SessionChatLog";
 import SessionForm from "./SessionForm";
 import {
     createSession,
     deleteSession,
+    getSessionRecap,
     getSessions,
     updateSession
 } from "../services/sessionApi";
 import type { GameSessionRequest, GameSessionResponse } from "../types/session";
+
+const NO_MESSAGES: LiveMessageResponse[] = [];
 
 interface Props {
     campaignId: string;
@@ -18,10 +24,12 @@ interface Props {
     canManage: boolean;
     /** Starts a live session from an entry; left out while one is already running. */
     onPlayLive?: (session: GameSessionResponse) => void;
+    myUsername: string;
+    live: CampaignLive;
 }
 
 /** The session log inside a campaign workspace, newest session first. */
-export default function CampaignSessions({ campaignId, canManage, onPlayLive }: Props) {
+export default function CampaignSessions({ campaignId, canManage, onPlayLive, myUsername, live }: Props) {
 
     const [sessions, setSessions] = useState<GameSessionResponse[]>([]);
     const [loading, setLoading] = useState(true);
@@ -57,7 +65,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive }: 
         return () => {
             cancelled = true;
         };
-    }, [campaignId, reloadKey]);
+    }, [campaignId, reloadKey, live.entriesVersion]);
 
     async function handleCreate(request: GameSessionRequest) {
         await createSession(campaignId, request);
@@ -72,7 +80,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive }: 
     }
 
     async function handleDelete(session: GameSessionResponse) {
-        if (!window.confirm(`Delete session ${session.sessionNumber}, "${session.title}"? This cannot be undone.`)) {
+        if (!window.confirm(`Delete session ${session.sessionNumber}, "${session.title}"${session.playedLive ? " and its chat log" : ""}? This cannot be undone.`)) {
             return;
         }
 
@@ -139,6 +147,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive }: 
                             initial={session}
                             onSubmit={request => handleUpdate(session.id, request)}
                             onCancel={() => setEditingId(null)}
+                            onDraft={session.playedLive ? () => getSessionRecap(campaignId, session.id) : undefined}
                         />
                     ) : (
                         <SessionCard
@@ -150,6 +159,15 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive }: 
                             }}
                             onDelete={() => handleDelete(session)}
                             onPlayLive={onPlayLive ? () => onPlayLive(session) : undefined}
+                            chatLog={
+                                <SessionChatLog
+                                    campaignId={campaignId}
+                                    sessionId={session.id}
+                                    myUsername={myUsername}
+                                    incoming={live.session?.gameSessionId === session.id ? live.messages : NO_MESSAGES}
+                                    refreshKey={live.chatVersion}
+                                />
+                            }
                         />
                     )
                 )}

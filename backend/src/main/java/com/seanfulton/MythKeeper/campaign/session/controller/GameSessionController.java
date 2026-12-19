@@ -11,10 +11,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.live.dto.SessionChatResponse;
+import com.seanfulton.MythKeeper.campaign.live.dto.SessionRecapResponse;
+import com.seanfulton.MythKeeper.campaign.live.entity.LiveMessage;
+import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.session.dto.GameSessionRequest;
@@ -25,6 +30,7 @@ import com.seanfulton.MythKeeper.common.publicid.PublicId;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
@@ -37,6 +43,8 @@ import lombok.RequiredArgsConstructor;
 public class GameSessionController {
 
     private final GameSessionService gameSessionService;
+
+    private final LiveSessionService liveSessionService;
 
     private final CampaignService campaignService;
 
@@ -54,6 +62,28 @@ public class GameSessionController {
             Authentication authentication
     ) {
         return gameSessionService.getSession(sessionId, access(campaignId, currentUser(authentication)));
+    }
+
+    @Operation(summary = "The chat, rolls and notes played live under this entry that I may read: the newest 100, or those before a message")
+    @GetMapping("/{sessionId}/messages")
+    public SessionChatResponse getSessionChat(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(GameSession.class) Long sessionId,
+            @RequestParam(required = false) @PublicId(LiveMessage.class) Long before,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return liveSessionService.getSessionChat(sessionId, before, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "A draft of the summary from the entry's /pubnote lines (GM); nothing is saved")
+    @GetMapping("/{sessionId}/recap")
+    public SessionRecapResponse draftRecap(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(GameSession.class) Long sessionId,
+            Authentication authentication
+    ) {
+        return liveSessionService.draftRecap(sessionId, access(campaignId, currentUser(authentication)));
     }
 
     @PostMapping

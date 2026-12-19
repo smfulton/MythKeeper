@@ -1,18 +1,23 @@
 import { type FormEvent, useState } from "react";
+import { ScrollText } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { VISIBILITY_OPTIONS } from "../../types/visibility";
 import type {
     GameSessionRequest,
     GameSessionResponse,
+    SessionRecapResponse,
     Visibility
 } from "../types/session";
+import { recapStep } from "../utils/recap";
 
 interface Props {
     /** Pass a session to edit it; omit to create a new one. */
     initial?: GameSessionResponse;
     onSubmit: (request: GameSessionRequest) => Promise<void>;
     onCancel: () => void;
+    /** Drafts a summary from the public notes; only for an entry that was played live. */
+    onDraft?: () => Promise<SessionRecapResponse>;
 }
 
 const inputClass = `
@@ -22,7 +27,7 @@ const inputClass = `
 
 const labelText = "text-zinc-600 dark:text-zinc-400";
 
-export default function SessionForm({ initial, onSubmit, onCancel }: Props) {
+export default function SessionForm({ initial, onSubmit, onCancel, onDraft }: Props) {
 
     const [sessionNumber, setSessionNumber] = useState(initial ? String(initial.sessionNumber) : "");
     const [title, setTitle] = useState(initial?.title ?? "");
@@ -30,8 +35,38 @@ export default function SessionForm({ initial, onSubmit, onCancel }: Props) {
     const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? "PUBLIC");
     const [summary, setSummary] = useState(initial?.summary ?? "");
     const [gmNotes, setGmNotes] = useState(initial?.gmNotes ?? "");
+    // As the form opened: the list may reload behind it while notes arrive from the live table.
+    const [base, setBase] = useState<Pick<GameSessionRequest, "baseSummary" | "baseGmNotes">>(initial ? { baseSummary: initial.summary ?? "", baseGmNotes: initial.gmNotes ?? "" } : {});
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+
+    const [drafting, setDrafting] = useState(false);
+    const [draftInfo, setDraftInfo] = useState("");
+
+    async function fillFromNotes(draftSummary: () => Promise<SessionRecapResponse>) {
+        setError("");
+        setDraftInfo("");
+        setDrafting(true);
+        try {
+            const recap = await draftSummary();
+            const step = recapStep(recap, summary);
+            if (step === "no-notes") {
+                setDraftInfo("No public notes to draft from. Add some with /pubnote while playing live.");
+                return;
+            }
+            if (step === "ask" && !window.confirm("Replace the summary in this form with a draft from the public notes? Nothing is saved until you save the session.")) {
+                return;
+            }
+            setSummary(recap.draft);
+            // The draft holds every note so far, so only lines added after it are kept on saving.
+            setBase(current => ({ ...current, baseSummary: recap.currentSummary ?? "" }));
+            setDraftInfo(`Drafted from ${recap.noteCount} ${recap.noteCount === 1 ? "note" : "notes"}. Edit it, then save the session.`);
+        } catch (err) {
+            setError(getErrorMessage(err, "Could not draft the summary."));
+        } finally {
+            setDrafting(false);
+        }
+    }
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
@@ -45,7 +80,8 @@ export default function SessionForm({ initial, onSubmit, onCancel }: Props) {
                 playedOn: playedOn || null,
                 summary,
                 gmNotes,
-                visibility
+                visibility,
+                ...base
             });
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the session."));
@@ -121,6 +157,21 @@ export default function SessionForm({ initial, onSubmit, onCancel }: Props) {
                     className={inputClass}
                 />
             </label>
+
+            {onDraft && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        disabled={drafting || submitting}
+                        onClick={() => void fillFromNotes(onDraft)}
+                        className="flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                        <ScrollText size={15} />
+                        {drafting ? "Drafting..." : "Draft summary from public notes"}
+                    </button>
+                    <span role="status" className="text-sm text-zinc-500">{draftInfo}</span>
+                </div>
+            )}
 
             <label className="block text-sm">
                 <span className={labelText}>GM notes (never shown to players)</span>

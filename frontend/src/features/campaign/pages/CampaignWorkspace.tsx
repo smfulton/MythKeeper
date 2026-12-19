@@ -23,8 +23,8 @@ import { searchTargetId, type SearchResultKind } from "../search/types/search";
 import { useCurrentSlug } from "../hooks/useCurrentSlug";
 import { itemPath, kindOfSection, livePath } from "../utils/campaignPaths";
 import LiveBanner from "../live/components/LiveBanner";
-import { getLiveState, startLiveSession } from "../live/services/liveApi";
-import type { LiveSessionResponse } from "../live/types/live";
+import { startLiveSession } from "../live/services/liveApi";
+import { useCampaignLive } from "../live/hooks/useCampaignLive";
 
 import {
     canManageCampaign,
@@ -63,8 +63,9 @@ export default function CampaignWorkspace() {
     // A member who is removed gives up their characters.
     const [memberVersion, setMemberVersion] = useState(0);
 
-    // The running live session, if any (refreshed when the page loads).
-    const [liveSession, setLiveSession] = useState<LiveSessionResponse | null>(null);
+    // The running live session, if any, and what is said in it while this page is open.
+    const live = useCampaignLive(campaignId, campaign?.id === campaignId);
+    const liveSession = live.session;
     const [liveStarting, setLiveStarting] = useState(false);
     const [liveError, setLiveError] = useState("");
 
@@ -137,22 +138,6 @@ export default function CampaignWorkspace() {
                 }
             });
 
-        return () => {
-            cancelled = true;
-        };
-    }, [campaignId]);
-
-    useEffect(() => {
-        let cancelled = false;
-        getLiveState(campaignId)
-            .then(state => {
-                if (!cancelled) {
-                    setLiveSession(state.session);
-                }
-            })
-            .catch(() => {
-                // The banner is optional; the rest of the page still works.
-            });
         return () => {
             cancelled = true;
         };
@@ -393,6 +378,8 @@ export default function CampaignWorkspace() {
                     <CampaignSessions
                         campaignId={campaign.id}
                         canManage={canManage}
+                        myUsername={user?.username ?? ""}
+                        live={live}
                         onPlayLive={canManage && !liveSession && !liveStarting ? session => startLive(session.id) : undefined}
                     />
                     <CampaignQuests
