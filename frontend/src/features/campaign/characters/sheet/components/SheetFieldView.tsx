@@ -15,12 +15,15 @@ const small = "text-sm text-zinc-500";
 
 /** What a field holds, for reading. */
 export default function SheetFieldView({ definition, field, value, numbers }: Props) {
+    // What the formulas count an empty number as.
+    const filledIn = typeof value === "number" ? value : field.default;
+
     switch (field.type) {
         case "ABILITY":
             return (
                 <p className={big}>
                     {formatBonus(numbers[`${field.key}_mod`])}
-                    <span className={`ml-2 font-normal ${small}`}>{typeof value === "number" ? value : "–"}</span>
+                    <span className={`ml-2 font-normal ${small}`}>{formatNumber(filledIn)}</span>
                 </p>
             );
         case "SKILL": {
@@ -35,7 +38,7 @@ export default function SheetFieldView({ definition, field, value, numbers }: Pr
         case "CALCULATED":
             return <p className={big}>{formatFor(field, numbers[field.key])}</p>;
         case "NUMBER":
-            return <p className={big}>{typeof value === "number" ? formatFor(field, value) : "–"}</p>;
+            return <p className={big}>{formatFor(field, filledIn)}</p>;
         case "RESOURCE": {
             const { current, max } = resourceOf(value);
             return (
@@ -103,7 +106,7 @@ function ListView({ columns, rows }: { columns: SheetColumn[]; rows: SheetRow[] 
                         <tr key={index} className="border-t border-zinc-200 text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
                             {columns.map(column => (
                                 <td key={column.key} className="py-1.5 pr-3 align-top">
-                                    <div className={`whitespace-pre-line ${column.type === "LONG_TEXT" ? "min-w-60" : ""}`}>{cell(column, row)}</div>
+                                    <div className={`whitespace-pre-line ${column.type === "LONG_TEXT" ? "min-w-60" : column.type === "TEXT" ? "min-w-24" : ""}`}>{cell(column, row)}</div>
                                 </td>
                             ))}
                         </tr>

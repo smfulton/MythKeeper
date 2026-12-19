@@ -53,7 +53,7 @@ INSERT INTO sheet_template (public_id, template_key, name, definition) VALUES ('
             {"key": "passive_perception", "type": "CALCULATED", "label": "Passive Perception", "formula": "10 + @perception + @passive_bonus"},
             {"key": "passive_investigation", "type": "CALCULATED", "label": "Passive Investigation", "formula": "10 + @investigation + @passive_bonus"},
             {"key": "passive_insight", "type": "CALCULATED", "label": "Passive Insight", "formula": "10 + @insight + @passive_bonus"},
-            {"key": "passive_bonus", "type": "NUMBER", "label": "Bonus to passive scores", "signed": true}
+            {"key": "passive_bonus", "type": "NUMBER", "label": "Passive bonus", "signed": true}
         ]},
         {"key": "combat", "label": "Combat", "fields": [
             {"key": "ac", "type": "CALCULATED", "label": "Armor class", "formula": "@armor + if(@armor_dex <= 0, 0, min(@dex_mod, @armor_dex)) + @shield + @ac_bonus"},
@@ -64,14 +64,14 @@ INSERT INTO sheet_template (public_id, template_key, name, definition) VALUES ('
             {"key": "temp_hp", "type": "NUMBER", "label": "Temporary hit points", "min": 0},
             {"key": "hit_dice", "type": "RESOURCE", "label": "Hit dice left", "min": 0, "maxFormula": "@level"},
             {"key": "hit_die", "type": "TEXT", "label": "Hit die", "suggestions": ["d6", "d8", "d10", "d12"]},
-            {"key": "death_successes", "type": "TRACK", "label": "Death saves: successes", "boxes": 3},
-            {"key": "death_failures", "type": "TRACK", "label": "Death saves: failures", "boxes": 3},
+            {"key": "death_successes", "type": "TRACK", "label": "Death save successes", "boxes": 3},
+            {"key": "death_failures", "type": "TRACK", "label": "Death save failures", "boxes": 3},
             {"key": "exhaustion", "type": "TRACK", "label": "Exhaustion", "boxes": 6},
             {"key": "concentration", "type": "TEXT", "label": "Concentrating on"},
             {"key": "armor", "type": "NUMBER", "label": "Armor (10 without)", "min": 0, "default": 10},
-            {"key": "armor_dex", "type": "NUMBER", "label": "Armor: most Dexterity added", "min": 0, "default": 10},
+            {"key": "armor_dex", "type": "NUMBER", "label": "Most Dex added to armor", "min": 0, "default": 10},
             {"key": "shield", "type": "NUMBER", "label": "Shield", "signed": true},
-            {"key": "ac_bonus", "type": "NUMBER", "label": "Other armor class bonus", "signed": true},
+            {"key": "ac_bonus", "type": "NUMBER", "label": "Other AC bonus", "signed": true},
             {"key": "initiative_bonus", "type": "NUMBER", "label": "Initiative bonus", "signed": true},
             {"key": "conditions", "type": "LIST", "label": "Conditions", "public": true, "columns": [
                 {"key": "name", "type": "TEXT", "label": "Condition", "suggestions": ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible", "Paralyzed", "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious"]},
@@ -133,7 +133,7 @@ INSERT INTO sheet_template (public_id, template_key, name, definition) VALUES ('
             {"key": "proficiencies", "type": "LONG_TEXT", "label": "Armor, weapon and tool proficiencies"},
             {"key": "languages", "type": "TEXT", "label": "Languages"},
             {"key": "senses", "type": "TEXT", "label": "Senses"},
-            {"key": "resistances", "type": "TEXT", "label": "Resistances and immunities"}
+            {"key": "resistances", "type": "TEXT", "label": "Resistances"}
         ]},
         {"key": "inventory", "label": "Inventory", "fields": [
             {"key": "inventory", "type": "LIST", "label": "Items", "columns": [
@@ -150,7 +150,7 @@ INSERT INTO sheet_template (public_id, template_key, name, definition) VALUES ('
             {"key": "gp", "type": "NUMBER", "label": "Gold", "min": 0},
             {"key": "pp", "type": "NUMBER", "label": "Platinum", "min": 0},
             {"key": "coins", "type": "CALCULATED", "label": "All coins, in gold", "formula": "@cp / 100 + @sp / 10 + @ep / 2 + @gp + @pp * 10"},
-            {"key": "capacity", "type": "CALCULATED", "label": "Carrying capacity (lb.)", "formula": "@str * 15"}
+            {"key": "capacity", "type": "CALCULATED", "label": "Can carry (lb.)", "formula": "@str * 15"}
         ]},
         {"key": "story", "label": "Story", "fields": [
             {"key": "description", "type": "LONG_TEXT", "label": "Description", "profile": "DESCRIPTION"},
@@ -160,12 +160,12 @@ INSERT INTO sheet_template (public_id, template_key, name, definition) VALUES ('
     ],
     "ranks": {
         "save": [
-            {"key": "none", "label": "Not proficient"},
+            {"key": "none", "label": "Untrained"},
             {"key": "proficient", "label": "Proficient", "bonus": "@prof"}
         ],
         "skill": [
-            {"key": "none", "label": "Not proficient"},
-            {"key": "half", "label": "Half proficient", "bonus": "floor(@prof / 2)"},
+            {"key": "none", "label": "Untrained"},
+            {"key": "half", "label": "Half", "bonus": "floor(@prof / 2)"},
             {"key": "proficient", "label": "Proficient", "bonus": "@prof"},
             {"key": "expertise", "label": "Expertise", "bonus": "2 * @prof"}
         ],
