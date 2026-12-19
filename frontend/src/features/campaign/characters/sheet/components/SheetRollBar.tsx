@@ -92,7 +92,7 @@ export default function SheetRollBar(props: Props) {
     return (
         <section
             aria-label="Rolling"
-            className="sticky bottom-0 space-y-2 border-t border-zinc-200 bg-zinc-50 py-2 dark:border-zinc-800 dark:bg-zinc-950"
+            className="sticky -bottom-6 space-y-2 border-t border-zinc-200 bg-zinc-50 pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950"
         >
             <div aria-live="polite">
                 {last && roll && (

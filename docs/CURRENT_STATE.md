@@ -17,7 +17,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
 | Player characters (create, list, edit, delete) | ✅ Working |
 | Claimable characters (the GM prepares them; players claim, release; GM assigns, reserves, approves, locks) | ✅ Working (the Characters panel of a campaign) |
-| Character sheets (a template of fields, formulas and roles for any game system; Basic and 5th Edition fantasy so far, chosen when a character is made and changeable later; read and edit a sheet, with calculated values) | ✅ Working (**Character sheet** on a character's card) |
+| Character sheets (a template of fields, formulas and roles for any game system; Basic and 5th Edition fantasy so far, chosen when a character is made and changeable later; read and edit a sheet, with calculated values; during a live session its die buttons roll into the chat, with advantage, damage and critical hits) | ✅ Working (**Character sheet** on a character's card) |
 | Public IDs (random ids in links, API, live events and images; readable campaign links; same 404 for missing and forbidden) | ✅ Working |
 | Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY) | ✅ Working (in the campaign workspace) |
 | NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
@@ -34,7 +34,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 370 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim, public-id, character-sheet, and creature-size and sheet migration tests that run on PostgreSQL); 125 frontend unit tests (Vitest) for sheet formulas and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 411 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, simultaneous-claim, public-id, character-sheet, and creature-size and sheet migration tests that run on PostgreSQL); 147 frontend unit tests (Vitest) for sheet formulas, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -98,6 +98,7 @@ the action rules:
 | Add, edit, delete quests | ✅ | ✅ | ❌ |
 | Edit a character or its sheet | ✅ any | ✅ any | ✅ own only |
 | See a character's whole sheet | ✅ any | ✅ any | ✅ own and unclaimed ones; of others only the profile and the fields the template marks public |
+| Roll from a character's sheet (live session running) | ✅ any | ✅ any | ✅ own only |
 | Delete a character | ✅ any | ✅ any | ✅ own, if they also made it |
 
 **Transactions.** `spring.jpa.open-in-view=false`, and the services are `@Transactional(readOnly = true)`
@@ -136,7 +137,7 @@ src/
         ├── utils/           campaignPaths: builds every campaign, live and item link
         ├── components/      CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
         ├── characters/      CampaignCharacters panel, CharacterCard, CharacterForm, CharacterGmControls, CharacterSettingsForm, characterApi, types
-        │   └── sheet/       CharacterSheetPage, SheetFieldView / SheetFieldInput, formula and sheetMath (as on the server), ChangeTemplateForm, sheetApi
+        │   └── sheet/       CharacterSheetPage, SheetFieldView / SheetFieldInput, RollButton / SheetRollBar (rolling into the live chat), formula, sheetMath (as on the server) and rolls, ChangeTemplateForm, sheetApi
         ├── services/        campaignService
         └── types/           campaign.ts (+ PlayerCharacter.ts re-export)
 ```
@@ -184,6 +185,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PUT | `/campaigns/{id}/characters/{cid}` | The player who claimed it, or OWNER/DM. Left out, `creatureSize` stays as it is; tokens already on a map keep their size |
 | GET | `/campaigns/{id}/characters/{cid}/sheet` | `{characterId, characterName, campaignId, campaignName, summary, template {id, name, version, definition}, values, computed, editable, partial}`. `partial`: another player's character, with only its public fields |
 | PATCH | `/campaigns/{id}/characters/{cid}/sheet` | The player who claimed it, or OWNER/DM. `{templateId, templateVersion, values}`: only the changed fields; null empties one. Doesn't fit the template → 400 and nothing is saved; the template has changed → 409 |
+| POST | `/campaigns/{id}/characters/{cid}/sheet/rolls` | The same people; needs a running live session (else 409). `{templateId, templateVersion, field, column, row, mode: EVERYONE\|GM\|SELF, edge: NONE\|ADVANTAGE\|DISADVANTAGE, critical}` → **201** `{message, critical}`. The dice come from the saved sheet; `column` and `row` (the row as shown) are for lists. The template or the row has changed → 409; nothing to roll → 400 |
 | PUT | `/campaigns/{id}/characters/{cid}/sheet/template` | The same people. `{templateId}`: another template; answers with the new sheet. The old one's values are put away and come back with it |
 | GET | `/campaigns/{id}/sheet-templates` | Any member. `[{id, name}]`, Basic (the default) first. `POST …/characters` takes one as `sheetTemplateId` |
 | DELETE | `/campaigns/{id}/characters/{cid}` | OWNER/DM, or the player who both made and plays it → **204** |
@@ -233,7 +235,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | DELETE | `/campaigns/{id}/maps/{mid}/tokens` | OWNER/DM → **204**; clears the map and restarts numbering |
 | POST | `/campaigns/{id}/maps/{mid}/tokens/restore` | OWNER/DM → **201**; puts a removed token back with its number (undo); a number in use or never given out → 409 |
 | GET | `/campaigns/{id}/maps/{mid}/combat` | `{mapId, round (0 = none), turnTokenId}`. Players: only the shown map (else 404); `turnTokenId` is null while a hidden token acts |
-| POST | `/campaigns/{id}/maps/{mid}/combat/roll` | `{tokenIds, dice (default 1d20)}`: rolls for each token. A player: own character, once (then 409). 409 when the campaign has initiative off |
+| POST | `/campaigns/{id}/maps/{mid}/combat/roll` | `{tokenIds, dice}`: rolls for each token; without `dice` a character's token rolls what its sheet says and the others 1d20. A player: own character, once (then 409). 409 when the campaign has initiative off |
 | POST | `/campaigns/{id}/maps/{mid}/combat/start`, `/previous` | OWNER/DM. Start needs at least one score (else 409) |
 | POST | `/campaigns/{id}/maps/{mid}/combat/next` | `{turnTokenId}` ends that turn; GM or the acting character's player (else 403); 409 if the turn has already moved on. Conditions written "Poisoned (3)" lose a round when their token's turn ends |
 | DELETE | `/campaigns/{id}/maps/{mid}/combat` | OWNER/DM → **204**; ends combat and clears every score |
@@ -296,6 +298,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V14 | `live_session.active_map_id` | The map shown to the table; SET NULL when the map is deleted |
 | V22 | `sheet_template`, `player_character` | sheet_template: template_key ⚷ (`basic`), name, version, definition (JSONB; the format is in FEATURE_MAP.md, 5.1). player_character + sheet_template_id (every existing one: Basic) and sheet_values (JSONB). Race, class, level and description stay in their columns; a sheet's "profile" fields show those |
 | V23 | `sheet_template`, `player_character` | The `fifth-edition` template. player_character + other_sheet_values (JSONB): the values of templates the character used before, by template_key |
+| V24 | `sheet_template` | Version 2 of `fifth-edition`: what can be rolled, and its rules for advantage and critical hits. No values change |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |
 | V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |
