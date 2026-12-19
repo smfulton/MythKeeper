@@ -121,7 +121,18 @@ public record SheetDefinition(
 
     /** The fields that play a part the rest of the app knows, whatever the game. All optional. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Roles(String hp, String defense, String speed, String initiative, String summary) {}
+    public record Roles(
+            String hp, String defense, String speed, String initiative, String summary, ConditionList conditions) {}
+
+    /**
+     * Where the sheet keeps the character's conditions.
+     *
+     * @param list   the list, changed during play
+     * @param name   its column with what the condition is called
+     * @param rounds its column with how many of the character's own turns are left; null: nothing counts down
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ConditionList(String list, String name, String rounds) {}
 
     /**
      * The game's rules for every roll of the sheet.

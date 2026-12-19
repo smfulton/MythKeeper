@@ -202,6 +202,7 @@ Built as planned, with these decisions:
 - Players load tokens only for the map shown in the running session; between sessions and for other
   maps they get 404, and no token events. Hidden tokens are left out of loads and events; hiding one
   sends players `TOKEN_REMOVED`, revealing it sends `TOKEN_ADDED`.
+- Since 5.5 a character's token shows the HP and conditions of its sheet, if the template has those roles.
 - HP numbers go only to the GM and to a character's owner. Everyone else gets `health`: `BLOODIED`
   (at or under half) or `DOWN` (0 or less).
 - Players may move their own unhidden, unlocked character token, and set its conditions; nothing else.
@@ -315,7 +316,7 @@ These are planned in the [feature map](FEATURE_MAP.md):
 | Handouts | 4.12 |
 | Safety tools (lines and veils, X-card) | 4.13 |
 | Past session chat log and recap | 4.14 |
-| HP linked to character sheets (any system, through the sheet's `hp` role) | 5.5 |
+| ✅ HP and conditions linked to character sheets (any system, through the sheet's roles; done) | 5.5 |
 | Dice for other systems: success counting, roll-under, exploding, Fate dice | 4.1 v3 with Phase 5 presets |
 | Dropping a whole encounter onto the map | 6.3 (on hold) |
 | 💡 Dynamic lighting and vision, ambient audio, 3D dice | 4.15–4.17 |

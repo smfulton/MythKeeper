@@ -22,6 +22,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetPlayService;
 import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
@@ -48,6 +49,8 @@ import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.dice.DiceRoller;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import jakarta.persistence.EntityManager;
+
 class CombatServiceTest {
 
     private final MapTokenRepository tokens = mock(MapTokenRepository.class);
@@ -72,8 +75,8 @@ class CombatServiceTest {
     void setUp() {
         ApplicationEventPublisher events = event -> deliveries.add((LiveDelivery) event);
         tokenService = new MapTokenService(tokens, maps, mock(PlayerCharacterRepository.class), mock(NpcRepository.class),
-                members, live, events);
-        service = new CombatService(tokens, maps, live, tokenService, new DiceRoller(), sheets);
+                members, live, sheets, mock(EntityManager.class), events);
+        service = new CombatService(tokens, maps, live, tokenService, new DiceRoller(), sheets, mock(SheetPlayService.class));
 
         gm = user(1L, "gwen");
         pip = user(2L, "pip");

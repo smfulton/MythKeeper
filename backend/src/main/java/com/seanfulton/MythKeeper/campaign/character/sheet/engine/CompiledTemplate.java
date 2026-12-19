@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.Formula.InvalidFormulaException;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Column;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.ConditionList;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Effect;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Field;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Outcome;
@@ -637,6 +638,7 @@ public final class CompiledTemplate {
         checkRole("hp", roles.hp(), EnumSet.of(FieldType.RESOURCE));
         checkRole("defense", roles.defense(), EnumSet.of(FieldType.NUMBER, FieldType.CALCULATED));
         checkRole("speed", roles.speed(), EnumSet.of(FieldType.NUMBER, FieldType.CALCULATED, FieldType.TEXT));
+        checkConditions(roles.conditions());
 
         if (roles.initiative() != null) {
             checkDice("The role initiative", roles.initiative(), inputs, Set.of());
@@ -651,6 +653,26 @@ public final class CompiledTemplate {
                     throw invalid("The role summary uses {" + name + "}, which isn't a short field on this sheet");
                 }
             });
+        }
+    }
+
+    private void checkConditions(ConditionList conditions) {
+        if (conditions == null) {
+            return;
+        }
+        Field list = conditions.list() == null ? null : fields.get(conditions.list());
+        if (list == null || list.type() != FieldType.LIST || !Boolean.TRUE.equals(list.play())) {
+            throw invalid("The role conditions has to name a LIST with play, not " + conditions.list());
+        }
+        Column name = conditions.name() == null ? null : column(list, conditions.name());
+        if (name == null || name.type() != FieldType.TEXT) {
+            throw invalid("The role conditions needs a TEXT column of " + list.key() + " as its name, not " + conditions.name());
+        }
+        Column rounds = conditions.rounds() == null ? null : column(list, conditions.rounds());
+        if (conditions.rounds() != null
+                && (rounds == null || rounds.type() != FieldType.NUMBER || !Boolean.TRUE.equals(rounds.play()))) {
+            throw invalid("The rounds of the role conditions have to be a NUMBER column of " + list.key()
+                    + " with play, not " + conditions.rounds());
         }
     }
 

@@ -23,6 +23,8 @@ import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
 import com.seanfulton.MythKeeper.campaign.character.dto.UpdatePlayerCharacterRequest;
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
+import com.seanfulton.MythKeeper.campaign.character.sheet.dto.PartyMemberResponse;
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.PartyService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
@@ -45,6 +47,7 @@ public class PlayerCharacterController {
     private final PlayerCharacterService playerCharacterService;
 
     private final CampaignService campaignService;
+    private final PartyService partyService;
 
     private final UserService userService;
 
@@ -70,6 +73,17 @@ public class PlayerCharacterController {
         CampaignAccess access = campaignService.getAccess(campaignId, user);
 
         return playerCharacterService.getCharacters(access.campaign(), user, access.role());
+    }
+
+    @Operation(summary = "Hit points, defense, conditions and rests of the characters you may change",
+            description = "Every character for a GM, a player's own for a player")
+    @GetMapping("/party")
+    public List<PartyMemberResponse> getParty(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return partyService.party(campaignService.getAccess(campaignId, user), user);
     }
 
     @GetMapping("/{characterId}")

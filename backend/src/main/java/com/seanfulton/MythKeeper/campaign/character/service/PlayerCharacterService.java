@@ -170,15 +170,12 @@ public class PlayerCharacterService {
         character.setClassName(blankToNull(request.getClassName()));
         character.setLevel(request.getLevel());
         character.setDescription(blankToNull(request.getDescription()));
-        boolean resized = request.getCreatureSize() != null && request.getCreatureSize() != character.getCreatureSize();
-        if (resized) {
+        if (request.getCreatureSize() != null) {
             character.setCreatureSize(request.getCreatureSize());
         }
 
         PlayerCharacter saved = repository.saveAndFlush(character);
-        if (resized) {
-            tokenService.characterSizeChanged(saved);
-        }
+        tokenService.characterChanged(saved); // its name, its size, and what the sheet works out from its level
         return changed(saved, user, role);
     }
 
@@ -328,7 +325,7 @@ public class PlayerCharacterService {
         for (PlayerCharacter character : characters) {
             if (isSame(character.getOwner(), member)) {
                 character.changeOwner(null);
-                tokenService.characterOwnerChanged(character);
+                tokenService.characterChanged(character);
                 continue;
             }
             if (isSame(character.getReservedFor(), member)) {
@@ -423,7 +420,7 @@ public class PlayerCharacterService {
             PlayerCharacter character, User owner, String announcement, User user, CampaignRole role) {
         character.changeOwner(owner);
         PlayerCharacter saved = repository.saveAndFlush(character);
-        tokenService.characterOwnerChanged(saved);
+        tokenService.characterChanged(saved);
         liveSessionService.announce(saved.getCampaign(), announcement);
         return changed(saved, user, role);
     }

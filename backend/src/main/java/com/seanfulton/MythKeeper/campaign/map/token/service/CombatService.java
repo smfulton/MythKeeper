@@ -7,6 +7,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetPlayService;
 import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
@@ -48,6 +49,7 @@ public class CombatService {
     private final MapTokenService tokenService;
     private final DiceRoller diceRoller;
     private final SheetTemplateService sheetTemplates;
+    private final SheetPlayService sheetPlay;
 
     public CombatResponse get(Long mapId, CampaignAccess access) {
         CampaignMap map = mapRepository.findByIdAndCampaign(mapId, access.campaign())
@@ -93,7 +95,7 @@ public class CombatService {
         }
         List<MapToken> saved = tokenRepository.saveAll(tokens);
         tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved, MapTokenService.hiddenIds(saved));
-        return saved.stream().map(token -> MapTokenService.toResponse(token, gm, user.getUsername())).toList();
+        return saved.stream().map(token -> tokenService.toResponse(token, gm, user.getUsername())).toList();
     }
 
     /** What the character's sheet says, or 1d20 for everyone and everything else. */
@@ -137,7 +139,8 @@ public class CombatService {
         }
 
         TurnOrder.next(map, order(map));
-        if (current != null) {
+        // A character's conditions count down on its sheet, if that keeps them.
+        if (current != null && (current.getCharacter() == null || !sheetPlay.endTurn(current.getCharacter(), access, user))) {
             List<String> before = current.conditionList();
             List<String> after = TurnOrder.tick(before);
             if (!after.equals(before)) {

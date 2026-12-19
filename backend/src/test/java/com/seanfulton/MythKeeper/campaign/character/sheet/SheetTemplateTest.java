@@ -134,11 +134,19 @@ class SheetTemplateTest {
             "'initiative': '1d20 * 2'      | role initiative",
             "'initiative': '1d20 + @t'     | isn't a number",
             "'summary': '{nothing}'        | role summary",
+            "'conditions': {'list': 'n', 'name': 'name'}                   | a LIST with play",
+            "'conditions': {'list': 'fixed', 'name': 'name'}               | a LIST with play",
+            "'conditions': {'list': 'l'}                                   | a TEXT column of l",
+            "'conditions': {'list': 'l', 'name': 'left'}                   | a TEXT column of l",
+            "'conditions': {'list': 'l', 'name': 'name', 'rounds': 'x'}    | a NUMBER column of l with play",
             "'attack': 'n'                 | can't be read"
     })
     void invalidRoles_areRefused(String role, String message) {
         assertRefused(message, () -> template("{'sections': [{'key': 's', 'label': 'S', 'fields': ["
-                + "{'key': 'n', 'type': 'NUMBER', 'label': 'N'}, {'key': 't', 'type': 'TEXT', 'label': 'T'}]}],"
+                + "{'key': 'n', 'type': 'NUMBER', 'label': 'N'}, {'key': 't', 'type': 'TEXT', 'label': 'T'},"
+                + "{'key': 'l', 'type': 'LIST', 'label': 'L', 'play': true, 'columns': [{'key': 'name', 'type': 'TEXT', 'label': 'Name'},"
+                + " {'key': 'left', 'type': 'NUMBER', 'label': 'Left', 'play': true}, {'key': 'x', 'type': 'NUMBER', 'label': 'X'}]},"
+                + "{'key': 'fixed', 'type': 'LIST', 'label': 'F', 'columns': [{'key': 'name', 'type': 'TEXT', 'label': 'Name'}]}]}],"
                 + "'roles': {" + role + "}}"));
     }
 

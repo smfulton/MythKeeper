@@ -26,6 +26,18 @@ export function upsertTokens(existing: MapTokenResponse[], incoming: MapTokenRes
     return [...byId.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.number - b.number);
 }
 
+/**
+ * Tokens that were moved. Only their place is news: HP or conditions may have changed on a sheet at the
+ * same moment, and then the copy that comes with the move still has the old ones.
+ */
+export function placeTokens(existing: MapTokenResponse[], moved: MapTokenResponse[]): MapTokenResponse[] {
+    const byId = new Map(existing.map(token => [token.id, token]));
+    return upsertTokens(existing, moved.map(token => {
+        const current = byId.get(token.id);
+        return current ? { ...current, x: token.x, y: token.y, version: token.version } : token;
+    }));
+}
+
 /** A rectangle in fractions of the map (0..1), x1 ≤ x2 and y1 ≤ y2. */
 export interface MapBox {
     x1: number;

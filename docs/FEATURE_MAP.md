@@ -147,8 +147,8 @@ and rolls of a game system; a character stores its template and its values. Myth
 - **Formulas:** calculated fields and rolls can use other fields, e.g. `1d20 + @dex_mod + @prof` or
   `@level * 2`. Clicking a rollable field rolls into the live chat.
 - **Roles:** a template marks which of its fields play common parts, so the rest of the app works
-  with any system: `hp` (token HP bars), `defense` (AC or its equivalent), `initiative` (the roll the
-  initiative tracker uses), `speed`, and a short `summary` line for the GM's party view.
+  with any system: `hp` (shown on the character's tokens), `defense` (AC or its equivalent), `initiative` (the roll the
+  initiative tracker uses), `speed`, `conditions`, and a short `summary` line for the GM's party view.
 - **Versions:** a template has a version; a character keeps working when its template changes, and new
   fields start empty.
 
@@ -159,12 +159,13 @@ and rolls of a game system; a character stores its template and its values. Myth
 | 5.2 | ✅ **5th Edition fantasy preset** | Abilities and modifiers, saves, skills with proficiency and expertise, AC, HP with temporary HP, hit dice, speed, initiative, passive scores, attacks, spell slots and spell list, features, inventory, currency, death saves, conditions, inspiration, rests. Uses game terms and mechanics only (see the note on rights below). A character's template is chosen when it is made, and can be changed. See the details below |
 | 5.3 | ✅ **Click to roll** | Rollable fields roll into the live chat with the roll mode and advantage toggles; damage after an attack; crits double damage dice where the preset says so. The initiative tracker rolls what the sheet says. See the details below |
 | 5.4 | ✅ **Play tracking** | Resources and tracks used and recovered during play, straight on the sheet; rests defined by the template (5e: short and long rest); hit dice and death saves count themselves. See the details below |
-| 5.5 | **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system |
+| 5.5 | ✅ **Token link & party view** | A token uses the `hp` and conditions of its character; the GM's party view shows `defense`, `hp`, `summary` and conditions for every character, whatever the system, with damage, conditions and rests for the whole party. See the details below |
 | 5.6 | **Review of other systems** | Before more presets: study the sheets of popular systems and note what the engine needs (see the list below). Output: a short doc per system and any new field or dice types |
 | 5.7 | **More presets** | Built from 5.6, most likely: Pathfinder 2e, Call of Cthulhu style percentile, Blades in the Dark style action ratings, Powered by the Apocalypse style moves, Fate, Savage Worlds, Daggerheart |
 | 5.8 | **Custom sheet builder** | Copy a preset or start blank; add sections and fields; preview while editing; share a template within a campaign. Built-in help explains each field type by comparing it with the 5e preset ("a *track* is like 5e death saves", "a *resource* is like HP or spell slots") |
 | 5.9 | **Level-up & history** | A change log of the sheet; level-up steps defined by the template where the system has levels |
 | 5.10 | 💡 Sheet sharing, print & export | Read-only share link, print or PDF (with 7.8), export and import templates as JSON |
+| 5.11 | Sheet beside the map | A character's sheet open next to the map on the live page, in a narrow layout (left over from 5.3 and 5.5) |
 
 ### 5.0 Claimable characters: details
 
@@ -552,6 +553,64 @@ Failures from damage at 0 hit points are ticked by hand, and concentration isn't
 
 **Size:** M, one branch: `feature/play-tracking`.
 
+### 5.5 Token link and party view: details
+
+Built on `feature/token-party-view`. A character's hit points and conditions exist once, on its sheet. Its tokens show them and the party view changes them, through the template's
+roles, so nothing here knows 5th Edition.
+
+**One copy.** A token of a character whose template has the role `hp` has no hit points of its own: it shows the sheet's. The same goes for the new role
+`conditions`, separately. Damage on the map is the same request as on the sheet (`POST .../sheet/play`), so hits at the same moment both count and
+temporary hit points go first. Every change of the sheet, however it is made, sends its tokens again to those who may see them. One character on three maps is the same
+everywhere. NPCs and enemies keep working as they did.
+
+```json
+"roles": { "hp": "hp", "defense": "ac", "conditions": { "list": "conditions", "name": "name", "rounds": "rounds" }, ... }
+```
+
+- **`conditions`** names a `LIST` that can be changed in play, its `TEXT` column with the name and, optionally, a `NUMBER` column (`play`) with the rounds left.
+  When the character's turn ends, one round goes from each condition that has rounds, and those without any left are removed from the sheet.
+- **No such role** (Basic has neither): the token keeps its own hit points and conditions, and is edited as before.
+- **Hit points that aren't filled in** on the sheet aren't shown on the token, and it isn't "down".
+
+**Values already on tokens.** V26 copies them to the sheet where it would otherwise lose something: hit points if the sheet has none, and conditions it doesn't name yet. With tokens on several
+maps, the one changed last counts. The token's own columns stay as they are: unused while the sheet has the role, and shown again if the character goes back to a
+template without it. The server refuses to write to them meanwhile (400).
+
+**Who sees what**
+
+| | GM | The character's player | Other players |
+|---|---|---|---|
+| Hit points in numbers, defense, temporary hit points | ✅ | ✅ | ❌ |
+| "Bloodied" (half or less) and "down" (0) | ✅ | ✅ | ✅ on a token they can see |
+| Conditions | ✅ | ✅ | ✅ on a token they can see, if the template makes the list public |
+| Change them | any character | their own | ❌ |
+
+Bloodied and down say something about hit points that the sheet keeps private. That is on purpose, and the only exception: at a table everyone sees who is hurt, and it has been the rule for every
+token since 4.7. It holds only for tokens on the map being shown, and never for hidden ones.
+
+**Party view.** The group "Party" in the left panel of the live page. For the GM every character shows its `defense`, `hp`, `summary` and conditions, with or without a token
+and with or without a map or a live session. Opening one gives damage and healing with the template's words, conditions to add and remove, and a link to the sheet. A player has the same for their own
+character. It loads again at every change of a character.
+
+**What earlier features left to 5.5**
+
+| | |
+|---|---|
+| Damage taken off a token (5.3, 5.4) | **In:** the selected token of a character has the same buttons as its sheet |
+| A rest for the whole party (5.4) | **In,** for the GM: a button per rest in the party view lists what each character gets back; characters can be left out. Every sheet rests by its own template, and one that changed meanwhile isn't touched but shown again |
+| The sheet beside the map (5.3) | **Later (5.11).** The sheet is laid out for a whole window and can hold unsaved edits, so it needs a narrow layout and care when the map changes. Until then the party view opens it in a new tab, where rolls reach the same chat |
+| Damage to several tokens at once | **Later,** with saves for half damage |
+
+**API**
+- `GET /campaigns/{id}/characters/party` → for each character the caller may change: `{characterId, characterName, campaignId, template, summary, defense, hp, conditions, rests}`. Changes go through `.../sheet/play` and `.../sheet/rests`.
+- `PATCH .../tokens/{id}` answers 400 for hit points or conditions that a sheet keeps.
+
+**Data (V26):** version 4 of the 5th Edition template, with the role `conditions`, and the copy described above.
+
+**Tests:** the role's checks, what a token shows from each template, who sees what in answers and events, rounds at the end of a turn, the migration; what the page sends in Vitest.
+
+**Size:** M, one branch: `feature/token-party-view`.
+
 **Systems to review in 5.6** and what each tests in the engine:
 
 | System style | What the engine must handle |
@@ -681,8 +740,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 15. ✅ **4.19 creature sizes**, on `feature/token-sizes`: 5th Edition token sizes, Tiny to Gargantuan.
 16. ✅ **5.1 sheet engine**, on `feature/sheet-engine`.
 17. ✅ **5.2 5th Edition preset** (with choosing a character's template), on `feature/5e-preset`, and
-    **5.3 click to roll**, on `feature/click-to-roll`, and **5.4 play tracking**, on `feature/play-tracking`. Next: 5.5 token link
-    and party view.
+    **5.3 click to roll**, on `feature/click-to-roll`, and **5.4 play tracking**, on `feature/play-tracking`, and
+    **5.5 token link and party view**, on `feature/token-party-view`. Next: 5.6.
 18. **5.6 review of other systems**, then 5.7 more presets and the dice extensions they need, then 5.8 the custom sheet builder.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
 20. **4.9 fog of war, 4.11 token images, 4.12 handouts, 4.13 safety tools, 4.14 chat log**.

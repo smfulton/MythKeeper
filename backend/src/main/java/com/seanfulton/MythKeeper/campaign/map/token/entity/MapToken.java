@@ -19,7 +19,7 @@ import lombok.Setter;
 /**
  * A token on a map. x and y are fractions (0..1) of the map image's width and height, so a grid
  * or a new scale never moves anything. HP is a plain current / max pair and conditions are free
- * names, so nothing is tied to one game system.
+ * names, so nothing is tied to one game system. Both are unused while the character's sheet keeps them.
  */
 @Entity
 @Table(name = "map_token")

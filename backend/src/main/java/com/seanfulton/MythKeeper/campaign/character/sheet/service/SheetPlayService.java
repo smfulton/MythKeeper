@@ -22,6 +22,7 @@ import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetDefinition.Rest;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetPlay;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetPlay.Recovery;
+import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetRoles;
 import com.seanfulton.MythKeeper.campaign.character.sheet.engine.SheetValues;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
@@ -30,6 +31,8 @@ import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -45,6 +48,7 @@ public class SheetPlayService {
     private final PlayerCharacterRepository repository;
     private final SheetTemplateService templates;
     private final SheetService sheets;
+    private final EntityManager entityManager;
 
     @Transactional
     public SheetResponse play(Long characterId, SheetPlayRequest request, CampaignAccess access, User user) {
@@ -149,6 +153,25 @@ public class SheetPlayService {
             }
         }
         return sheets.saveValues(character, values, access.campaign(), user, access.role());
+    }
+
+    /**
+     * The character's turn in a combat has ended: its timed conditions have a round less. The caller has
+     * checked that the user may end the turn. Returns false when the sheet doesn't keep the conditions.
+     */
+    @Transactional
+    public boolean endTurn(PlayerCharacter character, CampaignAccess access, User user) {
+        // It was read before it is locked here, and may have been changed in between.
+        entityManager.refresh(character, LockModeType.PESSIMISTIC_WRITE);
+        Map<String, Object> values = templates.values(character);
+        SheetRoles roles = new SheetRoles(templates.compiled(character.getSheetTemplate()), values);
+        if (!roles.hasConditions()) {
+            return false;
+        }
+        if (roles.endTurn()) {
+            sheets.saveValues(character, values, access.campaign(), user, access.role());
+        }
+        return true;
     }
 
     private static Rest rest(CompiledTemplate template, String key) {

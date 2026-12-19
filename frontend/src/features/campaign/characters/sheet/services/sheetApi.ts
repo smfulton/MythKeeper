@@ -1,4 +1,5 @@
 import { api } from "../../../../../api/client";
+import type { PartyMember } from "../types/party";
 import type {
     SheetPlayAction,
     SheetRecovery,
@@ -11,6 +12,12 @@ import type {
 
 const url = (campaignId: string, characterId: string) =>
     `/v1/campaigns/${campaignId}/characters/${characterId}/sheet`;
+
+/** The characters this user may change: all of them for a GM, their own for a player. */
+export async function getParty(campaignId: string): Promise<PartyMember[]> {
+    const response = await api.get<PartyMember[]>(`/v1/campaigns/${campaignId}/characters/party`);
+    return response.data;
+}
 
 export async function getSheet(campaignId: string, characterId: string): Promise<SheetResponse> {
     const response = await api.get<SheetResponse>(url(campaignId, characterId));
@@ -33,13 +40,16 @@ export async function getSheetTemplates(campaignId: string): Promise<SheetTempla
     return response.data;
 }
 
+/** A sheet, or a member of the party: whose it is, and the template it was shown with. */
+type ShownSheet = Pick<SheetResponse, "campaignId" | "characterId"> & { template: { id: string; version: number } };
+
 /** The template on the page: the server refuses the request when the character has another by now. */
-function shownTemplate({ template }: SheetResponse) {
+function shownTemplate({ template }: ShownSheet) {
     return { templateId: template.id, templateVersion: template.version };
 }
 
 /** The character's player or a GM, with or without a live session. */
-export async function playSheet(sheet: SheetResponse, action: SheetPlayAction): Promise<SheetResponse> {
+export async function playSheet(sheet: ShownSheet, action: SheetPlayAction): Promise<SheetResponse> {
     const response = await api.post<SheetResponse>(
         `${url(sheet.campaignId, sheet.characterId)}/play`,
         { ...shownTemplate(sheet), ...action }
@@ -55,7 +65,7 @@ export async function previewRest(campaignId: string, characterId: string, rest:
 
 /** Gives back what the preview showed, without the ones at the places in skip. */
 export async function takeRest(
-    sheet: SheetResponse,
+    sheet: ShownSheet,
     rest: string,
     shown: SheetRecovery[],
     skip: number[]

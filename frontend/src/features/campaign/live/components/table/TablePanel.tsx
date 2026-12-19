@@ -1,6 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, EyeOff, Lock, MapPinPlus, Plus, Shield, Skull, User, Users } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { BedDouble, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, EyeOff, Lock, MapPinPlus, Plus, Shield, Skull, User, Users } from "lucide-react";
 
+import MemberControls, { MemberNumbers } from "../../../characters/sheet/components/MemberControls";
+import PartyRest from "../../../characters/sheet/components/PartyRest";
+import type { PartyMember } from "../../../characters/sheet/types/party";
+import type { SheetPlayAction } from "../../../characters/sheet/types/sheet";
+import { conditionText, partyRests } from "../../../characters/sheet/utils/party";
 import type { PlayerCharacterResponse } from "../../../characters/types/character";
 import { TOKEN_COLORS, TOKEN_DRAG_TYPE, type MapTokenResponse, type TokenDragData, type TokenKind, type UpdateTokenRequest } from "../../../maps/tokens/token";
 import type { NpcResponse } from "../../../npcs/types/npc";
@@ -11,6 +16,13 @@ import TokenEditor from "./TokenEditor";
 
 interface Props {
     characters: PlayerCharacterResponse[];
+    /** What the sheets say of the characters this user may change. */
+    party: PartyMember[];
+    /** A change of a sheet is on its way. */
+    playing: boolean;
+    /** Changes a character's sheet; tells whether it worked. */
+    onPlay: (member: PartyMember, action: SheetPlayAction) => Promise<boolean>;
+    sheetLink: (characterId: string) => string;
     npcs: NpcResponse[];
     /** Tokens on the map on screen; null when no map is shown. */
     tokens: MapTokenResponse[] | null;
@@ -75,7 +87,7 @@ function Code({ token, kind }: { token?: MapTokenResponse; kind: TokenKind }) {
     );
 }
 
-function Status({ token, isGm }: { token?: MapTokenResponse; isGm: boolean }) {
+function Status({ token, isGm, hpElsewhere }: { token?: MapTokenResponse; isGm: boolean; hpElsewhere: boolean }) {
     if (!token) {
         return null;
     }
@@ -83,7 +95,7 @@ function Status({ token, isGm }: { token?: MapTokenResponse; isGm: boolean }) {
         <span className="flex shrink-0 items-center gap-1 text-[11px] text-zinc-500">
             {token.hidden && <EyeOff size={12} aria-label="Hidden from players" />}
             {token.locked && <Lock size={12} aria-label="Locked" />}
-            {token.hp != null && token.maxHp != null && (isGm || token.kind === "PC") ? (
+            {hpElsewhere ? null : token.hp != null && token.maxHp != null && (isGm || token.kind === "PC") ? (
                 <span className={token.health === "DOWN" ? "text-zinc-400 line-through" : token.health === "BLOODIED" ? "text-red-600" : ""}>
                     {token.hp}/{token.maxHp}
                 </span>
@@ -101,6 +113,11 @@ interface RowProps {
     name: string;
     detail?: string | null;
     token?: MapTokenResponse;
+    /** A character this user may change: what its sheet says, and the controls for it. */
+    member?: PartyMember;
+    sheet?: ReactNode;
+    /** Opens or closes the controls of a character without a token here. */
+    onToggle?: () => void;
     badge?: ReactNode;
     isGm: boolean;
     isOwn: boolean;
@@ -113,8 +130,9 @@ interface RowProps {
     onRemove: (tokenId: string) => void;
 }
 
-function Row({ kind, name, detail, token, badge, isGm, isOwn, selected, placeable, onPick, onPlace, onUpdate, onRemove }: RowProps) {
-    const conditions = token?.conditions ?? [];
+function Row({ kind, name, detail, token, member, sheet, onToggle, badge, isGm, isOwn, selected, placeable, onPick, onPlace, onUpdate, onRemove }: RowProps) {
+    const { conditions: onSheet } = member ?? {};
+    const conditions = onSheet ? onSheet.rows.map(row => conditionText(onSheet, row)) : token?.conditions ?? [];
     return (
         <li>
             <div
@@ -125,22 +143,31 @@ function Row({ kind, name, detail, token, badge, isGm, isOwn, selected, placeabl
                         event.dataTransfer.effectAllowed = "copy";
                     }
                 }}
-                onClick={() => token && onPick(token.id)}
+                onClick={() => token ? onPick(token.id) : onToggle?.()}
                 className={`flex items-center gap-2 rounded px-2 py-1.5 text-sm
-                    ${token ? "cursor-pointer" : ""} ${placeable ? "cursor-grab" : ""}
+                    ${token || onToggle ? "cursor-pointer" : ""} ${placeable ? "cursor-grab" : ""}
                     ${selected ? "bg-indigo-50 ring-1 ring-indigo-300 dark:bg-indigo-950/50 dark:ring-indigo-800" : "hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}
                 title={placeable ? "Drag onto the map, or press Place" : token ? "Show on the map" : undefined}
             >
                 <Code token={token} kind={kind} />
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-zinc-900 dark:text-zinc-100" title={name}>{name}</p>
+                    {member ? (
+                        // Its click is the row's.
+                        <button type="button" aria-expanded={selected} className="block max-w-full truncate text-left text-zinc-900 dark:text-zinc-100" title={name}>{name}</button>
+                    ) : (
+                        <p className="truncate text-zinc-900 dark:text-zinc-100" title={name}>{name}</p>
+                    )}
                     {(detail || conditions.length > 0) && (
                         <p className="truncate text-xs text-zinc-500" title={[detail, ...conditions].filter(Boolean).join(" · ")}>
-                            {conditions.length > 0 ? conditions.join(", ") : detail}
+                            {conditions.length > 0 && !member ? conditions.join(", ") : detail}
                         </p>
                     )}
+                    {member && <MemberNumbers member={member} />}
+                    {member && conditions.length > 0 && (
+                        <p className="break-words text-xs text-amber-700 dark:text-amber-400">{conditions.join(", ")}</p>
+                    )}
                 </div>
-                <Status token={token} isGm={isGm} />
+                <Status token={token} isGm={isGm} hpElsewhere={!!member?.hp} />
                 {badge}
                 {placeable && (
                     <button
@@ -156,14 +183,19 @@ function Row({ kind, name, detail, token, badge, isGm, isOwn, selected, placeabl
             </div>
             {selected && token && (isGm || isOwn || conditions.length > 0) && (
                 <TokenEditor
-                    // Fresh HP fields whenever the token changes.
-                    key={`${token.id}-${token.version}`}
+                    // Fresh HP fields whenever the token changes; those of a sheet follow it by themselves.
+                    key={member?.hp ? token.id : `${token.id}-${token.version}`}
                     token={token}
+                    sheet={sheet}
+                    sheetKeeps={{ hp: !!member?.hp, conditions: !!onSheet }}
                     isGm={isGm}
                     isOwn={isOwn}
                     onUpdate={request => onUpdate(token.id, request)}
                     onRemove={() => onRemove(token.id)}
                 />
+            )}
+            {selected && !token && sheet && (
+                <div className="mx-2 mb-2 rounded-md border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">{sheet}</div>
             )}
         </li>
     );
@@ -244,10 +276,16 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
 /**
  * The left side of the tabletop: the party, NPCs and enemies, with their token codes on the
  * map on screen. Clicking a row finds its token; the GM drags rows onto the map (or presses
- * Place) and edits the selected token here. Collapses to a thin strip.
+ * Place) and edits the selected token here. Characters show what their sheets say, for the GM all
+ * of them and for a player their own, also without a token. Collapses to a thin strip.
  */
 export default function TablePanel(props: Props) {
-    const { characters, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onRemove } = props;
+    const { characters, party, playing, onPlay, sheetLink, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onRemove } = props;
+    /** The character without a token whose controls are open. */
+    const [openId, setOpenId] = useState<string | null>(null);
+    const rests = useMemo(() => partyRests(party), [party]);
+    const [restLabel, setRestLabel] = useState<string | null>(null);
+    const rest = isGm ? rests.find(({ label }) => label === restLabel) : undefined;
 
     if (collapsed) {
         return (
@@ -270,6 +308,7 @@ export default function TablePanel(props: Props) {
 
     const onMap = tokens ?? [];
     const byCharacter = new Map(onMap.filter(t => t.characterId != null).map(t => [t.characterId!, t]));
+    const memberOf = new Map(party.map(member => [member.characterId, member]));
     const byNpc = new Map(onMap.filter(t => t.npcId != null).map(t => [t.npcId!, t]));
     const enemies = onMap.filter(t => t.kind === "ENEMY");
     // Players also see NPC tokens of NPCs they don't have in their list (a GM-only NPC revealed on the map).
@@ -299,10 +338,28 @@ export default function TablePanel(props: Props) {
 
             <div className="min-h-0 flex-1 overflow-y-auto p-2">
                 {initiative}
-                <Group id="players" title="Players" icon={<Users size={14} />} count={characters.length} tone="text-sky-500">
+                <Group id="players" title="Party" icon={<Users size={14} />} count={characters.length} tone="text-sky-500">
                     {characters.length === 0 && <Empty>No characters in this campaign yet.</Empty>}
+                    {isGm && rests.length > 0 && (
+                        <li className="flex flex-wrap gap-1 px-2 pb-1">
+                            {rests.map(({ label }) => (
+                                <button
+                                    key={label}
+                                    type="button"
+                                    aria-expanded={rest?.label === label}
+                                    title={`${label} for the party`}
+                                    onClick={() => setRestLabel(current => current === label ? null : label)}
+                                    className="flex items-center gap-1 rounded border border-zinc-300 px-1.5 py-0.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                                >
+                                    <BedDouble size={12} /> {label}
+                                </button>
+                            ))}
+                        </li>
+                    )}
+                    {rest && <li><PartyRest key={rest.label} choice={rest} onClose={() => setRestLabel(null)} /></li>}
                     {characters.map(character => {
                         const token = byCharacter.get(character.id);
+                        const member = memberOf.get(character.id);
                         const isOwn = character.ownerUsername === myUsername;
                         return (
                             <Row
@@ -310,11 +367,20 @@ export default function TablePanel(props: Props) {
                                 {...shared}
                                 kind="PC"
                                 name={character.name}
-                                detail={[character.ownerDisplayName ?? "Unclaimed", [character.race, character.className].filter(Boolean).join(" "), `Level ${character.level}`]
-                                    .filter(Boolean).join(" · ")}
+                                detail={[character.ownerDisplayName ?? "Unclaimed", character.summary].filter(Boolean).join(" · ")}
                                 token={token}
+                                member={member}
+                                sheet={member && (
+                                    <MemberControls
+                                        member={member}
+                                        busy={playing}
+                                        onPlay={action => onPlay(member, action)}
+                                        sheetLink={sheetLink(character.id)}
+                                    />
+                                )}
+                                onToggle={member && (() => setOpenId(current => current === character.id ? null : character.id))}
                                 isOwn={isOwn}
-                                selected={!!token && selected.has(token.id)}
+                                selected={token ? selected.has(token.id) : openId === character.id}
                                 placeable={canPlace && !token ? { kind: "PC", characterId: character.id } : undefined}
                                 badge={isOwn
                                     ? <span title="Your character"><User size={14} className="text-sky-500" aria-label="Your character" /></span>
