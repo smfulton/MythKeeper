@@ -19,6 +19,7 @@ import CampaignLocations from "../locations/components/CampaignLocations";
 import CampaignHandouts from "../handouts/components/CampaignHandouts";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
+import CampaignSchedule from "../schedule/components/CampaignSchedule";
 import XCardNotice from "../safety/components/XCardNotice";
 import CampaignQuests from "../quests/components/CampaignQuests";
 import CampaignSearch from "../search/components/CampaignSearch";
@@ -209,7 +210,7 @@ export default function CampaignWorkspace() {
         }
 
         const confirmed = window.confirm(
-            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions, quests, NPCs and locations and cannot be undone.`
+            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions, schedule, quests, NPCs and locations and cannot be undone.`
         );
 
         if (!confirmed) {
@@ -374,6 +375,12 @@ export default function CampaignWorkspace() {
             <div className="grid gap-6 xl:grid-cols-3">
 
                 <div className="space-y-6 xl:col-span-2">
+                    <CampaignSchedule
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        myUsername={user?.username ?? ""}
+                        refreshKey={live.scheduleVersion + memberVersion}
+                    />
                     <CampaignCharacters
                         campaignId={campaign.id}
                         canManage={canManage}

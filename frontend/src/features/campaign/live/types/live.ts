@@ -125,8 +125,9 @@ export interface LiveEvent {
      * (deleted, just hidden from players, or now in the fog). CHARACTERS_CHANGED carries nothing: load them again.
      * HANDOUTS_CHANGED and HANDOUT_SHOWN carry handoutId: load the handouts again, and open the shown one.
      * SAFETY_CHANGED carries nothing: load the lines and veils again. X_CARD (GMs only) carries tapId.
+     * SCHEDULE_CHANGED carries nothing: load the planned sessions and polls again.
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "CHARACTERS_CHANGED" | "HANDOUTS_CHANGED" | "HANDOUT_SHOWN" | "SAFETY_CHANGED" | "X_CARD" | "PING" | "VIEW" | "MEASURE";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "CHARACTERS_CHANGED" | "HANDOUTS_CHANGED" | "HANDOUT_SHOWN" | "SAFETY_CHANGED" | "SCHEDULE_CHANGED" | "X_CARD" | "PING" | "VIEW" | "MEASURE";
     campaignId: string;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;

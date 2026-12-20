@@ -332,6 +332,9 @@ export default function LiveSessionPage() {
             }
         } else if (event.type === "SAFETY_CHANGED") {
             setSafetyVersion(version => version + 1);
+        } else if (event.type === "SCHEDULE_CHANGED") {
+            // The schedule is on the campaign page only.
+            return;
         } else if (event.type === "X_CARD") {
             if (event.campaignId === campaignId && event.tapId) {
                 setXCard(event.tapId);
