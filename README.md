@@ -72,6 +72,7 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Fog of war: the GM reveals and hides areas with a rectangle or a brush
 - Token pictures for characters, NPCs and enemies
 - Handouts: a picture or text the GM shows to everyone or to chosen players; they keep it in a list
+- Safety tools: lines and veils for the whole table, and an X-card that tells the GM "someone tapped it" and nobody who
 - See [docs/LIVE_TABLETOP_PLAN.md](docs/LIVE_TABLETOP_PLAN.md)
 
 ### Coming later _(planned)_

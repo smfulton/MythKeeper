@@ -84,7 +84,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.10 | **Drawing & text on the map** | Freehand, shapes and text; GM-only or shared; clear all |
 | 4.11 | ✅ **Custom token images** | Built on `feature/token-images`. A character or NPC has one picture that all its tokens show; enemies get one on the map, alone or as a group. The code stays on a label in the group's colour. See the details below |
 | 4.12 | ✅ **Handouts** | Built on `feature/handouts`. The GM shows a picture, a text or both to everyone or to chosen players; it opens on their live page and stays in their handouts list. See the details below |
-| 4.13 | **Safety tools** | Lines and veils set in session zero (shown to the table), and an anonymous X-card button in the live view that only tells the GM "someone tapped it" |
+| 4.13 | ✅ **Safety tools** | Built on `feature/safety-tools`. Lines and veils that the whole table reads and adds to, and an anonymous X-card on the live page that only tells the GMs "someone tapped it". See the details below |
 | 4.14 | ✅ **Session chat log & recap** | Built on `feature/session-chat-log`. Read a past live session's chat and rolls from its session log entry; draft the summary from its `/pubnote` lines. See the details below |
 | 4.2 | (moved to 6.2) | Encounters and monsters are part of the compendium phase |
 | 4.4 | 💡 AI helpers | Draft an NPC, a tavern, a session recap or loot with an LLM, always as a draft the GM edits |
@@ -207,6 +207,30 @@ Built on `feature/handouts`. A letter, a wanted poster, a riddle: the **Handouts
 - **Data (V29):** `handout` and `handout_reader` (the chosen players).
 - **Tests:** over HTTP, who may make, show and read them, every way above in which a player could learn of one, the events, and when files go; on the page, who has it in words and what
   counts as new.
+
+### 4.13 Safety tools: details
+
+Built on `feature/safety-tools`. Two buttons on the live page, the **X** (X-card) and the shield (lines and veils), and the Lines and veils panel on the campaign page.
+
+- **Lines and veils:** a line is never part of the game; a veil may happen, but off-screen. Every member reads the same list, also between sessions, and every member may
+  add to it (up to 200 characters each, 100 in all). Changes show at once. Only GMs change and delete them.
+- **Nobody learns who added one**, the GM included. The author and the time aren't stored, the list is in alphabetical order, and players can't change or delete
+  one, not even the one who added it: an exception for them would give them away. The form says all this.
+- **X-card:** the X opens a small window that explains it; a second press taps it (so a slip doesn't). Every GM then gets a notice over whatever they have open, on the live page and on the campaign
+  page: someone tapped the X-card; pause, and don't ask who or why. It needs a running session, like the live view itself.
+- **No tap is lost:** it waits for a GM who is offline or loads the page again, until one of them closes it. If another comes in meanwhile, that one stays.
+- **Who tapped stays secret:**
+  - The code that handles a tap is given the campaign, not the person, so it can't pass them on.
+  - The GMs get an event with a random id and nothing else, all of them, also a GM who tapped. The answer to the tap is the same for everyone.
+  - Only that random id is stored, until it is closed: no name, time or count, and nothing in the chat log or recap.
+  - There is **no rate limit**: one per person would be a record of who tapped, and one per table would tell the next person that someone else just did.
+  - Server logs hold nothing about it. The debug line for an expired sign-in no longer names the page. Keep it that way: an access log (also a proxy's, X.14) with user names or
+    addresses must leave out `/live/x-card` and `/safety`.
+- **Players aren't told that it was tapped.** The GM decides what to say. The tapper's window just closes, so a shared screen shows nothing.
+- **What it can't hide:** with a single player the GM can guess, and the window says so. A GM who shares their screen shows the notice.
+- **Not part of it:** ready-made lists of topics, other cards (pause, rewind), and accepting the list: that is session zero (7.9), which can show `/safety` as it is.
+- **Data (V30):** `safety_topic`, and `x_card_tap` on `live_session`.
+- **Tests:** over HTTP, that the event, the answer, the database, the log and what players load are the same whoever taps; that a tap waits for a GM; and who may do what with lines and veils.
 
 ### 4.14 Session chat log & recap: details
 
@@ -851,7 +875,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
     d10 pools after it, if wanted and allowed.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
 20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`, and **4.9 fog of war**, on `feature/fog-of-war`, and
-    **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`. Then **4.13 safety tools**.
+    **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
+    **4.13 safety tools**, on `feature/safety-tools`.
 21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
