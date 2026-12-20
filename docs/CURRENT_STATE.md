@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-19 · branch `feature/token-images`_
+_Last reviewed: 2026-12-19 · branch `feature/scheduling`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -35,11 +35,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Token pictures (one per character or NPC, shown on all its tokens and on its card; enemies get theirs on the map, alone or together; a player can load only those of tokens they may see) | ✅ Working (the round picture on the cards and in the live page's left panel) |
 | Handouts (a picture, a text or both that the GM shows to everyone or to chosen players; opens on their live page and stays in their list; can be taken back) | ✅ Working (the live page's **Handouts** button and the campaign's Handouts panel) |
 | Safety tools (lines and veils everyone reads and may add to; an X-card on the live page that tells the GMs only "someone tapped it") | ✅ Working (the live page's **X** and shield buttons and the campaign's Lines and veils panel) |
+| Schedule (planned sessions in each reader's own time zone, who is coming, polls for a date, a calendar file) | ✅ Working (the campaign's Schedule panel, and Next Sessions on the dashboard) |
 | Creature sizes (Tiny to Gargantuan on characters, NPCs and enemies; their tokens start with it; the GM resizes a token and puts it back) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 570 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 191 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 588 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 200 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -68,6 +69,7 @@ com.seanfulton.MythKeeper
 │   └── map/         Map images (upload, list, image, rename, delete)
 │   └── handout/     Handouts and who was shown them
 │   └── safety/      Lines, veils and the X-card (who did it is never passed in, stored or logged)
+│   └── schedule/    Planned sessions, answers, polls for a date and the .ics file
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
     └── storage/     StorageService (local disk under app.storage.dir), ImageInspector, file clean-up after commit
 ```
@@ -108,6 +110,8 @@ the action rules:
 | Add, edit, show, take back, delete handouts; see who has one | ✅ | ✅ | ❌ |
 | See lines and veils and add one (nobody can find out who did); tap the X-card | ✅ | ✅ | ✅ |
 | Change and delete lines and veils; see that the X-card was tapped | ✅ | ✅ | ❌ |
+| See the schedule, answer for oneself, get the calendar file | ✅ | ✅ | ✅ |
+| Plan, change and cancel sessions; start, change, delete and decide polls | ✅ | ✅ | ❌ |
 | Edit a character or its sheet | ✅ any | ✅ any | ✅ own only |
 | See a character's whole sheet | ✅ any | ✅ any | ✅ own and unclaimed ones; of others only the profile and the fields the template marks public |
 | See hit points in numbers on a character's token, and its line in the party view | ✅ any | ✅ any | ✅ own only; of others "bloodied" or "down", and conditions the sheet makes public, on visible tokens of the shown map |
@@ -179,7 +183,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PUT | `/users/me` | `{displayName}` → the updated user. The username can't be changed |
 | PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Every other device is signed out (their refresh tokens are revoked; their access tokens run out within 15 minutes). The cookie, if sent, keeps this device signed in |
 | GET | `/campaigns/{id}/search?q=` | 2–100 characters, up to 30 results `{kind, id, title, detail, snippet, visibility}`. Full-text (English stemming) or plain-text match, every word must match; exact and prefix title matches rank first. Players never search GM-only items or GM notes |
-| GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests, charactersToPick}`. `charactersToPick` lists campaigns `{campaignId, campaignName}` where the user has no character and could claim one. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
+| GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests, charactersToPick, nextSessions, pollsToAnswer}`. `nextSessions`: at most 5 planned sessions, soonest first, with the caller's own `answer`. `pollsToAnswer`: polls with a date still to come that the caller hasn't answered. `charactersToPick` lists campaigns `{campaignId, campaignName}` where the user has no character and could claim one. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
 | POST | `/campaigns` | Create; the creator becomes OWNER |
@@ -258,6 +262,17 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/campaigns/{id}/safety` | Any member → **201**; `{kind, text}` (≤200). Already there, or 100 of them → 409. Who added it isn't stored |
 | PUT | `/campaigns/{id}/safety/{sid}` | OWNER/DM; `{kind, text}` |
 | DELETE | `/campaigns/{id}/safety/{sid}` | OWNER/DM → **204** |
+| GET | `/campaigns/{id}/schedule` | Member. `{sessions: [{id, title, startsAt, durationMinutes, place, notes, answers}], polls: [{id, title, durationMinutes, place, notes, options: [{id, startsAt, answers}]}]}`: sessions that aren't over, soonest first. `answers` has every member: `[{username, displayName, answer: YES\|MAYBE\|NO\|null}]`. Times are UTC instants |
+| POST | `/campaigns/{id}/schedule/sessions` | OWNER/DM → **201**; `{title, startsAt, durationMinutes, place?, notes?}`. Not in the future or over two years ahead → 400; 20 planned → 409 |
+| PUT | `/campaigns/{id}/schedule/sessions/{sid}` | OWNER/DM; as for POST. Another `startsAt` clears all answers |
+| DELETE | `/campaigns/{id}/schedule/sessions/{sid}` | OWNER/DM → **204** |
+| PUT | `/campaigns/{id}/schedule/sessions/{sid}/answer` | Any member, for themself; `{answer, startsAt}`, null takes it back. `startsAt` isn't the session's any more → 409 |
+| GET | `/campaigns/{id}/schedule/sessions/{sid}/calendar` | Member. The session as `text/calendar` |
+| POST | `/campaigns/{id}/schedule/polls` | OWNER/DM → **201**; `{title, dates, durationMinutes, place?, notes?}`, 2 to 20 dates. 5 open polls → 409 |
+| PUT | `/campaigns/{id}/schedule/polls/{pid}` | OWNER/DM; as for POST. Dates that stay keep their votes |
+| DELETE | `/campaigns/{id}/schedule/polls/{pid}` | OWNER/DM → **204** |
+| PUT | `/campaigns/{id}/schedule/polls/{pid}/options/{oid}/vote` | Any member, for themself; `{answer}`, null takes it back. A date that has passed → 409 |
+| POST | `/campaigns/{id}/schedule/polls/{pid}/options/{oid}/pick` | OWNER/DM → **201**, the planned session, with the votes for that date as answers. The poll is deleted |
 | POST | `/campaigns/{id}/live/x-card` | Any member → **204**, always the same; no session running → 409. Sends X_CARD to the GMs. No rate limit on purpose |
 | DELETE | `/campaigns/{id}/live/x-card/{tapId}` | OWNER/DM → **204**: seen, not shown again on the next load. A newer tap stays |
 | GET | `/campaigns/{id}/live` | Member. `{session, messages, xCardTap}` (`xCardTap`: the last X-card tap no GM has closed; always null for players): the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
@@ -320,7 +335,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (`{id}` is the public id; everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|FOG_CHANGED|HANDOUTS_CHANGED|HANDOUT_SHOWN|SAFETY_CHANGED|X_CARD|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, fog?, handoutId?, tapId?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?, gmOnly?}`` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|FOG_CHANGED|HANDOUTS_CHANGED|HANDOUT_SHOWN|SAFETY_CHANGED|SCHEDULE_CHANGED|X_CARD|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, fog?, handoutId?, tapId?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?, gmOnly?}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 
@@ -350,6 +365,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V28 | `token_image`, `player_character`, `npc`, `map_token` | Pictures of tokens: public_id, campaign, storage_key, content_type, size_bytes, released_at (when the last enemy with it went; deleted a day later). + image_id on the other three (SET NULL; map_token's for enemies only) |
 | V29 | `handout`, `handout_reader` | handout: public_id, campaign_id, title, body, image_id ⚷ (public, new with every picture), image_key, image_type, image_bytes, shown_to_all_at (set while everyone has it), created_at. handout_reader: a chosen player, shown_at; cascades with the handout and with the campaign membership |
 | V30 | `safety_topic`, `live_session` | safety_topic: public_id, campaign_id, kind (LINE / VEIL), text; one of each kind and text. Deliberately no author and no time. + live_session.x_card_tap: a random id for the last tap of the X-card that no GM closed yet |
+| V31 | `scheduled_session`, `scheduled_session_answer`, `schedule_poll`, `schedule_poll_option`, `schedule_poll_vote` | scheduled_session: public_id, campaign_id, title, starts_at and ends_at (TIMESTAMPTZ), place, notes, revision (for the calendar file). schedule_poll: the same with duration_minutes, and its dates in schedule_poll_option. Answers and votes: YES / MAYBE / NO, one per member; they cascade with the campaign membership |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |
 | V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |
