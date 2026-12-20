@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +51,7 @@ import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
+import com.seanfulton.MythKeeper.campaign.safety.service.XCardService;
 import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
 import com.seanfulton.MythKeeper.campaign.session.repository.GameSessionRepository;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
@@ -112,7 +114,8 @@ class LiveSessionServiceTest {
             }
         });
         service = new LiveSessionService(sessionRepository, messageRepository, gameSessionRepository,
-                memberRepository, characterRepository, npcRepository, mapRepository, maxRoller, JsonMapper.builder().build(), events, entityManager);
+                memberRepository, characterRepository, npcRepository, mapRepository, maxRoller, JsonMapper.builder().build(), events, entityManager,
+                mock(XCardService.class));
 
         gm = user(1L, "gwen");
         dm = user(2L, "dorian");

@@ -34,11 +34,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Fog of war (per map, off until a GM turns it on; the GM reveals and hides with a rectangle or a brush; tokens in the fog, their turns and what a GM points at there are kept on the server, but the map picture is only covered in the player's browser) | ✅ Working (the live page's **Fog of war** button) |
 | Token pictures (one per character or NPC, shown on all its tokens and on its card; enemies get theirs on the map, alone or together; a player can load only those of tokens they may see) | ✅ Working (the round picture on the cards and in the live page's left panel) |
 | Handouts (a picture, a text or both that the GM shows to everyone or to chosen players; opens on their live page and stays in their list; can be taken back) | ✅ Working (the live page's **Handouts** button and the campaign's Handouts panel) |
+| Safety tools (lines and veils everyone reads and may add to; an X-card on the live page that tells the GMs only "someone tapped it") | ✅ Working (the live page's **X** and shield buttons and the campaign's Lines and veils panel) |
 | Creature sizes (Tiny to Gargantuan on characters, NPCs and enemies; their tokens start with it; the GM resizes a token and puts it back) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 557 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 187 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 570 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 191 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -66,6 +67,7 @@ com.seanfulton.MythKeeper
 │       └── sheet/   Sheets: engine/ (Formula, CompiledTemplate, SheetValues; no database), templates, the sheet API
 │   └── map/         Map images (upload, list, image, rename, delete)
 │   └── handout/     Handouts and who was shown them
+│   └── safety/      Lines, veils and the X-card (who did it is never passed in, stored or logged)
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
     └── storage/     StorageService (local disk under app.storage.dir), ImageInspector, file clean-up after commit
 ```
@@ -104,6 +106,8 @@ the action rules:
 | Add, edit, delete quests | ✅ | ✅ | ❌ |
 | See a handout and its picture | ✅ any | ✅ any | ✅ only those they were shown (others read as 404) |
 | Add, edit, show, take back, delete handouts; see who has one | ✅ | ✅ | ❌ |
+| See lines and veils and add one (nobody can find out who did); tap the X-card | ✅ | ✅ | ✅ |
+| Change and delete lines and veils; see that the X-card was tapped | ✅ | ✅ | ❌ |
 | Edit a character or its sheet | ✅ any | ✅ any | ✅ own only |
 | See a character's whole sheet | ✅ any | ✅ any | ✅ own and unclaimed ones; of others only the profile and the fields the template marks public |
 | See hit points in numbers on a character's token, and its line in the party view | ✅ any | ✅ any | ✅ own only; of others "bloodied" or "down", and conditions the sheet makes public, on visible tokens of the shown map |
@@ -250,7 +254,13 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | GET | `/campaigns/{id}/maps/{mid}/image` | As above. The picture, `nosniff`, cached privately for 7 days. Always the whole picture, also under fog of war: the player's page covers the hidden parts. Fetch it with the token as a blob |
 | PUT | `/campaigns/{id}/maps/{mid}` | OWNER/DM; `{name, locationId}` (null clears the location) |
 | DELETE | `/campaigns/{id}/maps/{mid}` | OWNER/DM → **204**; if it is the shown map, it is taken down for everyone first (MAP_CHANGED); the file is deleted after the commit |
-| GET | `/campaigns/{id}/live` | Member. `{session, messages}`: the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
+| GET | `/campaigns/{id}/safety` | Member. The lines and veils `[{id, kind: LINE\|VEIL, text}]`, the same for everyone: lines first, then by the alphabet |
+| POST | `/campaigns/{id}/safety` | Any member → **201**; `{kind, text}` (≤200). Already there, or 100 of them → 409. Who added it isn't stored |
+| PUT | `/campaigns/{id}/safety/{sid}` | OWNER/DM; `{kind, text}` |
+| DELETE | `/campaigns/{id}/safety/{sid}` | OWNER/DM → **204** |
+| POST | `/campaigns/{id}/live/x-card` | Any member → **204**, always the same; no session running → 409. Sends X_CARD to the GMs. No rate limit on purpose |
+| DELETE | `/campaigns/{id}/live/x-card/{tapId}` | OWNER/DM → **204**: seen, not shown again on the next load. A newer tap stays |
+| GET | `/campaigns/{id}/live` | Member. `{session, messages, xCardTap}` (`xCardTap`: the last X-card tap no GM has closed; always null for players): the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
 | POST | `/campaigns/{id}/live` | OWNER/DM → **201**; `{gameSessionId?, title?}`. Continues that session log entry, or creates the next numbered one. Already running → 409; a GM-only entry → 400 |
 | POST | `/campaigns/{id}/live/end` | OWNER/DM → **204** |
 | POST | `/campaigns/{id}/live/messages` | Member → **201**; `{text, speakAs?}` (≤2000). `speakAs` is `{kind: USER\|CHARACTER\|NPC, id}`: your own character, or (OWNER/DM) an NPC; else 403. Not running → 409. See the command table below |
@@ -310,7 +320,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (`{id}` is the public id; everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|FOG_CHANGED|HANDOUTS_CHANGED|HANDOUT_SHOWN|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, fog?, handoutId?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?, gmOnly?}`` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|FOG_CHANGED|HANDOUTS_CHANGED|HANDOUT_SHOWN|SAFETY_CHANGED|X_CARD|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, fog?, handoutId?, tapId?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?, gmOnly?}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 
@@ -339,6 +349,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V27 | `campaign_map` | + fog_enabled (false), fog_revealed (bitmap of the revealed cells, 512 along the longer side; NULL = nothing), fog_version |
 | V28 | `token_image`, `player_character`, `npc`, `map_token` | Pictures of tokens: public_id, campaign, storage_key, content_type, size_bytes, released_at (when the last enemy with it went; deleted a day later). + image_id on the other three (SET NULL; map_token's for enemies only) |
 | V29 | `handout`, `handout_reader` | handout: public_id, campaign_id, title, body, image_id ⚷ (public, new with every picture), image_key, image_type, image_bytes, shown_to_all_at (set while everyone has it), created_at. handout_reader: a chosen player, shown_at; cascades with the handout and with the campaign membership |
+| V30 | `safety_topic`, `live_session` | safety_topic: public_id, campaign_id, kind (LINE / VEIL), text; one of each kind and text. Deliberately no author and no time. + live_session.x_card_tap: a random id for the last tap of the X-card that no GM closed yet |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |
 | V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |
