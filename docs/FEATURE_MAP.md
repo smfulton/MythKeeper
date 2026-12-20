@@ -83,7 +83,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.9 | ✅ **Fog of war** | Built on `feature/fog-of-war`. The GM reveals and hides areas by hand; players see only revealed areas. What is in the fog stays on the server, except the picture itself, which is only covered in the browser. See the details below |
 | 4.10 | **Drawing & text on the map** | Freehand, shapes and text; GM-only or shared; clear all |
 | 4.11 | ✅ **Custom token images** | Built on `feature/token-images`. A character or NPC has one picture that all its tokens show; enemies get one on the map, alone or as a group. The code stays on a label in the group's colour. See the details below |
-| 4.12 | **Handouts** | The GM shows an image or text to everyone or to chosen players during a session; kept in a handouts list afterwards |
+| 4.12 | ✅ **Handouts** | Built on `feature/handouts`. The GM shows a picture, a text or both to everyone or to chosen players; it opens on their live page and stays in their handouts list. See the details below |
 | 4.13 | **Safety tools** | Lines and veils set in session zero (shown to the table), and an anonymous X-card button in the live view that only tells the GM "someone tapped it" |
 | 4.14 | ✅ **Session chat log & recap** | Built on `feature/session-chat-log`. Read a past live session's chat and rolls from its session log entry; draft the summary from its `/pubnote` lines. See the details below |
 | 4.2 | (moved to 6.2) | Encounters and monsters are part of the compendium phase |
@@ -185,6 +185,28 @@ cross beside it to take it away.
 - **Data (V28):** `token_image`, and an `image_id` on `player_character`, `npc` and `map_token` (enemies only).
 - **Tests:** over HTTP, who may set and load one, every way above in which a player could learn of one, the events, and when files go; on the page, the size
   it is sent in, the shared loading and the enemies of one name.
+
+### 4.12 Handouts: details
+
+Built on `feature/handouts`. A letter, a wanted poster, a riddle: the **Handouts** button at the top of the live page, and the Handouts panel on the campaign page.
+
+- **What one is:** a title with a text (up to 10,000 characters), a picture, or both. GMs (owner and DMs) make, change and delete them, also between sessions.
+- **Who has it:** nobody at first. A GM then shows it to **everyone** (also players who join later) or to **chosen players**, can change that at any time, and can take it back.
+  It opens by itself on the live page of the players who are new to it. **Show again** opens it for all who have it. It never opens for other GMs.
+- **Afterwards** it stays in the players' handouts, newest first, on both pages. Ones they haven't opened are marked "New"; which those are is remembered in their
+  browser, not on the server.
+- **Changes** reach those who have it at once. One that is taken back or deleted closes on their screen and is gone from the list. They have seen it, of course, and
+  their browser may keep the picture for a while.
+- **Secrets:** a handout a player doesn't have answers exactly like one that doesn't exist, its picture too, and nothing is sent to them when it is made, changed, shown to
+  someone else or deleted. One who has it learns whether everyone does, but not who else. When it was made is for GMs only.
+- **Leaving:** a player who leaves the campaign loses the ones they were chosen for, and doesn't get them back by joining again.
+- **Pictures:** the page makes them at most 2560 pixels long before sending, so handwriting stays readable (press the picture for its real size), and where and when a photo was taken
+  is left out. The server takes PNG, JPEG or WebP of at most 15 MB and 4096 × 4096, by their bytes. A new picture gets a new id; the old file is deleted with the change, the
+  handout or the campaign.
+- **Not part of it:** formatted text, several pictures in one handout, folders, search, and telling players who are elsewhere (that is 7.2).
+- **Data (V29):** `handout` and `handout_reader` (the chosen players).
+- **Tests:** over HTTP, who may make, show and read them, every way above in which a player could learn of one, the events, and when files go; on the page, who has it in words and what
+  counts as new.
 
 ### 4.14 Session chat log & recap: details
 
@@ -829,7 +851,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
     d10 pools after it, if wanted and allowed.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
 20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`, and **4.9 fog of war**, on `feature/fog-of-war`, and
-    **4.11 token images**, on `feature/token-images`. Then **4.12 handouts, 4.13 safety tools**.
+    **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`. Then **4.13 safety tools**.
 21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 

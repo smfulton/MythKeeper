@@ -107,7 +107,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiError> handleTooLarge(MaxUploadSizeExceededException exception) {
-        return error(HttpStatus.CONTENT_TOO_LARGE, "That file is too large (maps can be at most 15 MB)");
+        return error(HttpStatus.CONTENT_TOO_LARGE, "That file is too large (at most 15 MB)");
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)

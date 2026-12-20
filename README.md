@@ -71,7 +71,7 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Square grid fitted to the map, snapping, ruler and area shapes (circle, cone, line, cube) the table sees
 - Fog of war: the GM reveals and hides areas with a rectangle or a brush
 - Token pictures for characters, NPCs and enemies
-- Handouts _(planned)_
+- Handouts: a picture or text the GM shows to everyone or to chosen players; they keep it in a list
 - See [docs/LIVE_TABLETOP_PLAN.md](docs/LIVE_TABLETOP_PLAN.md)
 
 ### Coming later _(planned)_

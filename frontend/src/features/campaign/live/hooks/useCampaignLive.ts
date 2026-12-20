@@ -13,6 +13,8 @@ export interface CampaignLive {
     entriesVersion: number;
     /** Changes when an open chat log should load again: a session started or ended, or the connection was lost. */
     chatVersion: number;
+    /** Changes when the handouts should load again. */
+    handoutsVersion: number;
 }
 
 /**
@@ -24,6 +26,7 @@ export function useCampaignLive(campaignId: string, enabled: boolean): CampaignL
     const [messages, setMessages] = useState<LiveMessageResponse[]>([]);
     const [entriesVersion, setEntriesVersion] = useState(0);
     const [chatVersion, setChatVersion] = useState(0);
+    const [handoutsVersion, setHandoutsVersion] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -45,6 +48,7 @@ export function useCampaignLive(campaignId: string, enabled: boolean): CampaignL
         setMessages([]);
         setEntriesVersion(version => version + 1);
         setChatVersion(version => version + 1);
+        setHandoutsVersion(version => version + 1);
     }
 
     function handleEvent(event: LiveEvent) {
@@ -55,6 +59,8 @@ export function useCampaignLive(campaignId: string, enabled: boolean): CampaignL
         if (event.type === "STARTED" || event.type === "ENDED") {
             setSession(event.type === "STARTED" ? event.session ?? null : null);
             reload();
+        } else if (event.type === "HANDOUTS_CHANGED" || event.type === "HANDOUT_SHOWN") {
+            setHandoutsVersion(version => version + 1);
         } else if (event.type === "MESSAGE" && event.message) {
             const message = event.message;
             setMessages(current => [...current, message]);
@@ -67,5 +73,5 @@ export function useCampaignLive(campaignId: string, enabled: boolean): CampaignL
     // Also on the first connect: something may have happened between loading the page and listening.
     useLiveSocket(campaignId, handleEvent, reload, enabled);
 
-    return { session, messages, entriesVersion, chatVersion };
+    return { session, messages, entriesVersion, chatVersion, handoutsVersion };
 }

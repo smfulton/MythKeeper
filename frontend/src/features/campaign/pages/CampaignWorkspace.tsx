@@ -16,6 +16,7 @@ import CampaignCharacters from "../characters/components/CampaignCharacters";
 import CampaignSessions from "../sessions/components/CampaignSessions";
 import CampaignNpcs from "../npcs/components/CampaignNpcs";
 import CampaignLocations from "../locations/components/CampaignLocations";
+import CampaignHandouts from "../handouts/components/CampaignHandouts";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignQuests from "../quests/components/CampaignQuests";
 import CampaignSearch from "../search/components/CampaignSearch";
@@ -401,6 +402,12 @@ export default function CampaignWorkspace() {
                         refreshKey={npcVersion}
                         onChanged={() => setLocationVersion(version => version + 1)}
                         focus={focusFor("LOCATION")}
+                    />
+                    <CampaignHandouts
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        myUsername={user?.username ?? ""}
+                        refreshKey={live.handoutsVersion}
                     />
                     {canManage && (
                         <CampaignMaps campaignId={campaign.id} refreshKey={locationVersion} />
