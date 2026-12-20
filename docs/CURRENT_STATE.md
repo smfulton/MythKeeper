@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-19 · branch `feature/scheduling`_
+_Last reviewed: 2026-12-19 · branch `feature/notifications`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -36,11 +36,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Handouts (a picture, a text or both that the GM shows to everyone or to chosen players; opens on their live page and stays in their list; can be taken back) | ✅ Working (the live page's **Handouts** button and the campaign's Handouts panel) |
 | Safety tools (lines and veils everyone reads and may add to; an X-card on the live page that tells the GMs only "someone tapped it") | ✅ Working (the live page's **X** and shield buttons and the campaign's Lines and veils panel) |
 | Schedule (planned sessions in each reader's own time zone, who is coming, polls for a date, a calendar file) | ✅ Working (the campaign's Schedule panel, and Next Sessions on the dashboard) |
+| Notifications (session reminders, schedule changes, handouts, mentions, your turn, new members; each person chooses which, and by email if the server has a mail server and they confirmed their address) | ✅ Working (the bell on every page, and Settings). Email was only tried with a fake mail server |
 | Creature sizes (Tiny to Gargantuan on characters, NPCs and enemies; their tokens start with it; the GM resizes a token and puts it back) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 588 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 200 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 615 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, notifications and their emails, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 206 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -62,7 +63,8 @@ controller → service → repository → entity layers:
 ```
 com.seanfulton.MythKeeper
 ├── auth/        AuthController, AuthService, JwtService, JwtAuthenticationFilter
-├── user/        UserController (/me), UserService, User entity
+├── user/        UserController (/me), UserService, EmailConfirmationService, User entity
+├── notification/ The bell's list, what each person wants to hear about, reminders and emails (listens to campaign/event)
 ├── campaign/    Campaign, CampaignMember, CampaignInvite + controllers/services
 │   └── character/   PlayerCharacter CRUD, claiming and its settings (nested under a campaign)
 │       └── sheet/   Sheets: engine/ (Formula, CompiledTemplate, SheetValues; no database), templates, the sheet API
@@ -71,6 +73,7 @@ com.seanfulton.MythKeeper
 │   └── safety/      Lines, veils and the X-card (who did it is never passed in, stored or logged)
 │   └── schedule/    Planned sessions, answers, polls for a date and the .ics file
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
+    └── mail/        Mailer: plain-text email over SMTP; off until configured
     └── storage/     StorageService (local disk under app.storage.dir), ImageInspector, file clean-up after commit
 ```
 
@@ -149,6 +152,7 @@ src/
 └── features/
     ├── auth/                Login, Register pages + authService
     ├── users/               Dashboard (live stats) and Settings pages + userService (/me, /me/summary, /me/characters, profile, password)
+    ├── notifications/       NotificationBell (in the header), NotificationSettingsSection (in Settings), useNotifications (its own connection)
     ├── characters/          MyCharacters page (/characters)
     └── campaign/
         ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (/c/:campaignId/:slug)
@@ -180,10 +184,16 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/auth/refresh` | Uses the cookie → a new `{token, user, expiresIn}`, and rotates the cookie. 401 when the sign-in has expired or was revoked. Reusing a rotated token after 30 s signs that sign-in out (theft); within 30 s it just returns a token (two tabs) |
 | POST | `/auth/logout` | Revokes the cookie's sign-in and clears the cookie → **204** |
 | GET | `/users/me` | Current user |
-| PUT | `/users/me` | `{displayName}` → the updated user. The username can't be changed |
+| PUT | `/users/me` | `{displayName, timeZone?}` → the updated user. `timeZone`: an IANA name for times in emails; left out stays, `""` clears. The username can't be changed |
 | PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Every other device is signed out (their refresh tokens are revoked; their access tokens run out within 15 minutes). The cookie, if sent, keeps this device signed in |
 | GET | `/campaigns/{id}/search?q=` | 2–100 characters, up to 30 results `{kind, id, title, detail, snippet, visibility}`. Full-text (English stemming) or plain-text match, every word must match; exact and prefix title matches rank first. Players never search GM-only items or GM notes |
 | GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests, charactersToPick, nextSessions, pollsToAnswer}`. `nextSessions`: at most 5 planned sessions, soonest first, with the caller's own `answer`. `pollsToAnswer`: polls with a date still to come that the caller hasn't answered. `charactersToPick` lists campaigns `{campaignId, campaignName}` where the user has no character and could claim one. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
+| GET | `/users/me/notifications` | `{unread, notifications: [{id, kind, campaignId, campaignName, createdAt, read, title, startsAt, who, text, sessionId}]}`, the newest 100, newest first, only those the caller may still see |
+| POST | `/users/me/notifications/read` | `{ids}` → the list. Ids that aren't the caller's own are ignored |
+| GET | `/users/me/notification-settings` | `{emailAvailable, email, emailConfirmed, levels}`; `levels`: OFF / APP / EMAIL for REMINDERS, SCHEDULE, HANDOUTS, MENTIONS, TURNS and MEMBERS |
+| PUT | `/users/me/notification-settings` | `{levels}` with those to change. EMAIL without a confirmed address → 409 |
+| POST | `/users/me/email-code` | `{timeZone?}` → **204**; emails a code to the caller's address. Once a minute and 5 a day → 429; already confirmed, or no mail server → 409 |
+| POST | `/users/me/email-code/confirm` | `{code}` → the notification settings. Wrong, over 30 minutes old or after 5 wrong tries → 400 |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
 | POST | `/campaigns` | Create; the creator becomes OWNER |
@@ -334,7 +344,8 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 **WebSocket.** STOMP over a plain WebSocket at `ws://<host>:8080/ws` (`VITE_WS_URL` overrides the
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (`{id}` is the public id; everyone; subscribing needs membership) and `/user/queue/live` (GM-only
-and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
+and private messages, sent only to the users allowed to read them). `/user/queue/notifications` only says that the
+user's notifications changed. Clients can't SEND; posting goes
 through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|FOG_CHANGED|HANDOUTS_CHANGED|HANDOUT_SHOWN|SAFETY_CHANGED|SCHEDULE_CHANGED|X_CARD|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, fog?, handoutId?, tapId?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?, gmOnly?}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
@@ -365,6 +376,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V28 | `token_image`, `player_character`, `npc`, `map_token` | Pictures of tokens: public_id, campaign, storage_key, content_type, size_bytes, released_at (when the last enemy with it went; deleted a day later). + image_id on the other three (SET NULL; map_token's for enemies only) |
 | V29 | `handout`, `handout_reader` | handout: public_id, campaign_id, title, body, image_id ⚷ (public, new with every picture), image_key, image_type, image_bytes, shown_to_all_at (set while everyone has it), created_at. handout_reader: a chosen player, shown_at; cascades with the handout and with the campaign membership |
 | V30 | `safety_topic`, `live_session` | safety_topic: public_id, campaign_id, kind (LINE / VEIL), text; one of each kind and text. Deliberately no author and no time. + live_session.x_card_tap: a random id for the last tap of the X-card that no GM closed yet |
+| V32 | `notification`, `notification_preference`, `email_code`, `app_user`, `scheduled_session` | notification: public_id, campaign_id and user_id (cascades with the membership), kind, created_at, read_at, what it points at (all cascade; no text, except title and start of a cancelled session), email_due_at, emailed_at, email_attempts. notification_preference: only what differs from the default. email_code: hash, expiry, tries and how many were sent. + app_user.time_zone, email_confirmed_at; scheduled_session.remind_at (NULL = done) |
 | V31 | `scheduled_session`, `scheduled_session_answer`, `schedule_poll`, `schedule_poll_option`, `schedule_poll_vote` | scheduled_session: public_id, campaign_id, title, starts_at and ends_at (TIMESTAMPTZ), place, notes, revision (for the calendar file). schedule_poll: the same with duration_minutes, and its dates in schedule_poll_option. Answers and votes: YES / MAYBE / NO, one per member; they cascade with the campaign membership |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |

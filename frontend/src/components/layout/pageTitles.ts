@@ -37,7 +37,7 @@ const ROUTES: { pattern: RegExp; meta: PageMeta }[] = [
     },
     {
         pattern: /^\/settings\/?$/,
-        meta: { title: "Settings", subtitle: "Your profile, password and appearance" }
+        meta: { title: "Settings", subtitle: "Your profile, notifications, password and appearance" }
     }
 ];
 

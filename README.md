@@ -81,10 +81,15 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Polls: offer several dates, see which suit whom, and pick one
 - Add a session to your calendar (`.ics`); the next ones are on the dashboard
 
+### Notifications
+
+- A bell on every page: session reminders, changes to the schedule, handouts, `@mentions` and whispers, your turn, new members
+- Everyone chooses what they hear about, and whether by email too (if the server has a mail server)
+
 ### Coming later _(planned)_
 
 - Character sheets for any game system: presets (5th Edition fantasy first, more after a review of popular systems) and a custom sheet builder, with click-to-roll
-- Notifications, party loot and player journals
+- Party loot and player journals
 
 ---
 
@@ -228,6 +233,11 @@ property names. The app won't start without `JWT_SECRET`.
 | `APP_AUTH_REFRESH_TOKEN_DAYS` | `30` | Optional; how long a sign-in lasts without being used |
 | `APP_AUTH_COOKIE_SECURE` | `true` | Optional. The refresh cookie is `Secure` by default, so production must be HTTPS (browsers accept it on `http://localhost`) |
 | `APP_AUTH_COOKIE_SAME_SITE` | `Lax` | Optional. Use `None` only if the frontend and API are on different sites |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` | `smtp.example.com`, `587` | Optional; your email provider's SMTP server. Without it and `APP_MAIL_FROM` no email is sent |
+| `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | | Optional; the password is secret |
+| `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED` | `true` | Use it with port 587, so that nothing is sent unencrypted |
+| `APP_MAIL_FROM` | `MythKeeper <table@example.com>` | Optional; the sender of emails |
+| `APP_FRONTEND_URL` | `https://mythkeeper.example.com` | Where the web app is, for links in emails |
 
 The API sends its own security headers (CSP, `Referrer-Policy`, `nosniff`, no framing, and HSTS over
 HTTPS). Whatever serves the built frontend has to set them for its pages.

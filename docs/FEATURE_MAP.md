@@ -783,7 +783,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | # | Feature | Notes |
 |---|---|---|
 | 7.1 | ✅ **Scheduling** | Next session date and time (time zones), availability polls, RSVP, calendar export (`.ics`), shown on the dashboard. See the details below |
-| 7.2 | **Notifications** | In-app notification list and optional email: session reminders, invites, new handouts, mentions in chat, "your turn" |
+| 7.2 | ✅ **Notifications** | In-app notification list and optional email: session reminders, schedule changes, new handouts, mentions in chat, "your turn", new members. See the details below |
 | 7.3 | **Party loot & inventory** | Shared treasure and items, who carries what, split coins |
 | 7.4 | **XP & milestones** | Award XP or milestone levels to the party or one player, with history |
 | 7.5 | **Player journals** | Each player's own notes between sessions: private, or shared with the table |
@@ -800,7 +800,7 @@ Built on `feature/scheduling`. The Schedule panel at the top of the campaign pag
 - **Planned sessions:** GMs plan a title, a start, a length (15 minutes to 24 hours), and if they like a place (an address, or a link, which can then be clicked) and notes. Up to 20 at a time, at most two
   years ahead. Every member sees them all. One stays until it is over; after that the API no longer finds it. What was played belongs in the session log, which this doesn't touch.
 - **Time zones:** the server stores and sends instants (UTC). Each browser shows them, and takes what a GM types, in its own time zone, and the page names that zone. Nothing about a
-  person's zone is stored; 7.2 needs it for emails ("at 7 PM your time") and has to add it to the account.
+  person's zone was stored; 7.2 added it to the account, for emails only.
 - **Who is coming:** Coming, Maybe or Can't come; choosing the same one again takes it back. Everyone answers for themself, GMs too, and everyone sees all answers and who hasn't given one.
 - **Moving the start clears the answers**, since nobody has said yes to the new date; the form warns first. Another length, title or place keeps them. An answer says which date it is for, so one
   from a page that still shows the old date is refused (409) instead of counting for the new one.
@@ -811,22 +811,56 @@ Built on `feature/scheduling`. The Schedule panel at the top of the campaign pag
 - **Dashboard:** the next 5 sessions over all campaigns with my own answer, and a notice for each poll with a date I haven't answered.
 - **Up to date:** every change sends SCHEDULE_CHANGED to the table. It carries nothing; the page loads the schedule again.
 - **Leaving:** a member's answers and votes belong to the membership in the database, so they go with it, and someone who comes back is asked again. Deleting the campaign deletes its schedule.
-- **For 7.2:** reminders can read `scheduled_session.starts_at` and who answered; "planned", "moved" and "cancelled" each have one place in `ScheduledSessionService`, and picking a date is in `SchedulePollService`.
+- **Used by 7.2:** "planned", "moved" and "cancelled" each have one place in `ScheduledSessionService`, and picking a date is in `SchedulePollService`.
 - **Not part of it:** repeating sessions, a calendar address to subscribe to (it would need a secret link), and a comment with an answer.
 - **Data (V31):** `scheduled_session`, `scheduled_session_answer`, `schedule_poll`, `schedule_poll_option` and `schedule_poll_vote`.
 - **Tests:** over HTTP, who may do what, strangers and other campaigns, dates, limits, answers when the date moves, polls, leaving and deleting, the calendar file and the dashboard; on the page, times in several zones and
   over a clock change.
+
+### 7.2 Notifications: details
+
+Built on `feature/notifications`, with the email service (X.12). The bell at the top of every page, and Notifications in Settings.
+
+- **What there is:** a session reminder; a session planned, moved or cancelled, and a new poll; a handout shown to me; an @mention or whisper in the live chat; my turn in combat; and, for GMs, someone
+  who joined with an invite code. Nobody is told what they did themself.
+- **Invites:** a code isn't addressed to anyone, so there is nobody to notify of one. What makes sense today is the other end, "Pip joined". An invite sent to a person is 8.8.
+- **Secrets:** a notification is stored as a pointer (this handout, this chat line), without text. What it says is read from there each time, by the same rules as the thing itself (`NotificationReader`).
+  A handout that is taken back, a GM-only chat line after a DM became a player, a session log entry that was made GM-only, a hidden token's turn: no longer shown, not counted, not emailed.
+  The rows go with the thing, the membership and the campaign (foreign keys).
+- **Safety tools make none**, on purpose: its time and order could point at who it was.
+- **Mentions:** `@` and a username, display name, character name or first word of one, also in quotes; `@gm` is all GMs. Only people who may read the line are told, and the writer doesn't learn who wasn't.
+- **Your turn** lasts as long as the turn: it goes when the turn moves on, the token is hidden or the map is put away.
+- **Reminders** come a day before the start, or an hour before if the session is planned later than that; not to those who said they can't come. When one is due is stored with the session (`remind_at`) and cleared
+  in the same transaction that makes the reminders, so a restart neither loses nor repeats one. Moving a session sets it again and removes what was said about the old date. One that is missed
+  until after the start is dropped.
+- **Made after the commit**, one at a time (`NotificationQueue`), so a notification can't hold up or undo what someone did. If the server dies within that moment, that one is lost (never a reminder).
+- **The bell** has its own connection to `/user/queue/notifications`, which only says "changed"; the list is then loaded again. On the live page, what that page shows anyway counts as read.
+  At most the newest 100 are kept, for 60 days.
+- **Choices:** per person and kind: off, in the app (the default), or also by email. They hold for all campaigns.
+- **Email:**
+  - Off until the server has a mail server and a sender (README). Any provider works, over SMTP. Nothing was tried with a real one yet.
+  - Opt-in twice: the address has to be confirmed with a code (anyone can register with any address), and then each kind is ticked.
+  - Only about what is still unread after 5 minutes, and at most one every 10 minutes, with everything that is due in it. Rights and choices are looked up again just before. It is marked as sent
+    first, so a crash can lose an email but not send it twice. If the mail server refuses, it is tried 3 times.
+  - An email can't be taken back, so it never holds a handout's title or a word of the chat, only that there is something to read.
+  - Times are in the time zone of the account, which is new in Settings. Confirming the address fills in the browser's if there is none. Without one, emails say UTC.
+- **For later:** 8.1 and 8.2 can use `Mailer`, and 8.2 `EmailConfirmationService`; **whatever lets a user change their address must clear `email_confirmed_at`**. A new kind of notification needs a
+  `NotificationKind`, a case in `NotificationReader` that proves the reader may see it, and an event.
+- **Not part of it:** browser push, muting one campaign, choosing when the reminder comes, unsubscribing without signing in, names offered while typing `@`, and limits on how often someone can mention others (X.15).
+- **Data (V32):** `notification`, `notification_preference`, `email_code`, `time_zone` and `email_confirmed_at` on `app_user`, `remind_at` on `scheduled_session`.
+- **Tests:** over HTTP with a clock that can be set and a fake mail server: who hears of what and who doesn't, every way above in which access ends, reminders when a session moves, and the email rules; on the page, the texts,
+  links and what the live page counts as read.
 
 ## Phase 8: Accounts & community
 
 | # | Feature | Notes |
 |---|---|---|
 | 8.1 | **Password reset by email** | Needs an email service (X.12). Signed, short-lived reset links |
-| 8.2 | **Email verification & change email** | Verify on sign-up and on change; required before sending invites by email |
+| 8.2 | 🟡 **Email verification & change email** | Verify on sign-up and on change; required before sending invites by email. Done in 7.2: confirming the address with a code, before the first notification email |
 | 8.3 | 🟡 **Sign out everywhere & sessions** | A password change now signs out other devices (X.7). Still to do: a list of signed-in devices and a "sign out everywhere" button |
 | 8.4 | **Sign in with Google / Discord** | OAuth on top of username and password |
 | 8.5 | 💡 Two-factor sign-in | Authenticator app codes |
-| 8.6 | **Profile** | Avatar (3.2), pronouns, time zone (used by 7.1) |
+| 8.6 | **Profile** | Avatar (3.2), pronouns. The time zone is done (7.2) |
 | 8.7 | **Delete my account & download my data** | Required by privacy law in many places; decide what happens to campaigns the user owns (transfer or delete) |
 | 8.8 | **Invite by email or link** | Besides codes; a join link that works after sign-up |
 | 8.9 | **Onboarding** | A first-run guide: create or join a campaign, make a character, try `/roll` |
@@ -847,7 +881,7 @@ Built on `feature/scheduling`. The Schedule panel at the top of the campaign pag
 | X.9 | Shared UI kit: use `ui/Button`, `ui/Input` and `ui/Card` consistently (many inline-styled inputs today) | Medium |
 | X.10 | End-to-end browser tests (Playwright) for sign-in, campaign, live session and tabletop flows | Medium |
 | X.11 | Object storage (S3-compatible) for images, image thumbnails and compression, per-campaign storage quotas | Medium (after M2 of 4.7) |
-| X.12 | Email service (transactional email for 8.1, 8.2, 7.2) | Medium |
+| X.12 | 🟡 Email service (transactional email for 8.1, 8.2, 7.2): plain text over SMTP, off until configured (7.2). Still to do: choose a provider and try it, HTML emails, bounces | Medium |
 | X.13 | Observability: structured logs, metrics, error tracking for backend and frontend, health dashboard | Medium |
 | X.14 | Deployment: HTTPS, domain, production profile, database backups and a tested restore | High before real users |
 | X.15 | Rate limiting on chat, rolls, pings and uploads | Medium |
@@ -901,8 +935,8 @@ Built on `feature/scheduling`. The Schedule panel at the top of the campaign pag
 20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`, and **4.9 fog of war**, on `feature/fog-of-war`, and
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
-21. ✅ **7.1 scheduling**, on `feature/scheduling`.
-    Next: **7.2 notifications** (with X.12 email), then the rest of Phase 7.
+21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`.
+    Next: **7.3 party loot and inventory**, then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features
