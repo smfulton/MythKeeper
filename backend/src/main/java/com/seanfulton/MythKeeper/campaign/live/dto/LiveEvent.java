@@ -16,6 +16,8 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
  * FOG_CHANGED carries the map's new fog of war.
  * HANDOUTS_CHANGED and HANDOUT_SHOWN carry only the handout's id: the page loads its handouts again. They go
  * only to the players who have it, or just lost it, and HANDOUTS_CHANGED to the GMs.
+ * SAFETY_CHANGED carries nothing: the page loads the lines and veils again.
+ * X_CARD goes only to the GMs and carries a random id for this tap: nothing may say who tapped, or when.
  * PING, VIEW and MEASURE carry a signal (a point on a map, not stored).
  * Table events go to /topic/campaigns/{id}/live, everything else to each allowed user's /user/queue/live.
  */
@@ -31,35 +33,40 @@ public record LiveEvent(
         LiveSignal signal,
         CombatResponse combat,
         MapFog fog,
-        String handoutId
+        String handoutId,
+        String tapId
 ) {
 
     public LiveEvent(Type type, String campaignId, LiveSessionResponse session, LiveMessageResponse message) {
-        this(type, campaignId, session, message, null, null, null, null, null, null, null);
+        this(type, campaignId, session, message, null, null, null, null, null, null, null, null);
     }
 
     public static LiveEvent tokens(Type type, String campaignId, String mapId, List<MapTokenResponse> tokens) {
-        return new LiveEvent(type, campaignId, null, null, mapId, tokens, null, null, null, null, null);
+        return new LiveEvent(type, campaignId, null, null, mapId, tokens, null, null, null, null, null, null);
     }
 
     public static LiveEvent removed(String campaignId, String mapId, List<String> ids) {
-        return new LiveEvent(Type.TOKEN_REMOVED, campaignId, null, null, mapId, null, ids, null, null, null, null);
+        return new LiveEvent(Type.TOKEN_REMOVED, campaignId, null, null, mapId, null, ids, null, null, null, null, null);
     }
 
     public static LiveEvent signal(Type type, String campaignId, LiveSignal signal) {
-        return new LiveEvent(type, campaignId, null, null, signal.mapId(), null, null, signal, null, null, null);
+        return new LiveEvent(type, campaignId, null, null, signal.mapId(), null, null, signal, null, null, null, null);
     }
 
     public static LiveEvent combat(String campaignId, CombatResponse combat) {
-        return new LiveEvent(Type.COMBAT_CHANGED, campaignId, null, null, combat.mapId(), null, null, null, combat, null, null);
+        return new LiveEvent(Type.COMBAT_CHANGED, campaignId, null, null, combat.mapId(), null, null, null, combat, null, null, null);
     }
 
     public static LiveEvent fog(String campaignId, String mapId, MapFog fog) {
-        return new LiveEvent(Type.FOG_CHANGED, campaignId, null, null, mapId, null, null, null, null, fog, null);
+        return new LiveEvent(Type.FOG_CHANGED, campaignId, null, null, mapId, null, null, null, null, fog, null, null);
     }
 
     public static LiveEvent handout(Type type, String campaignId, String handoutId) {
-        return new LiveEvent(type, campaignId, null, null, null, null, null, null, null, null, handoutId);
+        return new LiveEvent(type, campaignId, null, null, null, null, null, null, null, null, handoutId, null);
+    }
+
+    public static LiveEvent xCard(String campaignId, String tapId) {
+        return new LiveEvent(Type.X_CARD, campaignId, null, null, null, null, null, null, null, null, null, tapId);
     }
 
     public enum Type {
@@ -81,6 +88,10 @@ public record LiveEvent(
         HANDOUTS_CHANGED,
         /** A GM shows this reader a handout: open it. */
         HANDOUT_SHOWN,
+        /** A line or veil was added, changed or deleted. */
+        SAFETY_CHANGED,
+        /** Someone tapped the X-card (to the GMs only). */
+        X_CARD,
         PING,
         VIEW,
         /** Someone measured a distance or an area. */

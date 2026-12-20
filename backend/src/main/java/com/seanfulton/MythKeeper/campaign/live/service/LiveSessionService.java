@@ -45,6 +45,7 @@ import com.seanfulton.MythKeeper.campaign.live.entity.SpeakerKind;
 import com.seanfulton.MythKeeper.campaign.live.repository.LiveMessageRepository;
 import com.seanfulton.MythKeeper.campaign.live.repository.LiveSessionRepository;
 import com.seanfulton.MythKeeper.campaign.map.dto.MapGrid;
+import com.seanfulton.MythKeeper.campaign.safety.service.XCardService;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
@@ -113,6 +114,8 @@ public class LiveSessionService {
 
     private final EntityManager entityManager;
 
+    private final XCardService xCardService;
+
     public LiveStateResponse getState(CampaignAccess access, User user) {
         return sessionRepository.findByCampaignAndEndedAtIsNull(access.campaign())
                 .map(session -> {
@@ -123,9 +126,9 @@ public class LiveSessionService {
                             .stream()
                             .map(this::toResponse)
                             .toList();
-                    return new LiveStateResponse(toResponse(session), messages);
+                    return new LiveStateResponse(toResponse(session), messages, xCardService.openTap(access).orElse(null));
                 })
-                .orElse(new LiveStateResponse(null, List.of()));
+                .orElse(new LiveStateResponse(null, List.of(), null));
     }
 
     /**
@@ -237,7 +240,7 @@ public class LiveSessionService {
         publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.STARTED, campaign.getPublicId(), response, null)));
         LiveMessage started = system(session, name(user) + " started the live session.");
 
-        return new LiveStateResponse(response, List.of(toResponse(started)));
+        return new LiveStateResponse(response, List.of(toResponse(started)), null);
     }
 
     @Transactional

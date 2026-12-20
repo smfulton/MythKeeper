@@ -53,19 +53,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 && authHeader.startsWith(BEARER_PREFIX)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-            authenticate(authHeader.substring(BEARER_PREFIX.length()), request);
+            authenticate(authHeader.substring(BEARER_PREFIX.length()));
         }
 
         filterChain.doFilter(request, response);
     }
 
-    private void authenticate(String token, HttpServletRequest request) {
+    private void authenticate(String token) {
         String username;
 
         try {
             username = jwtService.extractUsername(token);
         } catch (JwtException | IllegalArgumentException ex) {
-            log.debug("Rejected JWT on {}: {}", request.getRequestURI(), ex.getMessage());
+            // Not which page: with the time, it could give away who tapped the X-card.
+            log.debug("Rejected JWT: {}", ex.getMessage());
             return;
         }
 
