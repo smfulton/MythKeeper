@@ -47,7 +47,7 @@ export default function Dialog({ title, note, onClose, holdsForm = false, classN
                 }
             }}
             className={`m-auto max-h-[90vh] w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl
-                outline-none backdrop:bg-black/70 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 ${className}`}
+                outline-none backdrop:bg-black/70 dark:scheme-dark dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 ${className}`}
         >
             {/* Fills the dialog, so that only a click outside reaches the dialog itself. */}
             <div className="flex max-h-[calc(90vh-2px)] flex-col">

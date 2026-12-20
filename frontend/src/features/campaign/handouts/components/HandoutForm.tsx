@@ -52,7 +52,7 @@ export default function HandoutForm({ campaignId, handout, onSaved, onCancel }: 
             const blob = await shrinkPicture(file, HANDOUT_PICTURE_SIZE);
             setChosen({ blob, url: URL.createObjectURL(blob) });
         } catch (err) {
-            setError(getErrorMessage(err, "That picture could not be read."));
+            setError(err instanceof Error ? err.message : "That picture could not be read.");
         }
     }
 

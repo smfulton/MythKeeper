@@ -317,7 +317,7 @@ These are planned in the [feature map](FEATURE_MAP.md):
 | ✅ Fog of war (done; revealed by hand, and the picture itself is only covered in the browser) | 4.9 |
 | Drawing and text on the map | 4.10 |
 | ✅ Custom token images (done; custom colours were left out) | 4.11 |
-| Handouts | 4.12 |
+| ✅ Handouts (done) | 4.12 |
 | Safety tools (lines and veils, X-card) | 4.13 |
 | ✅ Past session chat log and recap (done) | 4.14 |
 | ✅ HP and conditions linked to character sheets (any system, through the sheet's roles; done) | 5.5 |

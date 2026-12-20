@@ -33,11 +33,12 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Party view (the live page's left panel: defense, hit points, summary and conditions of every character for the GM, of their own for a player, from the sheets of any system; damage, healing, conditions and a rest for the whole party) and tokens that show their character's sheet | ✅ Working |
 | Fog of war (per map, off until a GM turns it on; the GM reveals and hides with a rectangle or a brush; tokens in the fog, their turns and what a GM points at there are kept on the server, but the map picture is only covered in the player's browser) | ✅ Working (the live page's **Fog of war** button) |
 | Token pictures (one per character or NPC, shown on all its tokens and on its card; enemies get theirs on the map, alone or together; a player can load only those of tokens they may see) | ✅ Working (the round picture on the cards and in the live page's left panel) |
+| Handouts (a picture, a text or both that the GM shows to everyone or to chosen players; opens on their live page and stays in their list; can be taken back) | ✅ Working (the live page's **Handouts** button and the campaign's Handouts panel) |
 | Creature sizes (Tiny to Gargantuan on characters, NPCs and enemies; their tokens start with it; the GM resizes a token and puts it back) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 542 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 181 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 557 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, simultaneous-claim, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 187 frontend unit tests (Vitest) for the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -64,6 +65,7 @@ com.seanfulton.MythKeeper
 │   └── character/   PlayerCharacter CRUD, claiming and its settings (nested under a campaign)
 │       └── sheet/   Sheets: engine/ (Formula, CompiledTemplate, SheetValues; no database), templates, the sheet API
 │   └── map/         Map images (upload, list, image, rename, delete)
+│   └── handout/     Handouts and who was shown them
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
     └── storage/     StorageService (local disk under app.storage.dir), ImageInspector, file clean-up after commit
 ```
@@ -100,6 +102,8 @@ the action rules:
 | See PUBLIC quests | ✅ | ✅ | ✅ (a GM-only quest giver or location is left out) |
 | See GM_ONLY quests and quest GM notes | ✅ | ✅ | ❌ (GM_ONLY reads as 404) |
 | Add, edit, delete quests | ✅ | ✅ | ❌ |
+| See a handout and its picture | ✅ any | ✅ any | ✅ only those they were shown (others read as 404) |
+| Add, edit, show, take back, delete handouts; see who has one | ✅ | ✅ | ❌ |
 | Edit a character or its sheet | ✅ any | ✅ any | ✅ own only |
 | See a character's whole sheet | ✅ any | ✅ any | ✅ own and unclaimed ones; of others only the profile and the fields the template marks public |
 | See hit points in numbers on a character's token, and its line in the party view | ✅ any | ✅ any | ✅ own only; of others "bloodied" or "down", and conditions the sheet makes public, on visible tokens of the shown map |
@@ -232,6 +236,14 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | GET | `/campaigns/{id}/quests/{qid}` | A GM_ONLY quest → 404 for players |
 | PUT | `/campaigns/{id}/quests/{qid}` | OWNER/DM; null status/visibility keeps the value; `giverNpcId`/`locationId` always applied (null clears) |
 | DELETE | `/campaigns/{id}/quests/{qid}` | OWNER/DM → **204** |
+| GET | `/campaigns/{id}/handouts` | OWNER/DM: all, newest first. Players: those they were shown, the latest first. `{id, campaignId, title, body, imageId, everyone, shownAt, shownTo, createdAt}`; `shownTo` (`[{username, displayName}]`) and `createdAt` are null for players |
+| POST | `/campaigns/{id}/handouts` | OWNER/DM → **201**; multipart `title` (≤100), `body?` (≤10,000), `file?` (PNG, JPEG or WebP, at most 15 MB and 4096 × 4096). Neither text nor picture → 400. No player has it yet |
+| GET | `/campaigns/{id}/handouts/{hid}` | One a player wasn't shown → 404 |
+| GET | `/campaigns/{id}/handouts/{hid}/image/{imageId}` | Its picture, cached privately for 7 days; who may read the handout, else 404 |
+| PUT | `/campaigns/{id}/handouts/{hid}` | OWNER/DM; multipart as for POST. `file` replaces the picture, `removeImage=true` takes it away, neither keeps it |
+| PUT | `/campaigns/{id}/handouts/{hid}/readers` | OWNER/DM; `{everyone, usernames?}`: who has it from now on; not everyone and no names takes it back. Someone who isn't a player here → 400. Opens it (HANDOUT_SHOWN) for those who are new |
+| POST | `/campaigns/{id}/handouts/{hid}/show-again` | OWNER/DM → **204**; HANDOUT_SHOWN to all players who have it; nobody → 409 |
+| DELETE | `/campaigns/{id}/handouts/{hid}` | OWNER/DM → **204** |
 | GET | `/campaigns/{id}/maps` | OWNER/DM: every map, by name. Players get `[]` (they see only the map shown live) |
 | POST | `/campaigns/{id}/maps` | OWNER/DM → **201**; multipart `file` (PNG, JPEG or WebP by its bytes; ≤15 MB → else **413**; ≤8192 × 8192), optional `name` (default: the file name) and `locationId` (same campaign, else 400) |
 | GET | `/campaigns/{id}/maps/{mid}` | OWNER/DM; players only while it is the shown map of the running live session, else 404 |
@@ -298,7 +310,7 @@ dice: [{value, kept}]}]}]}`) for drawing; `rollTotal` is set only when there is 
 client's default). The CONNECT frame carries `Authorization: Bearer <jwt>`. Clients only listen:
 `/topic/campaigns/{id}/live` (`{id}` is the public id; everyone; subscribing needs membership) and `/user/queue/live` (GM-only
 and private messages, sent only to the users allowed to read them). Clients can't SEND; posting goes
-through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|FOG_CHANGED|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, fog?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?, gmOnly?}`` go out after the
+through REST. Events `{type: STARTED|ENDED|MESSAGE|MAP_CHANGED|TOKEN_ADDED|TOKEN_MOVED|TOKEN_UPDATED|TOKEN_REMOVED|COMBAT_CHANGED|FOG_CHANGED|HANDOUTS_CHANGED|HANDOUT_SHOWN|PING|VIEW|MEASURE, campaignId, session?, message?, mapId?, tokens?, removedTokenIds?, combat?, fog?, handoutId?, signal?}` (`signal`: `{mapId, x, y, zoom?, username, name, shape?, toX?, toY?, gmOnly?}`` go out after the
 transaction commits. The in-memory broker suits one server; several servers would need a relay
 (for example RabbitMQ).
 
@@ -326,6 +338,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V26 | `sheet_template`, `player_character` | Version 4 of `fifth-edition`: the role `conditions`. Hit points and conditions that only a character's token had were copied to its 5th Edition sheet; map_token's own hp, max_hp and conditions stay, unused while the sheet has those roles |
 | V27 | `campaign_map` | + fog_enabled (false), fog_revealed (bitmap of the revealed cells, 512 along the longer side; NULL = nothing), fog_version |
 | V28 | `token_image`, `player_character`, `npc`, `map_token` | Pictures of tokens: public_id, campaign, storage_key, content_type, size_bytes, released_at (when the last enemy with it went; deleted a day later). + image_id on the other three (SET NULL; map_token's for enemies only) |
+| V29 | `handout`, `handout_reader` | handout: public_id, campaign_id, title, body, image_id ⚷ (public, new with every picture), image_key, image_type, image_bytes, shown_to_all_at (set while everyone has it), created_at. handout_reader: a chosen player, shown_at; cascades with the handout and with the campaign membership |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
 | V20 | `campaign_map` | + grid_cell (NULL = no grid), grid_offset_x / y, grid_visible, grid_snap, grid_distance (5), grid_unit (ft), grid_diagonals (EQUAL) |
 | V19 | `map_token`, `campaign_map`, `campaign` | + map_token.initiative; campaign_map.combat_round (0 = none), turn_token_id (SET NULL); campaign.initiative_enabled (true) |
