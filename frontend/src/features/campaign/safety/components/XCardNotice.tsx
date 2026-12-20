@@ -13,6 +13,13 @@ interface Props {
 /** Tells a GM that someone tapped the X-card. Stays until they close it. */
 export default function XCardNotice({ campaignId, tapId, onClose }: Props) {
     const ref = useRef<HTMLDivElement>(null);
+    const button = useRef<HTMLButtonElement>(null);
+
+    function close() {
+        // If this fails, it comes back with the next load: better twice than never.
+        closeXCard(campaignId, tapId).catch(() => {});
+        onClose();
+    }
 
     // A popover, so that it is also seen over an open dialog.
     useEffect(() => {
@@ -20,6 +27,20 @@ export default function XCardNotice({ campaignId, tapId, onClose }: Props) {
         notice?.showPopover();
         return () => notice?.hidePopover();
     }, []);
+
+    // While a dialog is open, the browser gives it every click, also one on this button.
+    useEffect(() => {
+        function onClick(event: MouseEvent) {
+            const box = button.current?.getBoundingClientRect();
+            const dialog = event.target instanceof HTMLDialogElement;
+            if (dialog && box && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom) {
+                event.stopPropagation();
+                close();
+            }
+        }
+        document.addEventListener("click", onClick, true);
+        return () => document.removeEventListener("click", onClick, true);
+    });
 
     return (
         <div
@@ -38,12 +59,9 @@ export default function XCardNotice({ campaignId, tapId, onClose }: Props) {
                     </p>
                 </div>
                 <button
+                    ref={button}
                     type="button"
-                    onClick={() => {
-                        // If this fails, it comes back with the next load: better twice than never.
-                        closeXCard(campaignId, tapId).catch(() => {});
-                        onClose();
-                    }}
+                    onClick={close}
                     className="rounded-md bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-500"
                 >
                     Got it

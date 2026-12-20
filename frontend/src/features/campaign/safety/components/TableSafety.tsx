@@ -68,7 +68,7 @@ function XCard({ campaignId, canManage, onClose }: { campaignId: string; canMana
         <div className="space-y-4 text-sm text-zinc-700 dark:text-zinc-300">
             <p>
                 Is something in the game not okay for you? Tap the card, and the GM will pause and skip or change it.
-                You don't have to explain.
+                You don't have to explain. This window closes once the GM has been told.
             </p>
             <p>
                 {canManage
