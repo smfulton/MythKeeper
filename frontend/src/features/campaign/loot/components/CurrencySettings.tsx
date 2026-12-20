@@ -64,7 +64,7 @@ export default function CurrencySettings({ campaignId, data, loot }: Props) {
                     ))}
                 </ul>
             )}
-            <form onSubmit={add} className="flex gap-2">
+            <form onSubmit={add} className="flex flex-wrap gap-2">
                 <input value={names} onChange={e => setNames(e.target.value)} maxLength={300} aria-label="Currencies to add" placeholder="Gold, Silver, … or Credits" autoComplete="off" className={`${inputClass} min-w-0 flex-1`} />
                 <button type="submit" disabled={data.busy || wanted.length === 0} className={primaryButton}>Add</button>
             </form>

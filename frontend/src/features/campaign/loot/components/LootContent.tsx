@@ -163,7 +163,7 @@ function Treasures({ campaignId, data, isGm, loot }: Props & { loot: Loot }) {
                     />
                 );
             })}
-            <form onSubmit={add} className="flex gap-2 text-sm">
+            <form onSubmit={add} className="flex flex-wrap gap-2 text-sm">
                 <input value={name} onChange={e => setName(e.target.value)} maxLength={100} aria-label="Name of a new treasure" placeholder="The dragon's hoard" autoComplete="off" className={`${inputClass} min-w-0 flex-1`} />
                 <button type="submit" disabled={data.busy || !name.trim()} className={primaryButton}>Prepare treasure</button>
             </form>

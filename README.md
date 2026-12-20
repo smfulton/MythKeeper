@@ -81,6 +81,12 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Polls: offer several dates, see which suit whom, and pick one
 - Add a session to your calendar (`.ics`); the next ones are on the dashboard
 
+### Party loot
+
+- A stash the party shares, and what each character carries of it: take, give, use up, with a log of who did what
+- Money in whatever kinds your game has, and an even split that leaves the rest in the stash
+- GMs prepare treasure in secret and give it out when it is found
+
 ### Notifications
 
 - A bell on every page: session reminders, changes to the schedule, handouts, `@mentions` and whispers, your turn, new members
@@ -89,7 +95,7 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 ### Coming later _(planned)_
 
 - Character sheets for any game system: presets (5th Edition fantasy first, more after a review of popular systems) and a custom sheet builder, with click-to-roll
-- Party loot and player journals
+- Player journals
 
 ---
 
