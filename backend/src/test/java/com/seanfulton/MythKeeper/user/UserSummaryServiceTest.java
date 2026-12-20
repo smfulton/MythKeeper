@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
@@ -26,6 +28,9 @@ import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.quest.entity.QuestStatus;
 import com.seanfulton.MythKeeper.campaign.quest.repository.QuestRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
+import com.seanfulton.MythKeeper.campaign.schedule.repository.SchedulePollRepository;
+import com.seanfulton.MythKeeper.campaign.schedule.repository.ScheduledSessionAnswerRepository;
+import com.seanfulton.MythKeeper.campaign.schedule.repository.ScheduledSessionRepository;
 import com.seanfulton.MythKeeper.campaign.session.repository.GameSessionRepository;
 import com.seanfulton.MythKeeper.user.dto.UserSummaryResponse;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -47,6 +52,18 @@ class UserSummaryServiceTest {
 
     @Mock
     private QuestRepository questRepository;
+
+    @Mock
+    private ScheduledSessionRepository scheduledSessionRepository;
+
+    @Mock
+    private ScheduledSessionAnswerRepository answerRepository;
+
+    @Mock
+    private SchedulePollRepository pollRepository;
+
+    @Spy
+    private Clock clock = Clock.systemUTC();
 
     @InjectMocks
     private UserSummaryService service;

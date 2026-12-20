@@ -75,10 +75,16 @@ Designed as a full-stack portfolio project, MythKeeper demonstrates enterprise s
 - Safety tools: lines and veils for the whole table, and an X-card that tells the GM "someone tapped it" and nobody who
 - See [docs/LIVE_TABLETOP_PLAN.md](docs/LIVE_TABLETOP_PLAN.md)
 
+### Schedule
+
+- Plan the next sessions; everyone sees the date in their own time zone and says whether they are coming
+- Polls: offer several dates, see which suit whom, and pick one
+- Add a session to your calendar (`.ics`); the next ones are on the dashboard
+
 ### Coming later _(planned)_
 
 - Character sheets for any game system: presets (5th Edition fantasy first, more after a review of popular systems) and a custom sheet builder, with click-to-roll
-- Scheduling, notifications, party loot and player journals
+- Notifications, party loot and player journals
 
 ---
 

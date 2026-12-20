@@ -1,4 +1,5 @@
 import { api } from "../../../api/client";
+import type { NextSession, PollToAnswer } from "../../campaign/schedule/types/schedule";
 
 import type { PlayerCharacterResponse } from "../../campaign/characters/types/character";
 
@@ -15,6 +16,10 @@ export interface UserSummary {
     activeQuests: number;
     /** Campaigns where I have no character yet and could claim one. */
     charactersToPick: { campaignId: string; campaignName: string }[];
+    /** At most 5, soonest first. */
+    nextSessions: NextSession[];
+    /** Polls with a date still to come that I haven't answered. */
+    pollsToAnswer: PollToAnswer[];
 }
 
 export async function getCurrentUser(): Promise<UserResponse> {

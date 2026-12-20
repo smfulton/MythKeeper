@@ -782,7 +782,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 
 | # | Feature | Notes |
 |---|---|---|
-| 7.1 | **Scheduling** | Next session date and time (time zones), availability polls, RSVP, calendar export (`.ics`), shown on the dashboard |
+| 7.1 | ✅ **Scheduling** | Next session date and time (time zones), availability polls, RSVP, calendar export (`.ics`), shown on the dashboard. See the details below |
 | 7.2 | **Notifications** | In-app notification list and optional email: session reminders, invites, new handouts, mentions in chat, "your turn" |
 | 7.3 | **Party loot & inventory** | Shared treasure and items, who carries what, split coins |
 | 7.4 | **XP & milestones** | Award XP or milestone levels to the party or one player, with history |
@@ -792,6 +792,30 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | 7.8 | **Export & backup** | Export a campaign as JSON (and import it back), and print or PDF parts of it (session log, NPCs, sheets) |
 | 7.9 | **Session zero** | House rules, tone, safety settings (4.13) and expectations in one page the players accept |
 | 7.10 | 💡 Campaign templates | Start from a template (one-shot, sandbox, published-style adventure skeleton) |
+
+### 7.1 Scheduling: details
+
+Built on `feature/scheduling`. The Schedule panel at the top of the campaign page, and Next Sessions on the dashboard.
+
+- **Planned sessions:** GMs plan a title, a start, a length (15 minutes to 24 hours), and if they like a place (an address, or a link, which can then be clicked) and notes. Up to 20 at a time, at most two
+  years ahead. Every member sees them all. One stays until it is over; after that the API no longer finds it. What was played belongs in the session log, which this doesn't touch.
+- **Time zones:** the server stores and sends instants (UTC). Each browser shows them, and takes what a GM types, in its own time zone, and the page names that zone. Nothing about a
+  person's zone is stored; 7.2 needs it for emails ("at 7 PM your time") and has to add it to the account.
+- **Who is coming:** Coming, Maybe or Can't come; choosing the same one again takes it back. Everyone answers for themself, GMs too, and everyone sees all answers and who hasn't given one.
+- **Moving the start clears the answers**, since nobody has said yes to the new date; the form warns first. Another length, title or place keeps them. An answer says which date it is for, so one
+  from a page that still shows the old date is refused (409) instead of counting for the new one.
+- **Polls:** a GM offers 2 to 20 dates (up to 5 polls at a time), and everyone says for each date: suits me, if needed, or doesn't suit me. Changing a poll keeps the votes of the dates that stay. A date that has
+  passed is closed. **Pick** plans the session on that date, takes its votes over as the answers, and deletes the poll.
+- **Calendar file:** the calendar button gives one session as `.ics`, in UTC, so that each calendar shows its owner's time. It is a copy: after a change, adding the new file updates the event in calendars that
+  follow the standard (same UID, higher SEQUENCE).
+- **Dashboard:** the next 5 sessions over all campaigns with my own answer, and a notice for each poll with a date I haven't answered.
+- **Up to date:** every change sends SCHEDULE_CHANGED to the table. It carries nothing; the page loads the schedule again.
+- **Leaving:** a member's answers and votes belong to the membership in the database, so they go with it, and someone who comes back is asked again. Deleting the campaign deletes its schedule.
+- **For 7.2:** reminders can read `scheduled_session.starts_at` and who answered; "planned", "moved" and "cancelled" each have one place in `ScheduledSessionService`, and picking a date is in `SchedulePollService`.
+- **Not part of it:** repeating sessions, a calendar address to subscribe to (it would need a secret link), and a comment with an answer.
+- **Data (V31):** `scheduled_session`, `scheduled_session_answer`, `schedule_poll`, `schedule_poll_option` and `schedule_poll_vote`.
+- **Tests:** over HTTP, who may do what, strangers and other campaigns, dates, limits, answers when the date moves, polls, leaving and deleting, the calendar file and the dashboard; on the page, times in several zones and
+  over a clock change.
 
 ## Phase 8: Accounts & community
 
@@ -877,7 +901,8 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`, and **4.9 fog of war**, on `feature/fog-of-war`, and
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
-21. **7.1 scheduling + 7.2 notifications** (with X.12 email), then the rest of Phase 7.
+21. ✅ **7.1 scheduling**, on `feature/scheduling`.
+    Next: **7.2 notifications** (with X.12 email), then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features

@@ -6,6 +6,7 @@ import { getErrorMessage } from "../../../api/client";
 import CampaignPreviewList from "../../campaign/components/CampaignPreviewList";
 import { getCampaigns } from "../../campaign/services/campaignService";
 import type { CampaignResponse } from "../../campaign/types/campaign";
+import NextSessions from "../../campaign/schedule/components/NextSessions";
 import { getSummary, type UserSummary } from "../services/userService";
 import { campaignPath } from "../../campaign/utils/campaignPaths";
 
@@ -92,6 +93,19 @@ export default function Dashboard() {
                     <ArrowRight size={18} aria-hidden="true" className="shrink-0" />
                 </Link>
             ))}
+
+            {summary?.pollsToAnswer.map(({ id, campaignId, campaignName, title }) => (
+                <Link
+                    key={id}
+                    to={campaignPath({ id: campaignId, name: campaignName })}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-indigo-900 transition-colors hover:border-indigo-500 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100"
+                >
+                    <span className="min-w-0 break-words">Which dates suit you for <strong className="font-semibold">{campaignName}</strong>? ({title})</span>
+                    <ArrowRight size={18} aria-hidden="true" className="shrink-0" />
+                </Link>
+            ))}
+
+            {summary && summary.nextSessions.length > 0 && <NextSessions sessions={summary.nextSessions} />}
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 <Stat label="Campaigns" value={summary?.campaigns ?? null} icon={BookOpen} to="/campaigns" />
