@@ -121,8 +121,9 @@ export interface LiveEvent {
      * MAP_CHANGED carries the session with its new activeMap (which may be null). Token events
      * carry mapId and the tokens as this user may see them; TOKEN_REMOVED carries removedTokenIds
      * (deleted, just hidden from players, or now in the fog). CHARACTERS_CHANGED carries nothing: load them again.
+     * HANDOUTS_CHANGED and HANDOUT_SHOWN carry handoutId: load the handouts again, and open the shown one.
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "CHARACTERS_CHANGED" | "PING" | "VIEW" | "MEASURE";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "CHARACTERS_CHANGED" | "HANDOUTS_CHANGED" | "HANDOUT_SHOWN" | "PING" | "VIEW" | "MEASURE";
     campaignId: string;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
@@ -133,6 +134,7 @@ export interface LiveEvent {
     combat?: CombatResponse;
     /** FOG_CHANGED: the fog of war of the map mapId. */
     fog?: MapFog;
+    handoutId?: string;
     /** PING and VIEW: a point on a map (fractions 0..1); VIEW also has zoom (a multiple of "fit"). */
     signal?: LiveSignal;
 }

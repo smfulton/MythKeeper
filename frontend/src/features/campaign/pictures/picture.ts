@@ -19,7 +19,7 @@ export function fitWithin(width: number, height: number, max: number): { width: 
  * The chosen file as a small picture, so a photo straight from a phone works. Drawing it again also leaves
  * out what the file says about where and when it was taken. Throws an Error with a message for the user.
  */
-export async function shrinkPicture(file: File): Promise<Blob> {
+export async function shrinkPicture(file: File, size = PICTURE_SIZE): Promise<Blob> {
     if (file.size > MAX_FILE_BYTES) {
         throw new Error("That file is too big: at most 20 MB.");
     }
@@ -31,7 +31,7 @@ export async function shrinkPicture(file: File): Promise<Blob> {
     }
     try {
         const canvas = document.createElement("canvas");
-        Object.assign(canvas, fitWithin(bitmap.width, bitmap.height, PICTURE_SIZE));
+        Object.assign(canvas, fitWithin(bitmap.width, bitmap.height, size));
         const context = canvas.getContext("2d");
         if (context) {
             context.imageSmoothingQuality = "high";

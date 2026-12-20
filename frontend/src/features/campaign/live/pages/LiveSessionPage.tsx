@@ -10,6 +10,7 @@ import { getParty, playSheet } from "../../characters/sheet/services/sheetApi";
 import type { PartyMember } from "../../characters/sheet/types/party";
 import type { SheetPlayAction } from "../../characters/sheet/types/sheet";
 import type { PlayerCharacterResponse } from "../../characters/types/character";
+import TableHandouts from "../../handouts/components/TableHandouts";
 import { useMapImage } from "../../maps/hooks/useMapImage";
 import { fillMapFog, getMaps, paintMapFog, setMapFog, setMapGrid } from "../../maps/services/mapApi";
 import type { CampaignMapResponse, MapFog, MapGrid } from "../../maps/types/map";
@@ -141,6 +142,9 @@ export default function LiveSessionPage() {
     const [chatOpen, setChatOpen] = useStoredFlag("mk.live.chatOpen", true);
     /** The newest message id seen before the chat was closed, for the unread count. */
     const [seenId, setSeenId] = useState<string | null>(null);
+
+    const [handoutsVersion, setHandoutsVersion] = useState(0);
+    const [openHandout, setOpenHandout] = useState<string | null>(null);
 
     const viewer = useRef<MapViewerHandle>(null);
 
@@ -312,6 +316,14 @@ export default function LiveSessionPage() {
             setPreview(current => (current === (changed.activeMap?.id ?? null) ? undefined : current));
         } else if (event.type === "CHARACTERS_CHANGED") {
             setCharacterReload(key => key + 1);
+        } else if (event.type === "HANDOUTS_CHANGED" || event.type === "HANDOUT_SHOWN") {
+            // The personal queue carries every campaign's events.
+            if (event.campaignId === campaignId) {
+                setHandoutsVersion(version => version + 1);
+                if (event.type === "HANDOUT_SHOWN" && event.handoutId) {
+                    setOpenHandout(event.handoutId);
+                }
+            }
         } else if (event.type === "PING" && event.signal) {
             const shown: LivePing = { ...event.signal, key: ++pingKey.current };
             setPings(current => [...current.slice(-19), shown]);
@@ -699,7 +711,8 @@ export default function LiveSessionPage() {
     const shortcuts = useRef<(event: KeyboardEvent) => void>(() => {});
     useEffect(() => {
         shortcuts.current = (event: KeyboardEvent) => {
-            if (isTyping(event.target) || event.altKey) {
+            // An open window (a handout) has the keys to itself.
+            if (isTyping(event.target) || event.altKey || document.querySelector("dialog[open]")) {
                 return;
             }
             const key = event.key.toLowerCase();
@@ -831,6 +844,17 @@ export default function LiveSessionPage() {
     }
 
     const status = CONNECTION_LABELS[connection];
+    const handouts = (
+        <TableHandouts
+            campaignId={campaignId}
+            canManage={isGm}
+            myUsername={myUsername ?? ""}
+            version={handoutsVersion + reloadKey}
+            openId={openHandout}
+            onOpen={setOpenHandout}
+            className={toolButton}
+        />
+    );
 
     // Players wait for the GM; the GM can always open the table to set things up.
     if (!session && !isGm) {
@@ -846,6 +870,7 @@ export default function LiveSessionPage() {
                     <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-zinc-500" role="status">
                         <span className={`h-2 w-2 rounded-full ${status.dot}`} /> {status.label}
                     </p>
+                    <div className="mt-4 flex justify-center">{handouts}</div>
                 </section>
             </div>
         );
@@ -899,6 +924,7 @@ export default function LiveSessionPage() {
                             onShow={mapId => void handleShowMap(mapId)}
                         />
                     )}
+                    {handouts}
                     {viewedMap && (
                         <div className="flex gap-1">
                             {isGm && (
