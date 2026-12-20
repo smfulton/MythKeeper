@@ -47,7 +47,7 @@ public class UserController {
         );
     }
 
-    @Operation(summary = "Change my display name")
+    @Operation(summary = "Change my display name and time zone")
     @PutMapping("/me")
     public ResponseEntity<UserResponse> updateProfile(
             @Valid @RequestBody UpdateProfileRequest request,

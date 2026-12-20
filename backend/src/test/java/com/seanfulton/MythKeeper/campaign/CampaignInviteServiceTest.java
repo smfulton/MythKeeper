@@ -45,6 +45,7 @@ class CampaignInviteServiceTest {
     @Mock private CampaignService campaignService;
     @Mock private CampaignMemberRepository memberRepository;
     @Mock private CampaignInviteRepository inviteRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher events;
 
     @InjectMocks
     private CampaignInviteService service;

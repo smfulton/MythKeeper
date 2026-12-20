@@ -23,6 +23,8 @@ import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRe
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.event.ChatMessagePostedEvent;
+import com.seanfulton.MythKeeper.campaign.event.TurnChangedEvent;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMapResponse;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.fog.MapFog;
@@ -253,6 +255,7 @@ public class LiveSessionService {
         sessionRepository.save(session);
 
         publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.ENDED, access.campaign().getPublicId(), toResponse(session), null)));
+        turnSeenOn(session.getActiveMap());
     }
 
     /**
@@ -279,7 +282,15 @@ public class LiveSessionService {
                 : name(user) + " showed the map " + map.getName() + ".");
         LiveSessionResponse response = toResponse(session);
         publish(LiveDelivery.toTable(new LiveEvent(LiveEvent.Type.MAP_CHANGED, campaign.getPublicId(), response, null)));
+        turnSeenOn(map == null ? current : map);
         return response;
+    }
+
+    /** A combat may be running there: whose turn it is shows only while the table sees the map. */
+    private void turnSeenOn(CampaignMap map) {
+        if (map != null && map.getCombatRound() > 0) {
+            events.publishEvent(new TurnChangedEvent(map.getCampaign().getId(), map.getId()));
+        }
     }
 
     /** True when the map is shown in the campaign's running live session (players may then see it). */
@@ -403,6 +414,9 @@ public class LiveSessionService {
 
         message = messageRepository.save(message);
         deliver(message, access.campaign());
+        if (message.getAudience() == LiveAudience.WHISPER || (message.getText() != null && message.getText().indexOf('@') >= 0)) {
+            events.publishEvent(new ChatMessagePostedEvent(message.getId()));
+        }
         return toResponse(message);
     }
 

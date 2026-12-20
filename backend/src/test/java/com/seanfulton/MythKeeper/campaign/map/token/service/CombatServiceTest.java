@@ -74,7 +74,11 @@ class CombatServiceTest {
 
     @BeforeEach
     void setUp() {
-        ApplicationEventPublisher events = event -> deliveries.add((LiveDelivery) event);
+        ApplicationEventPublisher events = event -> {
+            if (event instanceof LiveDelivery delivery) {
+                deliveries.add(delivery);
+            }
+        };
         tokenService = new MapTokenService(tokens, maps, mock(PlayerCharacterRepository.class), mock(NpcRepository.class),
                 members, live, sheets, mock(TokenImageService.class), mock(EntityManager.class), events);
         service = new CombatService(tokens, maps, live, tokenService, new DiceRoller(), sheets, mock(SheetPlayService.class));

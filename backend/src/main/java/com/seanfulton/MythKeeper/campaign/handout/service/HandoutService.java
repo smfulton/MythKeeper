@@ -19,6 +19,7 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
+import com.seanfulton.MythKeeper.campaign.event.HandoutReadersChangedEvent;
 import com.seanfulton.MythKeeper.campaign.handout.dto.HandoutResponse;
 import com.seanfulton.MythKeeper.campaign.handout.dto.ShowHandoutRequest;
 import com.seanfulton.MythKeeper.campaign.handout.entity.Handout;
@@ -135,6 +136,7 @@ public class HandoutService {
 
         Set<String> added = players(handout, everyone);
         added.removeAll(before);
+        events.publishEvent(new HandoutReadersChangedEvent(handout.getCampaign().getId(), handout.getId(), Set.copyOf(added)));
         send(LiveEvent.Type.HANDOUT_SHOWN, handout, added);
         send(LiveEvent.Type.HANDOUTS_CHANGED, handout, union(gameMasters(everyone), before));
         return toResponse(handout, access, null);

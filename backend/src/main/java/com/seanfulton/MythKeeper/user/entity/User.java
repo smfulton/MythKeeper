@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -27,6 +28,14 @@ public class User {
 
     @Column(name = "display_name", nullable = false)
     private String displayName;
+
+    /** An IANA name such as "America/New_York", for texts that leave the app; null if it isn't known. */
+    @Column(name = "time_zone", length = 50)
+    private String timeZone;
+
+    /** When they showed that the address is theirs. Whatever changes the address has to clear it. */
+    @Column(name = "email_confirmed_at")
+    private Instant emailConfirmedAt;
 
     @Column(nullable = false)
     private boolean enabled = true;

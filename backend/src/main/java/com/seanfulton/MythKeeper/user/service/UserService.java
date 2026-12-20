@@ -42,6 +42,12 @@ public class UserService {
     public UserResponse updateProfile(String username, UpdateProfileRequest request) {
         User user = getUserEntityByUsername(username);
         user.setDisplayName(request.displayName().strip());
+        if (request.timeZone() != null) {
+            if (!request.timeZone().isEmpty() && !TimeZones.isKnown(request.timeZone())) {
+                throw new BadRequestException("Unknown time zone");
+            }
+            user.setTimeZone(request.timeZone().isEmpty() ? null : request.timeZone());
+        }
         return toResponse(userRepository.save(user));
     }
 
@@ -72,7 +78,8 @@ public class UserService {
     public static UserResponse toResponse(User user) {
         return new UserResponse(
                 user.getUsername(),
-                user.getDisplayName()
+                user.getDisplayName(),
+                user.getTimeZone()
         );
     }
 }

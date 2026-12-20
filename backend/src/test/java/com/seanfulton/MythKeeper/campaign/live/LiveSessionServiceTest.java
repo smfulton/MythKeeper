@@ -140,7 +140,12 @@ class LiveSessionServiceTest {
         live.setCampaign(campaign);
         live.setGameSession(log);
 
-        lenient().doAnswer(inv -> deliveries.add(inv.getArgument(0))).when(events).publishEvent(any(Object.class));
+        lenient().doAnswer(inv -> {
+            if (inv.getArgument(0) instanceof LiveDelivery delivery) {
+                deliveries.add(delivery);
+            }
+            return null;
+        }).when(events).publishEvent(any(Object.class));
         lenient().when(messageRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(memberRepository.findByCampaignOrderByJoinedAtAsc(campaign)).thenReturn(List.of(
                 member(gm, CampaignRole.OWNER), member(dm, CampaignRole.DM),

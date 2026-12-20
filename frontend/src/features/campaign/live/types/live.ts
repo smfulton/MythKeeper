@@ -185,6 +185,7 @@ export const LIVE_COMMANDS: LiveCommandHelp[] = [
     { command: "/gmroll", example: "/gmroll 1d20 Stealth", description: "Roll where only the GM (and you) can see it. /gr works too." },
     { command: "/selfroll", example: "/selfroll 1d20", description: "Roll only you can see. /sr works too." },
     { command: "/w", example: "/w Pip meet me outside", description: "Whisper to one person (name, or \"Two Words\" in quotes). /w gm whispers to the GMs." },
+    { command: "@", example: "@Pip look behind you", description: "Let someone know: @ and a username, name or character, anywhere in a message. @gm for the GMs. Only people who can read the message." },
     { command: "/me", example: "/me draws a sword", description: "Describe an action." },
     { command: "/note", example: "/note I don't trust Halia", description: "A private note only you can ever read." },
     { command: "/pubnote", example: "/pubnote We bought 50 ft of rope", description: "A note for the table, added to the session summary." },

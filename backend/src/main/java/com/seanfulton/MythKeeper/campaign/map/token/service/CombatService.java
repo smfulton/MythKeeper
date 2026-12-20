@@ -2,6 +2,7 @@ package com.seanfulton.MythKeeper.campaign.map.token.service;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -56,6 +57,20 @@ public class CombatService {
                 .orElseThrow(() -> new NotFoundException("Map not found"));
         requireVisible(map, access);
         return MapTokenService.combatFor(map, access.isOwnerOrDm(), user.getUsername());
+    }
+
+    /** The player whose character acts, and knows it: {@link #playersTurn}. */
+    public record PlayersTurn(Long tokenId, String characterName, User player) {}
+
+    /** Empty unless the table sees this combat and the player whose turn it is sees their token in it. */
+    public Optional<PlayersTurn> playersTurn(Long mapId) {
+        return mapRepository.findById(mapId)
+                .filter(map -> map.getCombatRound() > 0 && map.getTurnToken() != null
+                        && liveSessionService.isShownToTable(map.getCampaign(), mapId))
+                .map(CampaignMap::getTurnToken)
+                .filter(token -> token.getKind() == TokenKind.PC && token.getCharacter().getOwner() != null
+                        && TokenSight.of(token).includes(token.getCharacter().getOwner().getUsername()))
+                .map(token -> new PlayersTurn(token.getId(), token.getCharacter().getName(), token.getCharacter().getOwner()));
     }
 
     @Transactional
