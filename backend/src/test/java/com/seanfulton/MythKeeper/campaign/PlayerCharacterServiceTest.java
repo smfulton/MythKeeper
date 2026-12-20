@@ -41,6 +41,7 @@ import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
+import com.seanfulton.MythKeeper.campaign.loot.service.LootService;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignRepository;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
@@ -52,6 +53,9 @@ import com.seanfulton.MythKeeper.user.entity.User;
 
 @ExtendWith(MockitoExtension.class)
 class PlayerCharacterServiceTest {
+
+    @Mock
+    private LootService loot;
 
     @Mock
     private PlayerCharacterRepository repository;

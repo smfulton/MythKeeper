@@ -117,7 +117,7 @@ public class CampaignService {
         access.requireOwner();
 
         // Bulk delete: ON DELETE CASCADE removes members, invites, characters, sessions, NPCs, locations,
-        // quests, maps, handouts, lines and veils, the schedule and live sessions. Uploaded files are deleted once that has committed.
+        // quests, maps, handouts, lines and veils, the schedule, the loot and live sessions. Uploaded files are deleted once that has committed.
         campaignRepository.deleteCampaignById(access.campaign().getId());
         events.publishEvent(StoredFileCleanup.folderAfterCommit("campaigns/" + access.campaign().getId() + "/"));
     }
