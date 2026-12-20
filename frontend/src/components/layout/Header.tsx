@@ -5,6 +5,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../contexts/AuthContext";
 import { usePageTitleOverride } from "../../contexts/PageTitleContext";
 import { pageMetaFor } from "./pageTitles";
+import NotificationBell from "../../features/notifications/components/NotificationBell";
 
 
 export default function Header() {
@@ -96,6 +97,8 @@ export default function Header() {
                 "
             >
 
+
+                <NotificationBell />
 
                 {/* Theme */}
 

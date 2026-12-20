@@ -6,6 +6,8 @@ import type { PlayerCharacterResponse } from "../../campaign/characters/types/ch
 export interface UserResponse {
     username: string;
     displayName: string;
+    /** For emails, which can't ask the browser. Null if it isn't known. */
+    timeZone: string | null;
 }
 
 /** Dashboard counts. Sessions and quests count only what this user is allowed to see. */
@@ -27,9 +29,9 @@ export async function getCurrentUser(): Promise<UserResponse> {
     return response.data;
 }
 
-/** Changes the display name; returns the updated user. */
-export async function updateProfile(displayName: string): Promise<UserResponse> {
-    const response = await api.put<UserResponse>("/v1/users/me", { displayName });
+/** Changes the display name and the time zone ("" for none); returns the updated user. */
+export async function updateProfile(displayName: string, timeZone: string): Promise<UserResponse> {
+    const response = await api.put<UserResponse>("/v1/users/me", { displayName, timeZone });
     return response.data;
 }
 

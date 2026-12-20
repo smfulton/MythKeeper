@@ -4,7 +4,8 @@ import { Moon, Sun } from "lucide-react";
 import { getErrorMessage } from "../../../api/client";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useTheme } from "../../../theme/ThemeProvider";
-import { changePassword, updateProfile } from "../services/userService";
+import NotificationSettingsSection from "../../notifications/components/NotificationSettingsSection";
+import { changePassword, getCurrentUser, updateProfile } from "../services/userService";
 
 const inputClass = `
     mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900
@@ -21,16 +22,27 @@ const buttonClass = "rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover
 /** Must match PasswordPolicy / ChangePasswordRequest on the server. */
 const MIN_PASSWORD_LENGTH = 8;
 
+const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** All zones the browser knows, and always the two that matter here. */
+function zones(saved: string): string[] {
+    return [...new Set([...Intl.supportedValuesOf("timeZone"), BROWSER_ZONE, ...(saved ? [saved] : [])])].sort();
+}
+
 function ProfileSection() {
     const { user, updateUser } = useAuth();
 
     const [displayName, setDisplayName] = useState(user?.displayName ?? "");
+    // Null until changed here: confirming the email address can fill in the saved one meanwhile.
+    const [chosenZone, setChosenZone] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [saved, setSaved] = useState(false);
 
+    const savedZone = user?.timeZone ?? "";
+    const zone = chosenZone ?? savedZone;
     const trimmed = displayName.trim();
-    const unchanged = trimmed === user?.displayName;
+    const unchanged = trimmed === user?.displayName && zone === savedZone;
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
@@ -39,8 +51,9 @@ function ProfileSection() {
         setSaving(true);
 
         try {
-            updateUser(await updateProfile(trimmed));
+            updateUser(await updateProfile(trimmed, zone));
             setDisplayName(trimmed);
+            setChosenZone(null);
             setSaved(true);
         } catch (err) {
             setError(getErrorMessage(err, "Could not save your profile."));
@@ -72,6 +85,25 @@ function ProfileSection() {
                         }}
                         className={inputClass}
                     />
+                </label>
+
+                <label className="block text-sm">
+                    <span className={labelText}>Time zone (for times in emails; this site always uses your device&apos;s)</span>
+                    <select
+                        value={zone}
+                        onChange={e => {
+                            setChosenZone(e.target.value);
+                            setSaved(false);
+                        }}
+                        className={inputClass}
+                    >
+                        <option value="">Not set (UTC)</option>
+                        {zones(savedZone).map(name => (
+                            <option key={name} value={name}>
+                                {name.replaceAll("_", " ")}{name === BROWSER_ZONE ? " (this device)" : ""}
+                            </option>
+                        ))}
+                    </select>
                 </label>
 
                 {error && <p className="text-sm text-red-500">{error}</p>}
@@ -213,10 +245,20 @@ function AppearanceSection() {
 }
 
 export default function Settings() {
+    const { updateUser } = useAuth();
+
     return (
         <div className="mx-auto w-full max-w-2xl space-y-6 p-6">
             <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">Settings</h1>
             <ProfileSection />
+            <NotificationSettingsSection
+                panelClass={panelClass}
+                inputClass={inputClass}
+                buttonClass={buttonClass}
+                onConfirmed={() => {
+                    getCurrentUser().then(updateUser).catch(error => console.warn("Could not load the profile again", error));
+                }}
+            />
             <PasswordSection />
             <AppearanceSection />
         </div>
