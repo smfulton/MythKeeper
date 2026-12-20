@@ -48,6 +48,10 @@ public class ScheduledSession extends PublicEntity {
     @Column(nullable = false)
     private int revision;
 
+    /** When to remind the members; null once that is done, or if there is no time left for it. */
+    @Column(name = "remind_at")
+    private Instant remindAt;
+
     public int durationMinutes() {
         return (int) Duration.between(startsAt, endsAt).toMinutes();
     }

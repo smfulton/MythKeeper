@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
  * REST (so the normal auth, validation and errors apply) and pushed out from here.
  *   /topic/campaigns/{id}/live → events for the whole table
  *   /user/queue/live           → GM-only and private events for one user
+ *   /user/queue/notifications  → "your notifications changed", for the bell on every page
  */
 @Configuration
 @EnableWebSocketMessageBroker

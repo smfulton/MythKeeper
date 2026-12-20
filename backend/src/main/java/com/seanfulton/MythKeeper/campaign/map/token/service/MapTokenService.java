@@ -22,6 +22,7 @@ import com.seanfulton.MythKeeper.campaign.character.sheet.service.SheetTemplateS
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
+import com.seanfulton.MythKeeper.campaign.event.TurnChangedEvent;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
@@ -787,6 +788,7 @@ public class MapTokenService {
 
     /** Tells every GM and, if the map is shown live, every player whose turn it is. */
     void publishCombat(CampaignMap map) {
+        events.publishEvent(new TurnChangedEvent(map.getCampaign().getId(), map.getId()));
         Campaign campaign = map.getCampaign();
         Readers readers = readers(campaign);
         if (!readers.gms().isEmpty()) {

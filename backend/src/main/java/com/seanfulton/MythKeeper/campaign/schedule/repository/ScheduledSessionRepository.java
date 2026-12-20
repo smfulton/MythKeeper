@@ -33,6 +33,14 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
     @Query("delete from ScheduledSession s where s = :session")
     void remove(@Param("session") ScheduledSession session);
 
+    /** Not those that have started: a reminder that comes too late says nothing. */
+    @Query("select s.id from ScheduledSession s where s.remindAt <= :now and s.startsAt > :now order by s.startsAt")
+    List<Long> findIdsToRemind(@Param("now") Instant now);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from ScheduledSession s where s.id = :id and s.remindAt <= :now and s.startsAt > :now")
+    Optional<ScheduledSession> lockToRemind(@Param("id") Long id, @Param("now") Instant now);
+
     long countByCampaignAndEndsAtAfter(Campaign campaign, Instant now);
 
     /** For the dashboard: not over yet, in any of these campaigns, soonest first. */

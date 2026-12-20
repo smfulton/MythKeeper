@@ -4,6 +4,7 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ import com.seanfulton.MythKeeper.campaign.entity.CampaignInvite;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMemberId;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.event.MemberJoinedEvent;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignInviteRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
@@ -48,6 +50,7 @@ public class CampaignInviteService {
     private final CampaignService campaignService;
     private final CampaignMemberRepository campaignMemberRepository;
     private final CampaignInviteRepository campaignInviteRepository;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public CampaignInviteResponse createInvite(Long campaignId, CreateInviteRequest request, User user) {
@@ -127,6 +130,7 @@ public class CampaignInviteService {
         member.setUser(user);
         member.setRole(invite.getRole());
         campaignMemberRepository.save(member);
+        events.publishEvent(new MemberJoinedEvent(campaign.getId(), user.getId()));
 
         return campaignService.toResponse(campaign, invite.getRole());
     }

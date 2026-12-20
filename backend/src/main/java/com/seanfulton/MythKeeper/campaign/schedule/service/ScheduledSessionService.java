@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.event.MemberRemovedEvent;
+import com.seanfulton.MythKeeper.campaign.event.SessionScheduledEvent;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignRepository;
 import com.seanfulton.MythKeeper.campaign.schedule.dto.ScheduledSessionRequest;
@@ -54,35 +55,42 @@ public class ScheduledSessionService {
     }
 
     @Transactional
-    public ScheduledSessionResponse create(ScheduledSessionRequest request, CampaignAccess access) {
+    public ScheduledSessionResponse create(ScheduledSessionRequest request, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
         rules.requireAhead(ScheduleRules.toMinute(request.startsAt()));
         requireRoom(access.campaign());
         ScheduledSession session = new ScheduledSession();
         session.setCampaign(access.campaign());
         write(session, request);
-        return save(session);
+        return plan(session, user);
     }
 
     /** A new date clears the answers, since nobody has said yes to that one; another length or place keeps them. */
     @Transactional
-    public ScheduledSessionResponse update(Long id, ScheduledSessionRequest request, CampaignAccess access) {
+    public ScheduledSessionResponse update(Long id, ScheduledSessionRequest request, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
         ScheduledSession session = lock(id, access);
         Instant startsAt = ScheduleRules.toMinute(request.startsAt());
-        if (!startsAt.equals(session.getStartsAt())) {
+        boolean moved = !startsAt.equals(session.getStartsAt());
+        if (moved) {
             rules.requireAhead(startsAt);
             answerRepository.deleteAllOf(session);
         }
         write(session, request);
         session.setRevision(session.getRevision() + 1);
+        if (moved) {
+            session.setRemindAt(rules.remindAt(startsAt));
+            rules.tell(session, SessionScheduledEvent.Change.MOVED, user);
+        }
         return save(session);
     }
 
     @Transactional
-    public void cancel(Long id, CampaignAccess access) {
+    public void cancel(Long id, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
-        repository.remove(lock(id, access));
+        ScheduledSession session = lock(id, access);
+        rules.tell(session, SessionScheduledEvent.Change.CANCELLED, user);
+        repository.remove(session);
         rules.tellTable(access.campaign());
     }
 
@@ -138,7 +146,15 @@ public class ScheduledSessionService {
         memberRepository.lockByCampaignAndUser(campaign, user).orElseThrow(CampaignNotFoundException::new);
     }
 
-    ScheduledSessionResponse save(ScheduledSession session) {
+    /** Saves a new session and lets the others know. */
+    ScheduledSessionResponse plan(ScheduledSession session, User user) {
+        session.setRemindAt(rules.remindAt(session.getStartsAt()));
+        ScheduledSessionResponse response = save(session);
+        rules.tell(session, SessionScheduledEvent.Change.PLANNED, user);
+        return response;
+    }
+
+    private ScheduledSessionResponse save(ScheduledSession session) {
         repository.saveAndFlush(session);
         rules.tellTable(session.getCampaign());
         return map(List.of(session), session.getCampaign()).getFirst();

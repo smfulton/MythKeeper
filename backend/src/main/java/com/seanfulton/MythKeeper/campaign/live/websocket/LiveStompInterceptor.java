@@ -2,6 +2,7 @@ package com.seanfulton.MythKeeper.campaign.live.websocket;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,7 +29,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * Guards the WebSocket:
  *   CONNECT   needs "Authorization: Bearer <jwt>" for an enabled user
- *   SUBSCRIBE only to a campaign topic the user is a member of, or their own queue
+ *   SUBSCRIBE only to a campaign topic the user is a member of, or one of their own queues
  *   SEND      is refused (messages are posted over REST)
  */
 @Component
@@ -37,7 +38,7 @@ public class LiveStompInterceptor implements ChannelInterceptor {
 
     static final Pattern CAMPAIGN_TOPIC = Pattern.compile("^/topic/campaigns/([^/]+)/live$");
 
-    static final String OWN_QUEUE = "/user/queue/live";
+    static final Set<String> OWN_QUEUES = Set.of("/user/queue/live", "/user/queue/notifications");
 
     private final JwtService jwtService;
 
@@ -84,7 +85,7 @@ public class LiveStompInterceptor implements ChannelInterceptor {
         if (principal == null) {
             throw new MessageDeliveryException("Not connected");
         }
-        if (OWN_QUEUE.equals(destination)) {
+        if (destination != null && OWN_QUEUES.contains(destination)) {
             return;
         }
 

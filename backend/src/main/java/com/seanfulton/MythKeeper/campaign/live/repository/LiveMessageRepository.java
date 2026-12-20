@@ -1,5 +1,6 @@
 package com.seanfulton.MythKeeper.campaign.live.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.domain.Pageable;
@@ -65,6 +66,17 @@ public interface LiveMessageRepository extends JpaRepository<LiveMessage, Long> 
             @Param("table") LiveAudience table,
             @Param("gmAudience") LiveAudience gmAudience,
             Pageable page);
+
+    /** With what decides who may read them. */
+    @Query("""
+            select m
+            from LiveMessage m
+            join fetch m.liveSession live
+            join fetch live.gameSession
+            left join fetch m.author
+            where m.id in :ids
+            """)
+    List<LiveMessage> findWithLogByIdIn(@Param("ids") Collection<Long> ids);
 
     /** Every message of one kind and audience played under a session log entry, oldest first. */
     @Query("""

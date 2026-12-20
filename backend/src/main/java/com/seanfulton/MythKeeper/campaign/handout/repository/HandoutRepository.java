@@ -1,5 +1,6 @@
 package com.seanfulton.MythKeeper.campaign.handout.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,16 @@ public interface HandoutRepository extends JpaRepository<Handout, Long> {
             where h.campaign = :campaign
             """)
     List<Handout> findWithReaders(@Param("campaign") Campaign campaign);
+
+    @Query("""
+            select distinct h
+            from Handout h
+            left join fetch h.readers r
+            left join fetch r.member m
+            left join fetch m.user
+            where h.id in :ids
+            """)
+    List<Handout> findWithReadersByIdIn(@Param("ids") Collection<Long> ids);
 
     Optional<Handout> findByIdAndCampaign(Long id, Campaign campaign);
 

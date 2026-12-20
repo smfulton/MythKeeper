@@ -59,7 +59,7 @@ class UserServiceTest {
     void updateProfile_stripsAndSavesDisplayName() {
         when(repository.save(user)).thenReturn(user);
 
-        UserResponse response = service.updateProfile("pip", new UpdateProfileRequest("  Pip the Bold  "));
+        UserResponse response = service.updateProfile("pip", new UpdateProfileRequest("  Pip the Bold  ", null));
 
         assertEquals("Pip the Bold", response.displayName());
         assertEquals("pip", response.username());

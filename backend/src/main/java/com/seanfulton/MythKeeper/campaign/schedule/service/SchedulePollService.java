@@ -67,14 +67,16 @@ public class SchedulePollService {
     }
 
     @Transactional
-    public SchedulePollResponse create(SchedulePollRequest request, CampaignAccess access) {
+    public SchedulePollResponse create(SchedulePollRequest request, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
         if (repository.countByCampaign(access.campaign()) >= MAX_POLLS) {
             throw new ConflictException("At most " + MAX_POLLS + " polls can be open; pick a date or delete one first");
         }
         SchedulePoll poll = new SchedulePoll();
         poll.setCampaign(access.campaign());
-        return save(poll, request, List.of());
+        SchedulePollResponse response = save(poll, request, List.of());
+        rules.tell(poll, user);
+        return response;
     }
 
     @Transactional
@@ -118,7 +120,7 @@ public class SchedulePollService {
     }
 
     @Transactional
-    public ScheduledSessionResponse pick(Long id, Long optionId, CampaignAccess access) {
+    public ScheduledSessionResponse pick(Long id, Long optionId, CampaignAccess access, User user) {
         access.requireOwnerOrDm();
         SchedulePoll poll = lock(id, access);
         SchedulePollOption option = requireOpenOption(optionId, poll);
@@ -136,7 +138,7 @@ public class SchedulePollService {
                 .map(vote -> answer(session, vote))
                 .toList());
         repository.remove(poll);
-        return sessionService.save(session);
+        return sessionService.plan(session, user);
     }
 
     private static ScheduledSessionAnswer answer(ScheduledSession session, SchedulePollVote vote) {

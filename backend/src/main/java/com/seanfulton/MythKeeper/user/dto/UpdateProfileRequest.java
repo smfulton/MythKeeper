@@ -8,6 +8,10 @@ public record UpdateProfileRequest(
 
         @NotBlank(message = "Display name is required")
         @Size(max = 100, message = "Display name must be 100 characters or fewer")
-        String displayName
+        String displayName,
+
+        /** Left out: stays as it is. Empty: none. */
+        @Size(max = 50, message = "Unknown time zone")
+        String timeZone
 
 ) {}

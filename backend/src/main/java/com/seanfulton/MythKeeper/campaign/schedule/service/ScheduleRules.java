@@ -3,14 +3,20 @@ package com.seanfulton.MythKeeper.campaign.schedule.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.stream.Stream;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.event.PollOpenedEvent;
+import com.seanfulton.MythKeeper.campaign.event.SessionScheduledEvent;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
+import com.seanfulton.MythKeeper.campaign.schedule.entity.SchedulePoll;
+import com.seanfulton.MythKeeper.campaign.schedule.entity.ScheduledSession;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
+import com.seanfulton.MythKeeper.user.entity.User;
 
 import lombok.RequiredArgsConstructor;
 
@@ -43,12 +49,30 @@ class ScheduleRules {
         }
     }
 
+    /** A day before; for one that is planned later than that an hour before, if there is still an hour. */
+    Instant remindAt(Instant startsAt) {
+        return Stream.of(startsAt.minus(1, ChronoUnit.DAYS), startsAt.minus(1, ChronoUnit.HOURS))
+                .filter(now()::isBefore)
+                .findFirst()
+                .orElse(null);
+    }
+
     static String oneLine(String text) {
         return text.strip().replaceAll("\\s+", " ");
     }
 
     static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.strip();
+    }
+
+    /** For the notifications; whoever did it needs none. */
+    void tell(ScheduledSession session, SessionScheduledEvent.Change change, User by) {
+        events.publishEvent(new SessionScheduledEvent(
+                session.getCampaign().getId(), session.getId(), change, session.getTitle(), session.getStartsAt(), by.getId()));
+    }
+
+    void tell(SchedulePoll poll, User by) {
+        events.publishEvent(new PollOpenedEvent(poll.getCampaign().getId(), poll.getId(), by.getId()));
     }
 
     /** Carries nothing: the page loads the schedule again. */

@@ -58,7 +58,7 @@ public class ScheduleController {
             @Valid @RequestBody ScheduledSessionRequest request,
             Authentication authentication
     ) {
-        return sessionService.create(request, access(campaignId, authentication));
+        return sessionService.create(request, access(campaignId, authentication), user(authentication));
     }
 
     @Operation(summary = "Change a planned session (OWNER/DM). Another start clears everyone's answers")
@@ -69,7 +69,7 @@ public class ScheduleController {
             @Valid @RequestBody ScheduledSessionRequest request,
             Authentication authentication
     ) {
-        return sessionService.update(sessionId, request, access(campaignId, authentication));
+        return sessionService.update(sessionId, request, access(campaignId, authentication), user(authentication));
     }
 
     @Operation(summary = "Cancel a planned session (OWNER/DM)")
@@ -80,7 +80,7 @@ public class ScheduleController {
             @PathVariable @PublicId(ScheduledSession.class) Long sessionId,
             Authentication authentication
     ) {
-        sessionService.cancel(sessionId, access(campaignId, authentication));
+        sessionService.cancel(sessionId, access(campaignId, authentication), user(authentication));
     }
 
     @Operation(summary = "Say whether I'm coming (any member, only for themself). 409 if the date has changed since")
@@ -117,7 +117,7 @@ public class ScheduleController {
             @Valid @RequestBody SchedulePollRequest request,
             Authentication authentication
     ) {
-        return pollService.create(request, access(campaignId, authentication));
+        return pollService.create(request, access(campaignId, authentication), user(authentication));
     }
 
     @Operation(summary = "Change a poll (OWNER/DM). Dates that stay keep their votes")
@@ -164,7 +164,7 @@ public class ScheduleController {
             @PathVariable @PublicId(SchedulePollOption.class) Long optionId,
             Authentication authentication
     ) {
-        return pollService.pick(pollId, optionId, access(campaignId, authentication));
+        return pollService.pick(pollId, optionId, access(campaignId, authentication), user(authentication));
     }
 
     private CampaignAccess access(Long campaignId, Authentication authentication) {
