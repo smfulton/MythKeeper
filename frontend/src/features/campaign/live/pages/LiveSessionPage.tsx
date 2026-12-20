@@ -20,6 +20,8 @@ import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startComb
 import { getNpcs } from "../../npcs/services/npcApi";
 import type { NpcResponse } from "../../npcs/types/npc";
 import { setCharacterPicture, setEnemyPicture, setNpcPicture } from "../../pictures/pictureApi";
+import TableSafety from "../../safety/components/TableSafety";
+import XCardNotice from "../../safety/components/XCardNotice";
 import { getCampaign } from "../../services/campaignService";
 import { canManageCampaign, type CampaignResponse } from "../../types/campaign";
 
@@ -145,6 +147,9 @@ export default function LiveSessionPage() {
 
     const [handoutsVersion, setHandoutsVersion] = useState(0);
     const [openHandout, setOpenHandout] = useState<string | null>(null);
+    const [safetyVersion, setSafetyVersion] = useState(0);
+    /** GMs: a tap of the X-card that they haven't closed yet. */
+    const [xCard, setXCard] = useState<string | null>(null);
 
     const viewer = useRef<MapViewerHandle>(null);
 
@@ -178,6 +183,7 @@ export default function LiveSessionPage() {
                 if (!cancelled) {
                     setCampaign(campaignData);
                     setState(liveState);
+                    setXCard(current => liveState.xCardTap ?? current);
                     setSpeakers(speakerOptions);
                     setCharacters(characterList);
                     setNpcs(npcList);
@@ -323,6 +329,12 @@ export default function LiveSessionPage() {
                 if (event.type === "HANDOUT_SHOWN" && event.handoutId) {
                     setOpenHandout(event.handoutId);
                 }
+            }
+        } else if (event.type === "SAFETY_CHANGED") {
+            setSafetyVersion(version => version + 1);
+        } else if (event.type === "X_CARD") {
+            if (event.campaignId === campaignId && event.tapId) {
+                setXCard(event.tapId);
             }
         } else if (event.type === "PING" && event.signal) {
             const shown: LivePing = { ...event.signal, key: ++pingKey.current };
@@ -856,6 +868,10 @@ export default function LiveSessionPage() {
         />
     );
 
+    const safety = (
+        <TableSafety campaignId={campaignId} canManage={isGm} version={safetyVersion + reloadKey} live={!!session} className={toolButton} />
+    );
+
     // Players wait for the GM; the GM can always open the table to set things up.
     if (!session && !isGm) {
         return (
@@ -870,7 +886,7 @@ export default function LiveSessionPage() {
                     <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-zinc-500" role="status">
                         <span className={`h-2 w-2 rounded-full ${status.dot}`} /> {status.label}
                     </p>
-                    <div className="mt-4 flex justify-center">{handouts}</div>
+                    <div className="mt-4 flex justify-center gap-2">{safety}{handouts}</div>
                 </section>
             </div>
         );
@@ -879,6 +895,7 @@ export default function LiveSessionPage() {
     return (
         // Fill the whole content area: cancel the layout's padding and stop the page from scrolling.
         <div className="-m-6 flex h-[calc(100vh-4rem)] flex-col overflow-hidden">
+            {xCard && <XCardNotice key={xCard} campaignId={campaignId} tapId={xCard} onClose={() => setXCard(null)} />}
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
                 <button
@@ -924,6 +941,7 @@ export default function LiveSessionPage() {
                             onShow={mapId => void handleShowMap(mapId)}
                         />
                     )}
+                    {safety}
                     {handouts}
                     {viewedMap && (
                         <div className="flex gap-1">

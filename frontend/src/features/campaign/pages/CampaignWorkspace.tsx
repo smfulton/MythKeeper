@@ -18,6 +18,8 @@ import CampaignNpcs from "../npcs/components/CampaignNpcs";
 import CampaignLocations from "../locations/components/CampaignLocations";
 import CampaignHandouts from "../handouts/components/CampaignHandouts";
 import CampaignMaps from "../maps/components/CampaignMaps";
+import CampaignSafety from "../safety/components/CampaignSafety";
+import XCardNotice from "../safety/components/XCardNotice";
 import CampaignQuests from "../quests/components/CampaignQuests";
 import CampaignSearch from "../search/components/CampaignSearch";
 import { searchTargetId, type SearchResultKind } from "../search/types/search";
@@ -261,6 +263,8 @@ export default function CampaignWorkspace() {
                 </p>
             )}
 
+            {live.xCard && <XCardNotice key={live.xCard} campaignId={campaign.id} tapId={live.xCard} onClose={live.closeXCard} />}
+
             <section>
                 {editing && canManage ? (
                     <div className="space-y-4">
@@ -415,6 +419,7 @@ export default function CampaignWorkspace() {
                 </div>
 
                 <div className="space-y-6">
+                    <CampaignSafety campaignId={campaign.id} canManage={canManage} refreshKey={live.safetyVersion} />
                     <CampaignMembers
                         campaignId={campaign.id}
                         myRole={campaign.role}
