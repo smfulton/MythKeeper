@@ -1059,7 +1059,7 @@ Built on `feature/session-zero`. The Session zero panel above the lines and veil
 | 8.4 | **Sign in with Google / Discord** | OAuth on top of username and password |
 | 8.5 | 💡 Two-factor sign-in | Authenticator app codes |
 | 8.6 | **Profile** | Avatar (3.2), pronouns. The time zone is done (7.2) |
-| 8.7 | **Delete my account & download my data** | Required by privacy law in many places; decide what happens to campaigns the user owns (transfer or delete) |
+| 8.7 | ✅ **Delete my account & download my data** | Settings → Your data and account. **Download:** a ZIP with `my-data.json` (profile, devices, characters, journals, answers, own chat messages) and each owned campaign as an importable file; no uploads yet. **Delete:** asks for the password. Owned campaigns others play in must be handed over or deleted first; those nobody else is in go too, after being listed. The `app_user` row is really deleted: private things cascade, authorship becomes null ("Deleted user"), characters stay unclaimed. Names in log lines are replaced in the campaigns they were still in, unless someone there has the same name. **A new table that points at `app_user` must choose CASCADE or SET NULL, and new personal data belongs in `AccountExportService`** |
 | 8.8 | **Invite by email or link** | Besides codes; a join link that works after sign-up |
 | 8.9 | **Onboarding** | A first-run guide: create or join a campaign, make a character, try `/roll` |
 | 8.10 | 💡 Looking for group | Public campaign listings players can apply to |
@@ -1150,7 +1150,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     Phase 7 is done but for 7.10 campaign templates, an idea.
     Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
-    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`, and ✅ **X.18 legal pages**, on `feature/legal-pages`, and ✅ **8.3 signed-in devices**, on `feature/signed-in-devices`, and ✅ **8.2 change email**, on `feature/change-email`. X.14 deployment waits for a choice of host and domain.
+    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`, and ✅ **X.18 legal pages**, on `feature/legal-pages`, and ✅ **8.3 signed-in devices**, on `feature/signed-in-devices`, and ✅ **8.2 change email**, on `feature/change-email`, and ✅ **8.7 delete account and download data**, on `feature/delete-account`. X.14 deployment waits for a choice of host and domain.
 
 ## Conventions for new features
 

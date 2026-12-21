@@ -224,6 +224,9 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/users/me/email` | `{newEmail, password}` → **202** and the above; emails a code to the new address, under the same limits as `/email-code`. Wrong password or the same address → 400; used by another account (any case), or no mail server → 409 |
 | POST | `/users/me/email/confirm` | `{code}` → the above, with the new address, confirmed. Tells the old address if it was confirmed, and ends password reset links sent to it |
 | DELETE | `/users/me/email/change` | Drops the change → the above |
+| GET | `/users/me/export` | My data as a ZIP: `my-data.json`, and `campaigns/N-name.mythkeeper.json` for each campaign I own |
+| GET | `/users/me/deletion` | `{mustHandOver, willDelete}`, each `[{id, name, otherMembers}]`: the campaigns I own that others are in, and those that would go with my account |
+| POST | `/users/me/delete` | `{password, campaignIds}` → **204**, and clears the cookie. Wrong password → 400; others are in a campaign I own, or `campaignIds` aren't exactly `willDelete` → 409 |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
 | POST | `/campaigns` | Create; the creator becomes OWNER |

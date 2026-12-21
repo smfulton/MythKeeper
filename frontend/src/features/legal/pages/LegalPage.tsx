@@ -190,14 +190,20 @@ export default function LegalPage() {
                     <Heading>How long</Heading>
                     <p>
                         As long as your account exists. Deleted notes, characters, quests, places and sessions can be brought
-                        back for 30 days and are then removed for good. To delete your account and its data, or to get a copy
-                        of it, ask {contact}; a button for both is planned.
+                        back for 30 days and are then removed for good.
+                    </p>
+                    <p>
+                        You can delete your account in Settings. That removes your sign-in, email address, notifications,
+                        private notes, journals, and the campaigns that only you are in. What you wrote for other
+                        people&apos;s campaigns stays there without your name, and your characters stay for someone else to
+                        play. Your name can remain where someone typed it, or in the log of a campaign you had already left;
+                        ask {contact} to have that removed.
                     </p>
 
                     <Heading>Your rights</Heading>
                     <p>
-                        You can ask to see, correct, delete or take a copy of your data, and object to how it is used, by
-                        writing to {contact}. Where data-protection law such as the GDPR applies, you can also complain to your
+                        You can download your data and delete your account in Settings. You can also ask to see, correct,
+                        delete or take a copy of your data, and object to how it is used, by writing to {contact}. Where data-protection law such as the GDPR applies, you can also complain to your
                         data-protection authority.
                     </p>
                 </Section>

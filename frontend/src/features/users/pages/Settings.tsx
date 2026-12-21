@@ -5,6 +5,7 @@ import { getErrorMessage } from "../../../api/client";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useTheme } from "../../../theme/ThemeProvider";
 import NotificationSettingsSection from "../../notifications/components/NotificationSettingsSection";
+import AccountSection from "../components/AccountSection";
 import DevicesSection from "../components/DevicesSection";
 import EmailSection from "../components/EmailSection";
 import { changePassword, getCurrentUser, updateProfile } from "../services/userService";
@@ -268,6 +269,7 @@ export default function Settings() {
             <PasswordSection />
             <DevicesSection panelClass={panelClass} />
             <AppearanceSection />
+            <AccountSection panelClass={panelClass} inputClass={inputClass} />
         </div>
     );
 }
