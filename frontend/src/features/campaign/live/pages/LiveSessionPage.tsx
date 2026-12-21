@@ -112,8 +112,8 @@ const toolButton = `
  */
 /** A new key: names now show always by default, also for those who had the old default saved. */
 const PLATES_KEY = "mk.live.nameplates";
-const PLATE_MODES: PlateMode[] = ["always", "hover", "never"];
-const PLATE_LABELS: Record<PlateMode, string> = { hover: "on hover or when selected", always: "always", never: "never" };
+const PLATE_MODES: PlateMode[] = ["always", "never"];
+const PLATE_LABELS: Record<PlateMode, string> = { always: "on", never: "off" };
 
 export default function LiveSessionPage() {
 
@@ -150,7 +150,7 @@ export default function LiveSessionPage() {
     const [pulse, setPulse] = useState<{ id: string; key: number } | null>(null);
     /** The tokens of the panel row under the mouse. */
     const [hovered, setHovered] = useState<Set<string>>(new Set());
-    const [plates, setPlates] = useState<PlateMode>(() => stored<PlateMode>(PLATES_KEY, "always", ["always", "hover", "never"]));
+    const [plates, setPlates] = useState<PlateMode>(() => stored<PlateMode>(PLATES_KEY, "always", PLATE_MODES));
     useEffect(() => {
         localStorage.setItem(PLATES_KEY, plates);
     }, [plates]);
@@ -1123,8 +1123,8 @@ export default function LiveSessionPage() {
                             <button
                                 type="button"
                                 onClick={() => setPlates(current => PLATE_MODES[(PLATE_MODES.indexOf(current) + 1) % PLATE_MODES.length])}
-                                aria-label={`Names under enemies and NPCs: ${PLATE_LABELS[plates]}`}
-                                title={`Names under enemies and NPCs: ${PLATE_LABELS[plates]} (click to change). Characters always show theirs`}
+                                aria-label={`Names on enemies and NPCs: ${PLATE_LABELS[plates]}`}
+                                title={`Names on enemies and NPCs: ${PLATE_LABELS[plates]} (click to change). Characters always show theirs`}
                                 className={toolButton}
                             >
                                 {plates === "never" ? <CaptionsOff size={16} /> : <Captions size={16} />}

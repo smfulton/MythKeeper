@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MapTokenResponse } from "../../maps/tokens/token";
 import type { LiveMessageResponse } from "../types/live";
-import { PING_COLORS, aliveCount, enemiesLike, enemyEntries, groupHp, matchesSearch, mergeMessages, sortEnemies, nextTokenId, nudge, pingColor, placeTokens, plateText, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
+import { PING_COLORS, aliveCount, enemiesLike, enemyEntries, groupHp, matchesSearch, initials, mergeMessages, sortEnemies, nextTokenId, nudge, pingColor, placeTokens, plateText, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
 
 function token(id: string, overrides: Partial<MapTokenResponse> = {}): MapTokenResponse {
     return {
@@ -59,6 +59,7 @@ describe("enemy groups", () => {
         expect(plateText(token("1", { name: "Darkling 1" }))).toBe("E1 · Darkling");
         expect(plateText(token("2", { kind: "PC", code: "P2", name: "Nyx 2" }))).toBe("Nyx 2");
         expect(plateText(token("3", { kind: "NPC", code: "N3", name: "Mara" }))).toBe("N3 · Mara");
+        expect(initials(" nyx  vale the bold")).toBe("NV");
     });
 });
 

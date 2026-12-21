@@ -1,6 +1,7 @@
 import { TOKEN_COLORS, type MapTokenResponse } from "../../../maps/tokens/token";
 import { tokenPicture } from "../../../pictures/pictureApi";
 import { usePicture } from "../../../pictures/usePicture";
+import { initials, plateText } from "../../utils/tabletop";
 
 interface Props {
     campaignId: string;
@@ -9,21 +10,42 @@ interface Props {
     diameter: number;
     /** The current zoom, so the code stays readable on a small token. */
     scale: number;
+    /** The pill under it says the name ("Nyx", "E1 · Darkling"), not only the code. */
+    named: boolean;
 }
 
 /** Smallest the code may look on screen over a picture, in pixels. */
 const MIN_CODE_SIZE = 9;
 
 /**
- * What a token shows inside its border: its code or, with a picture, the picture with the code on a label in the
- * group's colour. A token that is down is grey and crossed out; one that is bloodied gets a red edge.
+ * What a token shows: inside its border its picture, or else its code (a character its initials), and on a pill
+ * in its kind's colour at the bottom edge its name ("Nyx", "E1 · Darkling") or, with names off, its code over a
+ * picture. A token that is down is grey and crossed out; one that is bloodied gets a red edge.
  */
-export default function TokenFace({ campaignId, token, diameter, scale }: Props) {
+export default function TokenFace({ campaignId, token, diameter, scale, named }: Props) {
     const url = usePicture(tokenPicture(campaignId, token));
     const down = token.health === "DOWN";
+    const pill = named || url ? (
+        <span
+            className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full leading-none ring-1 ring-black/40 ${down ? "line-through" : ""}`}
+            style={{
+                bottom: -diameter * 0.12,
+                padding: "0.15em 0.4em",
+                fontSize: Math.max(diameter * 0.24, MIN_CODE_SIZE / scale),
+                background: down ? "#52525b" : TOKEN_COLORS[token.kind].fill
+            }}
+        >
+            {named ? plateText(token) : token.code}
+        </span>
+    ) : null;
 
     if (!url) {
-        return <span className={down ? "line-through" : ""}>{token.code}</span>;
+        return (
+            <>
+                <span className={down ? "line-through" : ""}>{token.kind === "PC" && named ? initials(token.name) : token.code}</span>
+                {pill}
+            </>
+        );
     }
 
     return (
@@ -45,17 +67,7 @@ export default function TokenFace({ campaignId, token, diameter, scale }: Props)
                     </svg>
                 )}
             </span>
-            <span
-                className={`pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full leading-none ring-1 ring-black/40 ${down ? "line-through" : ""}`}
-                style={{
-                    bottom: -diameter * 0.12,
-                    padding: "0.15em 0.4em",
-                    fontSize: Math.max(diameter * 0.24, MIN_CODE_SIZE / scale),
-                    background: down ? "#52525b" : TOKEN_COLORS[token.kind].fill
-                }}
-            >
-                {token.code}
-            </span>
+            {pill}
         </>
     );
 }

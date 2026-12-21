@@ -122,6 +122,11 @@ export function plateText(token: MapTokenResponse): string {
     return `${token.code} · ${token.kind === "ENEMY" ? enemyGroup(token.name) : token.name}`;
 }
 
+/** "Nyx Vale" → "NV": what a character's token shows without a picture, its name being on the pill. */
+export function initials(name: string): string {
+    return name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join("");
+}
+
 /** An enemy group, or an enemy in none, in the order the first of each comes. */
 export type EnemyEntry =
     | { kind: "group"; id: string; name: string; tokens: MapTokenResponse[] }
