@@ -1,5 +1,8 @@
 export type CampaignRole = "OWNER" | "DM" | "PLAYER";
 
+/** Anything but ACTIVE is read-only until the owner opens it again. */
+export type CampaignStatus = "ACTIVE" | "COMPLETED" | "ARCHIVED";
+
 export interface CampaignResponse {
     id: string;
     name: string;
@@ -10,6 +13,9 @@ export interface CampaignResponse {
     role: CampaignRole;
     /** Whether the live table shows the initiative tracker. */
     initiativeEnabled: boolean;
+    status: CampaignStatus;
+    /** When it was last completed, archived or opened again. */
+    statusChangedAt: string | null;
     createdAt: string;
     updatedAt: string;
 }

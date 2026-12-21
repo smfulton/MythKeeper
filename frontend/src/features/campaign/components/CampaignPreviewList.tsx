@@ -1,5 +1,6 @@
 import type { CampaignResponse } from "../types/campaign";
 
+import { byStatus } from "../utils/campaignStatus";
 import CampaignCard from "./CampaignCard";
 
 
@@ -17,7 +18,7 @@ export default function CampaignPreviewList({
 
 
     const previewCampaigns =
-        campaigns.slice(0, 3);
+        byStatus(campaigns).active.slice(0, 3);
 
 
 
