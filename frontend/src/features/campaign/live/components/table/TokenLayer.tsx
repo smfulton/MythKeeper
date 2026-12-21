@@ -148,7 +148,8 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
             {drawn.map(token => {
                 const look = token.creatureSize === "SMALL" ? SMALL_LOOK : 1;
                 const diameter = Math.max(unit * (grid ? gridSquares(token.size, grid) : token.size) * look, MIN_SCREEN_SIZE / scale);
-                const plate = plates === "never" ? null : plates;
+                // A player character always says who it is; the setting is for the rest.
+                const plate = token.kind === "PC" ? "always" : plates === "never" ? null : plates;
                 const moving = offset?.ids.has(token.id);
                 const left = token.x * width + (moving ? offset!.dx : 0);
                 const top = token.y * height + (moving ? offset!.dy : 0);

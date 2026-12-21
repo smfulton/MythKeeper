@@ -110,8 +110,9 @@ const toolButton = `
  * Ctrl+Shift+G ungroup them. Hold still on the map to ping;
  * the GM's L ("look here") moves everyone's view to theirs. M takes the ruler (on maps with a grid).
  */
-const PLATES_KEY = "mk.live.plates";
-const PLATE_MODES: PlateMode[] = ["hover", "always", "never"];
+/** A new key: names now show always by default, also for those who had the old default saved. */
+const PLATES_KEY = "mk.live.nameplates";
+const PLATE_MODES: PlateMode[] = ["always", "hover", "never"];
 const PLATE_LABELS: Record<PlateMode, string> = { hover: "on hover or when selected", always: "always", never: "never" };
 
 export default function LiveSessionPage() {
@@ -149,7 +150,7 @@ export default function LiveSessionPage() {
     const [pulse, setPulse] = useState<{ id: string; key: number } | null>(null);
     /** The tokens of the panel row under the mouse. */
     const [hovered, setHovered] = useState<Set<string>>(new Set());
-    const [plates, setPlates] = useState<PlateMode>(() => stored<PlateMode>(PLATES_KEY, "hover", ["always", "hover", "never"]));
+    const [plates, setPlates] = useState<PlateMode>(() => stored<PlateMode>(PLATES_KEY, "always", ["always", "hover", "never"]));
     useEffect(() => {
         localStorage.setItem(PLATES_KEY, plates);
     }, [plates]);
@@ -1122,9 +1123,9 @@ export default function LiveSessionPage() {
                             <button
                                 type="button"
                                 onClick={() => setPlates(current => PLATE_MODES[(PLATE_MODES.indexOf(current) + 1) % PLATE_MODES.length])}
-                                aria-label={`Names under tokens: ${PLATE_LABELS[plates]}`}
-                                title={`Names under tokens: ${PLATE_LABELS[plates]} (click to change)`}
-                                className={`${toolButton} ${plates === "always" ? "ring-2 ring-indigo-500" : ""}`}
+                                aria-label={`Names under enemies and NPCs: ${PLATE_LABELS[plates]}`}
+                                title={`Names under enemies and NPCs: ${PLATE_LABELS[plates]} (click to change). Characters always show theirs`}
+                                className={toolButton}
                             >
                                 {plates === "never" ? <CaptionsOff size={16} /> : <Captions size={16} />}
                             </button>
