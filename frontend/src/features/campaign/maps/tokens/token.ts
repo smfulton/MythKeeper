@@ -36,6 +36,9 @@ export interface MapTokenResponse {
     conditions: string[];
     /** Place in the turn order; null when not in it. */
     initiative: number | null;
+    /** GM only: the enemy group it is in; null when none. */
+    groupId: string | null;
+    groupName: string | null;
     version: number;
 }
 
@@ -61,6 +64,16 @@ export interface AddTokensRequest {
     hidden?: boolean;
     /** Enemies; characters and NPCs bring their own. */
     creatureSize?: CreatureSize;
+}
+
+/** When the names under the tokens show; each person picks. */
+export type PlateMode = "always" | "hover" | "never";
+
+export interface UpdateTokenGroupRequest {
+    name?: string;
+    /** For every token in the group. */
+    hidden?: boolean;
+    locked?: boolean;
 }
 
 export interface TokenMove {

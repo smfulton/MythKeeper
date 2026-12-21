@@ -36,7 +36,9 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.RestoreTokenRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.UpdateTokenRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.MapToken;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
+import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenGroup;
 import com.seanfulton.MythKeeper.campaign.map.token.repository.MapTokenRepository;
+import com.seanfulton.MythKeeper.campaign.map.token.repository.TokenGroupRepository;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
@@ -81,7 +83,7 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional(readOnly = true)
 public class MapTokenService {
 
-    public static final int MAX_ENEMIES_PER_ADD = 20;
+    public static final int MAX_ENEMIES_PER_ADD = 50;
     public static final int MAX_CONDITIONS = 12;
     public static final int MAX_CONDITION_LENGTH = 30;
     public static final int MAX_HP = 100_000;
@@ -92,6 +94,7 @@ public class MapTokenService {
     private static final double ENEMY_SPACING = 0.04;
 
     private final MapTokenRepository tokenRepository;
+    private final TokenGroupRepository groupRepository;
     private final CampaignMapRepository mapRepository;
     private final PlayerCharacterRepository characterRepository;
     private final NpcRepository npcRepository;
@@ -175,11 +178,22 @@ public class MapTokenService {
                 CreatureSize size = request.creatureSize() == null ? CreatureSize.MEDIUM : request.creatureSize();
                 double square = map.getGridCell() == null ? ENEMY_SPACING : map.getGridCell() / map.getWidth();
                 double stepX = square * spacing(size, map);
+                double stepY = stepX * map.getWidth() / map.getHeight();
+                // A near-square block centred on the drop point, as far apart as they are wide.
+                int columns = (int) Math.ceil(Math.sqrt(count));
+                int rows = (count + columns - 1) / columns;
+                TokenGroup group = null;
+                if (count > 1) {
+                    group = new TokenGroup();
+                    group.setMap(map);
+                    group.setName(name);
+                    groupRepository.save(group);
+                }
                 for (int i = 0; i < count; i++) {
-                    // Lay them out in rows of five beside the first one, as far apart as they are wide.
-                    double ex = clamp(x + (i % 5) * stepX);
-                    double ey = clamp(y + (i / 5) * stepX * map.getWidth() / map.getHeight());
+                    double ex = clamp(x + (i % columns - (columns - 1) / 2.0) * stepX);
+                    double ey = clamp(y + (i / columns - (rows - 1) / 2.0) * stepY);
                     MapToken token = newToken(map, TokenKind.ENEMY, ex, ey, hidden, request.hp(), request.maxHp());
+                    token.setGroup(group);
                     token.setName(count > 1 ? name + " " + (i + 1) : name);
                     token.setEnemyNormalSize(size);
                     resize(token, size, null);
@@ -399,6 +413,7 @@ public class MapTokenService {
         List<MapToken> tokens = tokenRepository.findByMapOrderByKindAscNumberAsc(map);
         boolean combatChanged = leaveCombat(map, tokens);
         tokenRepository.deleteAll(tokens);
+        groupRepository.deleteEmpty(map);
         map.setNextPcNumber(1);
         map.setNextNpcNumber(1);
         map.setNextEnemyNumber(1);
@@ -451,6 +466,9 @@ public class MapTokenService {
                 token.setName(name);
                 token.setEnemyNormalSize(request.normalSize() != null ? request.normalSize() : request.creatureSize());
                 token.setImage(images.takeBack(request.imageId(), campaign));
+                if (request.groupId() != null) {
+                    token.setGroup(groupRepository.findByIdAndMap(request.groupId(), map).orElse(null));
+                }
             }
         }
         token.setX(clamp(request.x()));
@@ -562,6 +580,18 @@ public class MapTokenService {
      * Sends a change to every GM (in full) and, if the map is shown live, to each player in the
      * version they may see.
      */
+    /** Tells everyone of changed tokens and gives them back as the GM sees them. */
+    List<MapTokenResponse> published(CampaignMap map, List<MapToken> tokens, Map<Long, TokenSight> before, User user) {
+        Map<Long, TokenSight> sights = new HashMap<>(sights(tokens));
+        sights.putAll(before);
+        publish(map, LiveEvent.Type.TOKEN_UPDATED, tokens, sights);
+        return tokens.stream().map(token -> toResponse(token, true, user.getUsername())).toList();
+    }
+
+    static Map<Long, TokenSight> sightsOf(List<MapToken> tokens) {
+        return sights(tokens);
+    }
+
     void publish(CampaignMap map, LiveEvent.Type type, List<MapToken> tokens) {
         publish(map, type, tokens, sights(tokens));
     }
@@ -668,7 +698,7 @@ public class MapTokenService {
     // --- Helpers ---
 
     /** Like requireMap, but holds the map row until the transaction ends (for numbering). */
-    private CampaignMap lockMap(Long mapId, Campaign campaign) {
+    CampaignMap lockMap(Long mapId, Campaign campaign) {
         return mapRepository.lockByIdAndCampaign(mapId, campaign)
                 .orElseThrow(() -> new NotFoundException("Map not found"));
     }
@@ -901,6 +931,8 @@ public class MapTokenService {
                 health(hp, maxHp),
                 conditions,
                 token.getInitiative(),
+                gm && token.getGroup() != null ? token.getGroup().getPublicId() : null,
+                gm && token.getGroup() != null ? token.getGroup().getName() : null,
                 token.getVersion()
         );
     }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Circle, Cloud, CloudFog, Cone, Grid3x3, Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
+import { Box, Captions, CaptionsOff, Circle, Cloud, CloudFog, Cone, Grid3x3, Group as GroupIcon, Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
@@ -14,8 +14,8 @@ import TableHandouts from "../../handouts/components/TableHandouts";
 import { useMapImage } from "../../maps/hooks/useMapImage";
 import { fillMapFog, getMaps, paintMapFog, setMapFog, setMapGrid } from "../../maps/services/mapApi";
 import type { CampaignMapResponse, MapFog, MapGrid } from "../../maps/types/map";
-import { TOKEN_DRAG_TYPE, type CombatResponse, type MapTokenResponse, type TokenDragData, type TokenMove, type UpdateTokenRequest } from "../../maps/tokens/token";
-import { addTokens, getTokens, moveTokens, removeToken, restoreToken, updateToken } from "../../maps/tokens/tokenApi";
+import { TOKEN_DRAG_TYPE, type CombatResponse, type MapTokenResponse, type PlateMode, type TokenDragData, type TokenMove, type UpdateTokenGroupRequest, type UpdateTokenRequest } from "../../maps/tokens/token";
+import { addTokens, getTokens, groupTokens, moveTokens, removeToken, restoreToken, ungroupTokens, updateToken, updateTokenGroup } from "../../maps/tokens/tokenApi";
 import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startCombat } from "../../maps/tokens/combatApi";
 import { getNpcs } from "../../npcs/services/npcApi";
 import type { NpcResponse } from "../../npcs/types/npc";
@@ -42,7 +42,7 @@ import TablePanel from "../components/table/TablePanel";
 import TokenLayer from "../components/table/TokenLayer";
 import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
 import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareMeasure, shareView, showMap, startLiveSession } from "../services/liveApi";
-import { useStoredFlag } from "../utils/storage";
+import { stored, useStoredFlag } from "../utils/storage";
 import { useCurrentSlug } from "../../hooks/useCurrentSlug";
 import { campaignPath, sheetPath } from "../../utils/campaignPaths";
 import { squaresOf, type CreatureSize } from "../../types/creatureSize";
@@ -102,9 +102,14 @@ const toolButton = `
  * The tabletop: a top bar, the party on the left, the shared map with tokens in the middle and
  * chat with dice in the bottom-right corner. The GM can open it between sessions to set maps and
  * tokens up. Shortcuts: F fit, + / - zoom, C chat, [ party panel, arrows move the selection,
- * Tab next token, Esc deselect, Delete remove (GM), Ctrl+Z undo (GM). Hold still on the map to ping;
+ * Tab next token, Esc deselect, Delete remove (GM), Ctrl+Z undo (GM), Ctrl+G group the selected enemies (GM),
+ * Ctrl+Shift+G ungroup them. Hold still on the map to ping;
  * the GM's L ("look here") moves everyone's view to theirs. M takes the ruler (on maps with a grid).
  */
+const PLATES_KEY = "mk.live.plates";
+const PLATE_MODES: PlateMode[] = ["hover", "always", "never"];
+const PLATE_LABELS: Record<PlateMode, string> = { hover: "on hover or when selected", always: "always", never: "never" };
+
 export default function LiveSessionPage() {
 
     const { campaignId = "" } = useParams();
@@ -138,6 +143,10 @@ export default function LiveSessionPage() {
     const [tokenReload, setTokenReload] = useState(0);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [pulse, setPulse] = useState<{ id: string; key: number } | null>(null);
+    const [plates, setPlates] = useState<PlateMode>(() => stored<PlateMode>(PLATES_KEY, "hover", ["always", "hover", "never"]));
+    useEffect(() => {
+        localStorage.setItem(PLATES_KEY, plates);
+    }, [plates]);
     const [undoCount, setUndoCount] = useState(0);
     const undoStack = useRef<UndoStep[]>([]);
 
@@ -280,6 +289,7 @@ export default function LiveSessionPage() {
     const activeTool = grid && !draft && !fogOpen ? tool : null;
     const visiblePings = pings.filter(p => p.mapId === viewedId);
     const visibleSelection = new Set((tokens ?? []).filter(token => selected.has(token.id)).map(token => token.id));
+    const selectedEnemies = (tokens ?? []).filter(token => visibleSelection.has(token.id) && token.kind === "ENEMY");
 
     function applyTokens(mapId: string, change: (tokens: MapTokenResponse[]) => MapTokenResponse[]) {
         setTokenState(current => current && current.mapId === mapId ? { mapId, tokens: change(current.tokens) } : current);
@@ -587,6 +597,51 @@ export default function LiveSessionPage() {
         }
     }
 
+    /** GM: the selected enemies become one group. */
+    async function handleGroup(ids: string[]) {
+        if (viewedId == null || ids.length === 0) {
+            return;
+        }
+        const mapId = viewedId;
+        setActionError("");
+        try {
+            const saved = await groupTokens(campaignId, mapId, ids);
+            applyTokens(mapId, list => upsert(list, saved));
+        } catch (err) {
+            fail(err, "Could not group those.");
+        }
+    }
+
+    async function handleUngroup(groupIds: string[]) {
+        if (viewedId == null) {
+            return;
+        }
+        const mapId = viewedId;
+        setActionError("");
+        try {
+            for (const groupId of groupIds) {
+                const saved = await ungroupTokens(campaignId, mapId, groupId);
+                applyTokens(mapId, list => upsert(list, saved));
+            }
+        } catch (err) {
+            fail(err, "Could not ungroup those.");
+        }
+    }
+
+    async function handleGroupChange(groupId: string, request: UpdateTokenGroupRequest) {
+        if (viewedId == null) {
+            return;
+        }
+        const mapId = viewedId;
+        setActionError("");
+        try {
+            const saved = await updateTokenGroup(campaignId, mapId, groupId, request);
+            applyTokens(mapId, list => upsert(list, saved));
+        } catch (err) {
+            fail(err, "Could not change that group.");
+        }
+    }
+
     async function handleUpdate(tokenId: string, request: UpdateTokenRequest) {
         if (viewedId == null) {
             return;
@@ -738,6 +793,18 @@ export default function LiveSessionPage() {
                 return;
             }
             const key = event.key.toLowerCase();
+            if ((event.ctrlKey || event.metaKey) && key === "g") {
+                const enemies = (tokens ?? []).filter(token => visibleSelection.has(token.id) && token.kind === "ENEMY");
+                if (isGm && enemies.length > 0) {
+                    event.preventDefault();
+                    if (event.shiftKey) {
+                        void handleUngroup([...new Set(enemies.flatMap(token => token.groupId ?? []))]);
+                    } else {
+                        void handleGroup(enemies.map(token => token.id));
+                    }
+                }
+                return;
+            }
             if ((event.ctrlKey || event.metaKey) && key === "z") {
                 if (isGm) {
                     event.preventDefault();
@@ -1000,6 +1067,26 @@ export default function LiveSessionPage() {
                                     <ScanEye size={16} />
                                 </button>
                             )}
+                            {isGm && selectedEnemies.length > 1 && (
+                                <button
+                                    type="button"
+                                    onClick={() => void handleGroup(selectedEnemies.map(token => token.id))}
+                                    aria-label="Group the selected enemies ( Ctrl+G )"
+                                    title="Group the selected enemies ( Ctrl+G )"
+                                    className={toolButton}
+                                >
+                                    <GroupIcon size={16} />
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setPlates(current => PLATE_MODES[(PLATE_MODES.indexOf(current) + 1) % PLATE_MODES.length])}
+                                aria-label={`Names under tokens: ${PLATE_LABELS[plates]}`}
+                                title={`Names under tokens: ${PLATE_LABELS[plates]} (click to change)`}
+                                className={`${toolButton} ${plates === "always" ? "ring-2 ring-indigo-500" : ""}`}
+                            >
+                                {plates === "never" ? <CaptionsOff size={16} /> : <Captions size={16} />}
+                            </button>
                             <button type="button" onClick={() => viewer.current?.zoomBy(0.8)} aria-label="Zoom out ( - )" title="Zoom out ( - )" className={toolButton}>
                                 <Minus size={16} />
                             </button>
@@ -1084,6 +1171,9 @@ export default function LiveSessionPage() {
                         onUpdate={(tokenId, request) => void handleUpdate(tokenId, request)}
                         onPicture={handlePicture}
                         onRemove={tokenId => void handleRemove([tokenId])}
+                        onGroupChange={(groupId, request) => void handleGroupChange(groupId, request)}
+                        onUngroup={groupId => void handleUngroup([groupId])}
+                        onSelectMany={ids => setSelected(new Set(ids))}
                     />
                 </div>
 
@@ -1185,6 +1275,7 @@ export default function LiveSessionPage() {
                                     pulse={pulse}
                                     grid={grid}
                                     actingId={campaign.initiativeEnabled ? combat?.turnTokenId ?? null : null}
+                                    plates={plates}
                                 />
                                 {grid && (
                                     <MeasureLayer

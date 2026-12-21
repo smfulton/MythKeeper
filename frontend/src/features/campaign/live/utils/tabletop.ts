@@ -111,6 +111,47 @@ export function enemiesLike(token: MapTokenResponse, tokens: MapTokenResponse[])
         other.kind === "ENEMY" && other.id !== token.id && enemyGroup(other.name) === enemyGroup(token.name));
 }
 
+/** What a token's nameplate says: "E1 · Darkling", without the number that repeats the code. */
+export function plateText(token: MapTokenResponse): string {
+    return `${token.code} · ${token.kind === "ENEMY" ? enemyGroup(token.name) : token.name}`;
+}
+
+/** An enemy group, or an enemy in none, in the order the first of each comes. */
+export type EnemyEntry =
+    | { kind: "group"; id: string; name: string; tokens: MapTokenResponse[] }
+    | { kind: "token"; token: MapTokenResponse };
+
+export function enemyEntries(enemies: MapTokenResponse[]): EnemyEntry[] {
+    const entries: EnemyEntry[] = [];
+    const groups = new Map<string, MapTokenResponse[]>();
+    for (const token of enemies) {
+        if (token.groupId == null) {
+            entries.push({ kind: "token", token });
+        } else if (groups.has(token.groupId)) {
+            groups.get(token.groupId)!.push(token);
+        } else {
+            const tokens = [token];
+            groups.set(token.groupId, tokens);
+            entries.push({ kind: "group", id: token.groupId, name: token.groupName ?? enemyGroup(token.name), tokens });
+        }
+    }
+    return entries;
+}
+
+/** Tokens that aren't down; one without HP counts as up. */
+export function aliveCount(tokens: MapTokenResponse[]): number {
+    return tokens.filter(token => token.health !== "DOWN").length;
+}
+
+/** The group's HP added up, counting none below 0; null when no token has HP. */
+export function groupHp(tokens: MapTokenResponse[]): { hp: number; maxHp: number } | null {
+    const counted = tokens.filter(token => token.hp != null && token.maxHp != null);
+    if (counted.length === 0) {
+        return null;
+    }
+    return counted.reduce((sum, token) => ({ hp: sum.hp + Math.max(0, token.hp!), maxHp: sum.maxHp + token.maxHp! }), { hp: 0, maxHp: 0 });
+}
+
 /** A steady colour per person, so a table can tell whose ping is whose. */
 export const PING_COLORS = ["#f59e0b", "#22c55e", "#3b82f6", "#ec4899", "#a855f7", "#14b8a6", "#f97316", "#eab308"];
 

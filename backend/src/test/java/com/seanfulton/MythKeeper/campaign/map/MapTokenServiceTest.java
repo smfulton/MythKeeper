@@ -48,6 +48,7 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.UpdateTokenRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.MapToken;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
 import com.seanfulton.MythKeeper.campaign.map.token.repository.MapTokenRepository;
+import com.seanfulton.MythKeeper.campaign.map.token.repository.TokenGroupRepository;
 import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.campaign.npc.repository.NpcRepository;
@@ -65,6 +66,7 @@ import jakarta.persistence.EntityManager;
 class MapTokenServiceTest {
 
     @Mock private MapTokenRepository tokenRepository;
+    @Mock private TokenGroupRepository groupRepository;
     @Mock private CampaignMapRepository mapRepository;
     @Mock private PlayerCharacterRepository characterRepository;
     @Mock private NpcRepository npcRepository;
@@ -89,7 +91,7 @@ class MapTokenServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new MapTokenService(tokenRepository, mapRepository, characterRepository, npcRepository,
+        service = new MapTokenService(tokenRepository, groupRepository, mapRepository, characterRepository, npcRepository,
                 memberRepository, liveSessionService, sheetTemplates, images, entityManager, events);
 
         gm = user(1L, "gwen");
@@ -130,8 +132,13 @@ class MapTokenServiceTest {
         assertEquals(List.of("E1", "E2", "E3"), goblins.stream().map(MapTokenResponse::code).toList());
         assertEquals(List.of("Goblin 1", "Goblin 2", "Goblin 3"), goblins.stream().map(MapTokenResponse::name).toList());
         assertEquals(7, goblins.get(0).hp()); // hp starts at max
-        assertEquals(0.5, goblins.get(0).x());
-        assertTrue(goblins.get(1).x() > goblins.get(0).x());
+        // A block of two by two, centred where they were dropped.
+        assertEquals(0.5, (goblins.get(0).x() + goblins.get(1).x()) / 2, 1e-9);
+        assertEquals(goblins.get(0).x(), goblins.get(2).x(), 1e-9);
+        assertTrue(goblins.get(2).y() > goblins.get(0).y());
+        // Added together, they are a group the GM sees.
+        assertEquals(List.of("Goblin", "Goblin", "Goblin"), goblins.stream().map(MapTokenResponse::groupName).toList());
+        assertEquals(1, goblins.stream().map(MapTokenResponse::groupId).distinct().count());
         assertEquals(4, map.getNextEnemyNumber());
         verify(mapRepository).save(map);
     }
@@ -154,7 +161,7 @@ class MapTokenServiceTest {
     void add_problems() {
         assertThrows(ForbiddenException.class, () -> service.add(5L, enemies("Goblin", 1, (Integer) null), playerAccess(), pip));
         assertThrows(BadRequestException.class, () -> service.add(5L, enemies(" ", 1, (Integer) null), gmAccess(), gm));
-        assertThrows(BadRequestException.class, () -> service.add(5L, enemies("Goblin", 21, (Integer) null), gmAccess(), gm));
+        assertThrows(BadRequestException.class, () -> service.add(5L, enemies("Goblin", 51, (Integer) null), gmAccess(), gm));
         assertThrows(BadRequestException.class, () -> service.add(5L,
                 new AddTokensRequest(TokenKind.ENEMY, null, null, "Goblin", 1, 0.5, 0.5, 5, null, null, null), gmAccess(), gm));
         when(characterRepository.findByIdAndCampaign(20L, campaign)).thenReturn(Optional.of(pipsCharacter));
@@ -482,7 +489,7 @@ class MapTokenServiceTest {
 
     private RestoreTokenRequest restore(int number) {
         return new RestoreTokenRequest(TokenKind.ENEMY, number, null, null, "Goblin " + number,
-                0.4, 0.4, CreatureSize.GARGANTUAN, 5, CreatureSize.HUGE, 0, false, false, 3, 7, List.of("Prone"), null, null);
+                0.4, 0.4, CreatureSize.GARGANTUAN, 5, CreatureSize.HUGE, 0, false, false, 3, 7, List.of("Prone"), null, null, null);
     }
 
     private MapTokenResponse resize(MapToken token, CreatureSize size, Double squares) {

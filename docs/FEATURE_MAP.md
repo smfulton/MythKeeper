@@ -94,6 +94,50 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.17 | 💡 3D dice | Optional physics dice on top of the 2D dice |
 | 4.18 | **Voice channel link** | A Discord or other voice link on the campaign, one click from the live view. Built-in voice and video is not planned |
 | 4.19 | ✅ **Creature sizes** | Built on `feature/token-sizes`. Tokens use the 5th Edition sizes, Tiny to Gargantuan, instead of a plain 1–6. Characters and NPCs have a size that their tokens start with. See the details below |
+| 4.20 | ✅ **Nameplates & enemy groups** | Built on `feature/token-groups`. Code and name under each token, Small drawn smaller, up to 50 enemies at a time, and enemy groups the GM collapses, hides and locks as one. See the details below |
+
+### 4.20 Nameplates & enemy groups: details
+
+Built on `feature/token-groups`. Asked for after a session with 25 minions: the map showed only E1…E25, Small and Medium
+tokens looked the same, adding stopped at 20, and the enemy list was 25 rows to hide and lock one at a time.
+
+**Nameplates.** A label under each token: its code and name, "E1 · Darkling". A trailing number that only repeats the code
+("Darkling 1") is left out. Each person picks in the map's toolbar when plates show: always, on hover or when selected
+(the default), or never. Kept in the browser. Players see the plates of the tokens they see, as they already see the names.
+
+**Small looks smaller.** A Small token is drawn at three quarters of its square, centred. It still takes a whole square, as the
+rules say, and still snaps and measures as one square. Tiny stays at half a square.
+
+**Adding enemies.** Up to 50 at a time (was 20). They are laid out in a near-square block centred on the drop point, as far
+apart as they are wide, instead of rows of five to the right.
+
+**Enemy groups** (GM only: players see no groups)
+- A token belongs to at most one group. Only enemies are grouped: characters and NPCs have their own sections.
+- Adding more than one enemy at once makes a group with the name typed: "Darkling".
+- On the map, select enemies and press **Group** (or Ctrl+G) to put them in a new group, named after them ("Darkling", or "Imp & Ogre" when mixed); tokens
+  leave the group they were in. **Ungroup** takes the selected tokens' groups apart.
+- In the Enemies section a group is one row that opens and closes: **▸ Darkling (17/25)**, alive out of all, with the group's
+  HP added up. Open, it lists its tokens as before. Whether it is open is kept in the browser.
+- The eye and the lock on a group's row hide or lock **every token in it**. Clicking the row selects all of them on the map, so
+  they can be dragged together. The name can be changed.
+- "Alive" is a token that isn't down (0 HP or less). A token without HP counts as alive.
+- Removing a token leaves its group, and undoing the removal puts it back in. A group with no tokens left isn't shown; it is
+  deleted with Ungroup or when the map is cleared.
+
+**Data (V41):** `map_token_group` (`public_id`, map, name) and `map_token.group_id` (null: no group).
+
+**API** (OWNER / DM)
+- Tokens gain `groupId` and `groupName` (null for players).
+- `POST /campaigns/{id}/maps/{mapId}/token-groups` `{tokenIds, name?}` makes a group; `PATCH …/token-groups/{groupId}`
+  `{name?, hidden?, locked?}` renames it or hides or locks every token in it; `DELETE …/token-groups/{groupId}` ungroups.
+- `POST …/tokens` with `count` up to 50; `POST …/tokens/restore` takes `groupId`.
+
+**Left for later** (round 2, in this order of time saved at the table): damage or healing to a whole selection or group with
+"saved: half"; one initiative for a group; HP from dice when adding (`2d8+2`); conditions on a whole group; a colour per group;
+"clear the fallen" with undo; a name for players separate from the GM's; panel search and sorting with hover to find a token;
+saving a group as an encounter (6.2).
+
+**Size:** M, one branch: `feature/token-groups`.
 
 ### 4.19 Creature sizes: details
 
@@ -1054,6 +1098,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
+    Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups` (round 2 of it waits to be asked for).
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
     Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`. X.14 deployment waits for a choice of host and domain.
 

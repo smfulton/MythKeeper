@@ -39,6 +39,9 @@ public record MapTokenResponse(
         List<String> conditions,
         /** The score this token acts at; null when it isn't in the order. */
         Integer initiative,
+        /** GM only: the enemy group it is in; null when none. */
+        String groupId,
+        String groupName,
         long version
 ) {
     public enum Health {
