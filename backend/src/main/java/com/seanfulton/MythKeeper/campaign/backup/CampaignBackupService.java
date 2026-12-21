@@ -13,6 +13,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.backup.CampaignBackup.Agreement;
 import com.seanfulton.MythKeeper.campaign.backup.CampaignBackup.Hero;
 import com.seanfulton.MythKeeper.campaign.backup.CampaignBackup.Person;
 import com.seanfulton.MythKeeper.campaign.backup.CampaignBackup.Place;
@@ -52,6 +53,8 @@ import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.campaign.session.entity.GameSession;
 import com.seanfulton.MythKeeper.campaign.session.repository.GameSessionRepository;
+import com.seanfulton.MythKeeper.campaign.sessionzero.SessionZeroRepository;
+import com.seanfulton.MythKeeper.campaign.sessionzero.SessionZeroService;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.user.entity.User;
 
@@ -88,6 +91,10 @@ public class CampaignBackupService {
     private final SheetTemplateRepository templates;
 
     private final SheetTemplateService sheetTemplates;
+
+    private final SessionZeroRepository sessionZeros;
+
+    private final SessionZeroService sessionZero;
 
     private final Clock clock;
 
@@ -131,7 +138,10 @@ public class CampaignBackupService {
                 safetyTopics.findByCampaign(campaign).stream()
                         .map(topic -> new Topic(topic.getKind(), topic.getText()))
                         .toList(),
-                currencies.findByCampaignOrderByIdAsc(campaign).stream().map(LootCurrency::getName).toList());
+                currencies.findByCampaignOrderByIdAsc(campaign).stream().map(LootCurrency::getName).toList(),
+                sessionZeros.findById(campaign.getId())
+                        .map(zero -> new Agreement(zero.getTone(), zero.getHouseRules(), zero.getExpectations()))
+                        .orElse(null));
     }
 
     // --- Import ---
@@ -242,6 +252,11 @@ public class CampaignBackupService {
             made.setCampaign(campaign);
             made.setName(name.strip());
             currencies.save(made);
+        }
+
+        if (backup.sessionZero() != null) {
+            Agreement agreement = backup.sessionZero();
+            sessionZero.copy(agreement.tone(), agreement.houseRules(), agreement.expectations(), campaign, user);
         }
 
         campaigns.flush();
