@@ -8,10 +8,11 @@ import {
     Settings,
     ChevronLeft,
     ChevronRight,
-    Activity
+    Activity,
+    X
 } from "lucide-react";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { amIAdmin } from "../../features/admin/services/adminApi";
@@ -83,7 +84,14 @@ const adminItem: MenuItem = {
 };
 
 
-export default function Sidebar() {
+interface Props {
+    /** On phones, where it lies over the page and is closed until asked for. */
+    open: boolean;
+    onClose: () => void;
+}
+
+
+export default function Sidebar({ open, onClose }: Props) {
 
     // Whoever runs the server gets one more entry.
     const username = useAuth().user?.username;
@@ -97,18 +105,56 @@ export default function Sidebar() {
 
     const items = username && adminName === username ? [...menuItems, adminItem] : menuItems;
 
-    // Start narrow on phones, so pages (the live tabletop above all) get the width.
     const { pathname } = useLocation();
 
-    const [collapsed, setCollapsed] =
-        useState(() => window.innerWidth < 768);
+    // Start narrow on tablets, so pages (the live tabletop above all) get the width.
+    const [narrow, setNarrow] =
+        useState(() => window.innerWidth < 1024);
+
+    // Over the page there is room for the names.
+    const collapsed = narrow && !open;
+
+    const toggle = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        toggle.current?.focus();
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                onClose();
+            }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [open, onClose]);
+
+    /** Any link in it leads to another page, which the open menu would cover. */
+    function closeAfterLink(event: MouseEvent) {
+        if (open && (event.target as Element).closest("a")) {
+            onClose();
+        }
+    }
 
 
     return (
 
+        <>
+
+        {open && (
+            <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-40 bg-black/50 md:hidden" />
+        )}
+
         <aside
+            id="main-menu"
+            onClick={closeAfterLink}
             className={`
-                ${collapsed ? "w-20" : "w-72"}
+                fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw]
+                ${open ? "translate-x-0" : "invisible -translate-x-full"}
+
+                md:visible md:static md:z-auto md:max-w-none md:shrink-0 md:translate-x-0
+                ${collapsed ? "md:w-20" : "md:w-72"}
 
                 flex
                 flex-col
@@ -154,9 +200,10 @@ export default function Sidebar() {
 
 
                 <button
-                    onClick={() =>
-                        setCollapsed(!collapsed)
-                    }
+                    ref={toggle}
+                    type="button"
+                    aria-label={open ? "Close the menu" : collapsed ? "Widen the menu" : "Narrow the menu"}
+                    onClick={() => open ? onClose() : setNarrow(!narrow)}
                     className="
                         rounded
                         p-2
@@ -164,7 +211,9 @@ export default function Sidebar() {
                     "
                 >
 
-                    {collapsed
+                    {open
+                        ? <X size={18}/>
+                        : collapsed
                         ? <ChevronRight size={18}/>
                         : <ChevronLeft size={18}/>
                     }
@@ -212,6 +261,8 @@ export default function Sidebar() {
                         <NavLink
                             key={item.name}
                             to={item.path}
+                            title={collapsed ? item.name : undefined}
+                            aria-label={item.name}
                             className={({ isActive }) => `
 
                                 flex
@@ -292,6 +343,8 @@ export default function Sidebar() {
 
 
         </aside>
+
+        </>
 
     );
 }

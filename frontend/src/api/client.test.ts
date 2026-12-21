@@ -162,6 +162,17 @@ describe("api requests", () => {
         expect(localStorage.getItem(client.TOKEN_STORAGE_KEY)).toBeNull();
     });
 
+    it("stay signed in when the server can't be reached for the refresh", async () => {
+        const token = tokenExpiringIn(600);
+        client.storeToken(token);
+        handle = async config => ({ status: config.url === "/v1/auth/refresh" ? 503 : 401 });
+
+        await expect(client.api.get("/v1/campaigns")).rejects.toThrow();
+
+        expect(window.location.href).toBe("/campaigns");
+        expect(localStorage.getItem(client.TOKEN_STORAGE_KEY)).toBe(token);
+    });
+
     it("never refresh for a failed sign-in", async () => {
         handle = async () => ({ status: 401 });
 
@@ -182,5 +193,41 @@ describe("an error for a file download", () => {
         });
         const error = await client.api.get("/v1/users/me/export", { responseType: "blob" }).catch(caught => caught);
         expect(client.getErrorMessage(error, "fallback")).toBe("Try again in 3 minutes.");
+    });
+});
+
+describe("picking a stored sign-in up again", () => {
+    const restore = async () => (await import("../contexts/restoreSession")).restoreSession();
+    const user = { username: "ana", displayName: "Ana", timeZone: null };
+
+    it("gives the user", async () => {
+        const token = tokenExpiringIn(600);
+        client.storeToken(token);
+        handle = async () => ({ status: 200, data: user });
+        expect(await restore()).toEqual({ token, user });
+    });
+
+    it("waits for a server that doesn't answer, whether or not the token has run out", async () => {
+        for (const seconds of [600, -600]) {
+            for (const status of [502, 503, 500, 429]) {
+                client.storeToken(tokenExpiringIn(seconds));
+                handle = async () => ({ status });
+                expect(await restore()).toBe("unreachable");
+            }
+            client.storeToken(tokenExpiringIn(seconds));
+            handle = async () => { throw new AxiosError("Network Error", "ERR_NETWORK"); };
+            expect(await restore()).toBe("unreachable");
+            expect(localStorage.getItem(client.TOKEN_STORAGE_KEY)).not.toBeNull();
+        }
+    });
+
+    it("is over when the server says so, or the user is gone", async () => {
+        client.storeToken(tokenExpiringIn(-600));
+        handle = async () => ({ status: 401 });
+        expect(await restore()).toBe("signedOut");
+
+        client.storeToken(tokenExpiringIn(600));
+        handle = async () => ({ status: 404 });
+        expect(await restore()).toBe("signedOut");
     });
 });

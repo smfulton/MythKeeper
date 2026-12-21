@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, type RefObject } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronRight, Moon, Sun, UserCircle } from "lucide-react";
+import { ChevronRight, LogOut, Menu, Moon, Sun, UserCircle } from "lucide-react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../contexts/AuthContext";
 import { usePageTitleOverride } from "../../contexts/PageTitleContext";
@@ -8,7 +8,14 @@ import { pageMetaFor } from "./pageTitles";
 import NotificationBell from "../../features/notifications/components/NotificationBell";
 
 
-export default function Header() {
+interface Props {
+    menuButton: RefObject<HTMLButtonElement | null>;
+    menuOpen: boolean;
+    onOpenMenu: () => void;
+}
+
+
+export default function Header({ menuButton, menuOpen, onOpenMenu }: Props) {
 
     const { theme, toggleTheme } = useTheme();
 
@@ -30,15 +37,18 @@ export default function Header() {
             className="
                 flex
                 h-16
+                shrink-0
                 items-center
                 justify-between
+                gap-2
 
                 border-b
                 border-zinc-200
 
                 bg-white
 
-                px-6
+                px-3
+                md:px-6
 
                 dark:border-zinc-800
                 dark:bg-zinc-900
@@ -46,9 +56,24 @@ export default function Header() {
         >
 
 
+            {/* The menu, on phones */}
+
+            <button
+                ref={menuButton}
+                type="button"
+                aria-label="Open the menu"
+                aria-controls="main-menu"
+                aria-expanded={menuOpen}
+                onClick={onOpenMenu}
+                className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 md:hidden dark:hover:bg-zinc-800"
+            >
+                <Menu size={20} />
+            </button>
+
+
             {/* Page title */}
 
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
 
                 {meta.breadcrumbs && (
                     <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-zinc-500">
@@ -78,7 +103,7 @@ export default function Header() {
                 </h2>
 
                 {meta.subtitle && (
-                    <p className="text-xs text-zinc-500">
+                    <p className="hidden truncate text-xs text-zinc-500 md:block">
                         {meta.subtitle}
                     </p>
                 )}
@@ -92,8 +117,10 @@ export default function Header() {
             <div
                 className="
                     flex
+                    shrink-0
                     items-center
-                    gap-3
+                    gap-1
+                    sm:gap-3
                 "
             >
 
@@ -131,9 +158,10 @@ export default function Header() {
 
                 <div
                     className="
-                        flex
+                        hidden
                         items-center
                         gap-3
+                        sm:flex
 
                         rounded-lg
 
@@ -155,10 +183,7 @@ export default function Header() {
 
 
                     <div
-                        className="
-                            hidden
-                            sm:block
-                        "
+                        className="min-w-0"
                     >
 
                         <p
@@ -194,10 +219,11 @@ export default function Header() {
 
                 <button
                     onClick={logout}
+                    aria-label="Logout"
                     className="
                         rounded-lg
-                        px-3
-                        py-2
+                        p-2
+                        sm:px-3
 
                         text-sm
 
@@ -207,7 +233,8 @@ export default function Header() {
                         hover:text-red-400
                     "
                 >
-                    Logout
+                    <LogOut size={20} aria-hidden="true" className="sm:hidden" />
+                    <span className="hidden sm:inline">Logout</span>
                 </button>
 
 

@@ -143,6 +143,11 @@ api.interceptors.response.use(
                 config.headers.Authorization = `Bearer ${token}`;
                 return api(config);
             }
+            // Refused is one thing (the token is gone then); not reached is another: the server may be
+            // restarting, and the sign-in is still good.
+            if (localStorage.getItem(TOKEN_STORAGE_KEY)) {
+                return Promise.reject(error);
+            }
         }
 
         // The sign-in itself is over.
