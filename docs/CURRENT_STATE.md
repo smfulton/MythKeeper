@@ -504,7 +504,7 @@ to 3 aren't needed. H2 isn't possible: the migrations use PL/pgSQL, JSONB and pa
 |---|---|---|
 | 1 | ~~`application-prod.properties` tracked in git~~ ✅ Resolved: the file (always empty, so no secret was exposed) is removed and gitignored. Prod reads its config from environment variables (see README). | — |
 | 4 | ~~The JWT expires after 1 h with no refresh~~ ✅ Refresh tokens (X.7). The 15-minute access token still lives in `localStorage`; the refresh token is an httpOnly cookie. | Login rate limiting and a "signed-in devices" list are still to do. |
-| 5 | No ownership transfer: the owner can't leave, only delete the campaign. | Add a transfer-ownership action. |
+| 5 | ~~No ownership transfer: the owner can't leave, only delete the campaign.~~ ✅ Fixed (7.6): the owner hands the campaign to another member and can then leave. | — |
 | 6 | ~~Removed members' characters stay in the campaign but have no active owner.~~ ✅ Fixed: they are released, and the GM can assign them. | Done. |
 | 7 | ~~The header always says "Dashboard"; dashboard counts hard-coded to 0~~ ✅ Resolved: per-route titles and `/users/me/summary`. | — |
 | 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
