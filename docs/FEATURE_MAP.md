@@ -790,7 +790,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | 7.6 | ✅ **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template. See the details below |
 | 7.7 | ✅ **"Since last session"** | A feed of what changed (new quests, NPCs met, loot) to read before playing. See the details below |
 | 7.8 | ✅ **Export & backup** | Export a campaign as JSON (and import it back), and print or PDF parts of it (session log, NPCs, sheets). See the details below |
-| 7.9 | **Session zero** | House rules, tone, safety settings (4.13) and expectations in one page the players accept |
+| 7.9 | ✅ **Session zero** | House rules, tone, safety settings (4.13) and expectations in one page the players accept. See the details below |
 | 7.10 | 💡 Campaign templates | Start from a template (one-shot, sandbox, published-style adventure skeleton) |
 
 ### 7.1 Scheduling: details
@@ -944,6 +944,17 @@ Built on `feature/export-backup`.
 - **Not part of it:** members, uploads (maps, pictures, handouts), loot holdings and log, the schedule, journals, awards and the live chat log; restoring over an existing campaign; printing character sheets (5.10).
 - **Tests:** over HTTP, a file to a campaign and back to the same file, who may export, and bad files that make nothing; on the page, file names, reading a file, play order and place names.
 
+### 7.9 Session zero: details
+
+Built on `feature/session-zero`. The Session zero panel above the lines and veils on the campaign page.
+
+- **Written by GMs:** tone and themes, house rules, and expectations, each free text. The lines and veils (4.13) are shown as part of it, right below.
+- **Accepted by each member:** a player reads it and taps "I've read it and accept"; the panel then folds and says when. GMs see who accepted, who accepted an older version and who hasn't yet.
+- **Changes:** a change raises the version and asks everyone again; a GM can untick that for a typo. Two GMs can't overwrite each other: a save from an older copy is refused.
+- **Carried along:** a duplicated or imported campaign gets the text (export files have it as `sessionZero`), never anyone's answers. A completed or archived campaign can't be changed or accepted.
+- **Not part of it:** blocking play until everyone accepted, reminders or emails, comments or questions on it, and ready-made texts.
+- **Tests:** over HTTP, nothing written, writing and accepting, asking again, typo changes, older copies, duplicates and exports; on the page, answer states and counts.
+
 ## Phase 8: Accounts & community
 
 | # | Feature | Notes |
@@ -1029,8 +1040,8 @@ Built on `feature/export-backup`.
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
-    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`.
-    Next: **7.9 session zero**, then the rest of Phase 7.
+    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
+    Phase 7 is done but for 7.10 campaign templates, an idea. Next: the launch list below (22), or 7.10 if wanted.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features

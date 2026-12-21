@@ -180,7 +180,7 @@ function EditForm({ zero, busy, onSave, onCancel }: {
             {SECTIONS.map(section => (
                 <label key={section.key} className="block text-sm">
                     <span className="font-medium text-zinc-700 dark:text-zinc-300">{section.label}</span>
-                    <textarea className={`${inputClass} mt-1`} rows={4} maxLength={20000} placeholder={section.hint}
+                    <textarea aria-label={section.label} className={`${inputClass} mt-1`} rows={4} maxLength={20000} placeholder={section.hint}
                         value={text[section.key]} onChange={event => setText({ ...text, [section.key]: event.target.value })} />
                 </label>
             ))}
