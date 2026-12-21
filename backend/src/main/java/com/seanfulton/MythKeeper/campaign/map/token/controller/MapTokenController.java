@@ -25,6 +25,7 @@ import com.seanfulton.MythKeeper.campaign.image.ImageFile;
 import com.seanfulton.MythKeeper.campaign.image.TokenImage;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.AddTokensRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.BulkTokenRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MoveTokensRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.RestoreTokenRequest;
@@ -125,6 +126,18 @@ public class MapTokenController {
     ) {
         User user = currentUser(authentication);
         return tokenService.restore(mapId, request, access(campaignId, user), user);
+    }
+
+    @Operation(summary = "Damage, heal or change the conditions of many tokens at once (OWNER/DM); returns those that changed")
+    @PostMapping("/bulk")
+    public List<MapTokenResponse> bulk(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @PathVariable @PublicId(CampaignMap.class) Long mapId,
+            @RequestBody BulkTokenRequest request,
+            Authentication authentication
+    ) {
+        User user = currentUser(authentication);
+        return tokenService.bulk(mapId, request, access(campaignId, user), user);
     }
 
     @Operation(summary = "A token's picture (send the bearer token; fetch it as a blob)")

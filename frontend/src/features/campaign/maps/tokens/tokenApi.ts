@@ -1,6 +1,6 @@
 import { api } from "../../../../api/client";
 
-import type { AddTokensRequest, MapTokenResponse, TokenMove, UpdateTokenGroupRequest, UpdateTokenRequest } from "./token";
+import type { AddTokensRequest, BulkTokenRequest, MapTokenResponse, TokenMove, UpdateTokenGroupRequest, UpdateTokenRequest } from "./token";
 
 const base = (campaignId: string, mapId: string) => `/v1/campaigns/${campaignId}/maps/${mapId}/tokens`;
 
@@ -54,7 +54,8 @@ export async function restoreToken(campaignId: string, mapId: string, token: Map
         conditions: token.conditions,
         initiative: token.initiative,
         imageId: token.kind === "ENEMY" ? token.imageId : null,
-        groupId: token.kind === "ENEMY" ? token.groupId : null
+        groupId: token.kind === "ENEMY" ? token.groupId : null,
+        playerName: token.kind === "ENEMY" ? token.playerName : null
     });
     return response.data;
 }
@@ -78,5 +79,11 @@ export async function updateTokenGroup(
 /** GM: takes a group apart; its tokens stay. */
 export async function ungroupTokens(campaignId: string, mapId: string, groupId: string): Promise<MapTokenResponse[]> {
     const response = await api.delete<MapTokenResponse[]>(`${groups(campaignId, mapId)}/${groupId}`);
+    return response.data;
+}
+
+/** GM: damage, healing or conditions for many tokens; gives back those that changed. */
+export async function bulkTokens(campaignId: string, mapId: string, request: BulkTokenRequest): Promise<MapTokenResponse[]> {
+    const response = await api.post<MapTokenResponse[]>(`${base(campaignId, mapId)}/bulk`, request);
     return response.data;
 }

@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { MapTokenResponse } from "../../maps/tokens/token";
 import type { LiveMessageResponse } from "../types/live";
-import { PING_COLORS, aliveCount, enemiesLike, enemyEntries, groupHp, mergeMessages, nextTokenId, nudge, pingColor, placeTokens, plateText, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
+import { PING_COLORS, aliveCount, enemiesLike, enemyEntries, groupHp, matchesSearch, mergeMessages, sortEnemies, nextTokenId, nudge, pingColor, placeTokens, plateText, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
 
 function token(id: string, overrides: Partial<MapTokenResponse> = {}): MapTokenResponse {
     return {
         id, mapId: "m", kind: "ENEMY", number: Number(id), code: `E${id}`, name: `Goblin ${id}`,
         characterId: null, npcId: null, ownerUsername: null, imageId: null, x: 0.5, y: 0.5, creatureSize: "MEDIUM", size: 1, normalSize: "MEDIUM", rotation: 0,
-        hidden: false, locked: false, hp: null, maxHp: null, health: null, conditions: [], initiative: null, groupId: null, groupName: null, version: 0,
+        hidden: false, locked: false, hp: null, maxHp: null, health: null, conditions: [], initiative: null, groupId: null, groupName: null, groupColor: null, playerName: null, version: 0,
         ...overrides
     };
 }
@@ -58,6 +58,32 @@ describe("enemy groups", () => {
     it("names a token on its plate by code and name without the number", () => {
         expect(plateText(token("1", { name: "Darkling 1" }))).toBe("E1 · Darkling");
         expect(plateText(token("2", { kind: "PC", code: "P2", name: "Nyx 2" }))).toBe("P2 · Nyx 2");
+    });
+});
+
+describe("finding and sorting enemies", () => {
+    const list = [
+        token("1", { name: "Goblin 1", hp: 5, initiative: 3 }), token("2", { name: "Bandit 2", hp: 1, health: "BLOODIED" }),
+        token("3", { name: "Goblin 3", conditions: ["Prone"], playerName: "Shadow 3", hidden: true, initiative: 15 })
+    ];
+
+    it("sorts by number, name, lowest HP with none last, or initiative", () => {
+        const ids = (sorted: MapTokenResponse[]) => sorted.map(t => t.id).join("");
+        expect(ids(sortEnemies(list, "number"))).toBe("123");
+        expect(ids(sortEnemies(list, "name"))).toBe("213");
+        expect(ids(sortEnemies(list, "hp"))).toBe("213");
+        expect(ids(sortEnemies(list, "initiative"))).toBe("312");
+    });
+
+    it("finds by code, name, players' name, condition or state", () => {
+        const found = (query: string) => list.filter(t => matchesSearch(t, query)).map(t => t.id).join("");
+        expect(found("e2")).toBe("2");
+        expect(found("gob")).toBe("13");
+        expect(found("shadow")).toBe("3");
+        expect(found("prone")).toBe("3");
+        expect(found("bloodied")).toBe("2");
+        expect(found("hidden")).toBe("3");
+        expect(found(" ")).toBe("123");
     });
 });
 

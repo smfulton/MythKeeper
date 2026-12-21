@@ -1,22 +1,27 @@
 package com.seanfulton.MythKeeper.campaign.map.token.service;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.MapToken;
 
-/** Who acts when: highest initiative first; ties go to player characters, then NPCs, then enemies, by number. */
+/**
+ * Who acts when: highest initiative first; ties go to player characters, then NPCs, then enemies, a group's
+ * together, by number. Enemies of one group with the same initiative take one turn together.
+ */
 final class TurnOrder {
 
     private static final Comparator<MapToken> ORDER = Comparator
             .comparing(MapToken::getInitiative, Comparator.reverseOrder())
-            .thenComparing(MapToken::getKind)
-            .thenComparing(MapToken::getNumber);
+            .thenComparing(MapToken::getKind);
 
     /** "Poisoned (3)": three more rounds. */
     private static final Pattern TIMED = Pattern.compile("(.*\\S)\\s*\\((\\d{1,3})\\)");
@@ -24,7 +29,17 @@ final class TurnOrder {
     private TurnOrder() {}
 
     static List<MapToken> of(Collection<MapToken> tokens) {
-        return tokens.stream().filter(token -> token.getInitiative() != null).sorted(ORDER).toList();
+        List<MapToken> rolled = tokens.stream().filter(token -> token.getInitiative() != null).toList();
+        // A group's tokens stay together, ranked by its lowest number: the page can work that out too.
+        Map<Long, Integer> first = new HashMap<>();
+        for (MapToken token : rolled) {
+            if (token.getGroup() != null) {
+                first.merge(token.getGroup().getId(), token.getNumber(), Math::min);
+            }
+        }
+        Comparator<MapToken> byGroup = Comparator.comparing(
+                token -> token.getGroup() == null ? Integer.MAX_VALUE : first.get(token.getGroup().getId()));
+        return rolled.stream().sorted(ORDER.thenComparing(byGroup).thenComparing(MapToken::getNumber)).toList();
     }
 
     /** Moves to the next turn; after the last one the next round begins. */
@@ -36,15 +51,38 @@ final class TurnOrder {
     static boolean previous(CampaignMap map, List<MapToken> order) {
         int index = indexOf(order, map.getTurnToken());
         if (index > 0) {
-            map.setTurnToken(order.get(index - 1));
+            map.setTurnToken(order.get(firstOfTurn(order, index - 1)));
             return true;
         }
         if (map.getCombatRound() <= 1 || order.isEmpty()) {
             return false;
         }
         map.setCombatRound(map.getCombatRound() - 1);
-        map.setTurnToken(order.get(order.size() - 1));
+        map.setTurnToken(order.get(firstOfTurn(order, order.size() - 1)));
         return true;
+    }
+
+    /** Enemies of one group with the same initiative: one turn. Never a token with itself. */
+    static boolean sameTurn(MapToken a, MapToken b) {
+        return a.getGroup() != null && b.getGroup() != null && !a.getId().equals(b.getId())
+                && a.getGroup().getId().equals(b.getGroup().getId()) && Objects.equals(a.getInitiative(), b.getInitiative());
+    }
+
+    /** Those who act in the turn of the given token: it and the rest of its group's turn. */
+    static List<MapToken> turnOf(List<MapToken> order, MapToken acting) {
+        int index = indexOf(order, acting);
+        if (index < 0) {
+            return List.of();
+        }
+        MapToken first = order.get(index);
+        return order.stream().filter(token -> token == first || sameTurn(first, token)).toList();
+    }
+
+    private static int firstOfTurn(List<MapToken> order, int index) {
+        while (index > 0 && sameTurn(order.get(index - 1), order.get(index))) {
+            index--;
+        }
+        return index;
     }
 
     /**
@@ -87,10 +125,12 @@ final class TurnOrder {
 
     private static void step(CampaignMap map, List<MapToken> order, Collection<MapToken> skip) {
         int index = indexOf(order, map.getTurnToken());
+        // The rest of a group acted with it; unless the acting one is leaving, then the next of them acts.
+        MapToken acting = index >= 0 && indexOf(skip, order.get(index)) < 0 ? order.get(index) : null;
         for (int i = 1; i <= order.size(); i++) {
             int next = index + i;
             MapToken token = order.get(next % order.size());
-            if (indexOf(skip, token) < 0) {
+            if (indexOf(skip, token) < 0 && (acting == null || !sameTurn(acting, token))) {
                 if (next >= order.size()) {
                     map.setCombatRound(map.getCombatRound() + 1);
                 }

@@ -22,5 +22,7 @@ public record UpdateTokenRequest(
         Boolean clearHp,
         List<String> conditions,
         Integer initiative,
-        Boolean clearInitiative
+        Boolean clearInitiative,
+        /** Enemies: the name players see; "" shows them the GM's again. */
+        String playerName
 ) {}

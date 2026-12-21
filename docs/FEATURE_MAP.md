@@ -132,10 +132,34 @@ apart as they are wide, instead of rows of five to the right.
   `{name?, hidden?, locked?}` renames it or hides or locks every token in it; `DELETE …/token-groups/{groupId}` ungroups.
 - `POST …/tokens` with `count` up to 50; `POST …/tokens/restore` takes `groupId`.
 
-**Left for later** (round 2, in this order of time saved at the table): damage or healing to a whole selection or group with
-"saved: half"; one initiative for a group; HP from dice when adding (`2d8+2`); conditions on a whole group; a colour per group;
-"clear the fallen" with undo; a name for players separate from the GM's; panel search and sorting with hover to find a token;
-saving a group as an encounter (6.2).
+**Round 2** ✅ (built on `feature/token-groups-round2`):
+- **Many at once.** With two or more tokens selected (or a group's row clicked), a bar over the map damages or heals them
+  all; **Saved** marks those who take half (rounded down). It also adds or takes off a condition. HP doesn't go below 0;
+  healing counts from 0 and stops at max. Tokens whose HP or conditions are on a character's sheet, or that have no HP,
+  are left alone and the bar says so. Ctrl+Z puts every changed token's HP and conditions back.
+- **One initiative per group.** Rolling for a group rolls once. Enemies of one group with the same initiative take one
+  turn: the tracker shows them as one row ("×13 Darkling (13/13)"), all of them get the turn ring, End turn goes past them
+  all, and their timed conditions count down together. A token given its own initiative takes its own turn. Ties sort
+  a group together, by its lowest number.
+- **HP from dice.** The add form's HP takes "2d6+2", rolled for each enemy (at least 1).
+- **A colour per group**, a ring around its tokens, which players see too, like painted bases. New groups take the next
+  free one of eight; the group's settings change it or take it off.
+- **A name for players.** An enemy, a group or a batch being added can show players another name ("Shadow 3" for
+  Darkling 3); players never see the GM's. Empty shows the GM's name again.
+- **Clear the fallen** takes every enemy at 0 HP off the map; Ctrl+Z puts them back, in their groups.
+- **Find and sort** in the Enemies section: by code, name, the players' name, group, condition, or "bloodied", "down",
+  "hidden"; sorted by number, name, lowest HP or initiative (kept in the browser). Pointing at a row or a group rings
+  its tokens on the map.
+
+**Data (V42):** `map_token_group.color`, `map_token.player_name`.
+
+**API:** `POST …/tokens/bulk` `{tokenIds, damage?, heal?, halfIds?, addConditions?, removeConditions?}` returns the tokens
+that changed. `POST …/tokens` takes `hpDice` and `playerName`; `PATCH …/tokens/{id}` and `POST …/tokens/restore` take
+`playerName`; `PATCH …/token-groups/{id}` takes `color` and `playerName`. Tokens carry `groupColor` (everyone) and
+`playerName` (GM only); players get the players' name as `name`.
+
+**Left for later:** saving a group as an encounter (with 6.2); damage and conditions for characters whose sheet keeps
+them, from the same bar.
 
 **Size:** M, one branch: `feature/token-groups`.
 
@@ -1098,7 +1122,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
-    Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups` (round 2 of it waits to be asked for).
+    Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
     Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`. X.14 deployment waits for a choice of host and domain.
 

@@ -68,6 +68,10 @@ public class MapToken extends PublicEntity {
     @JoinColumn(name = "group_id")
     private TokenGroup group;
 
+    /** Enemies: the name players see when it isn't the GM's; null shows them the GM's. */
+    @Column(name = "player_name", length = 100)
+    private String playerName;
+
     @Column(nullable = false)
     private double x;
 
