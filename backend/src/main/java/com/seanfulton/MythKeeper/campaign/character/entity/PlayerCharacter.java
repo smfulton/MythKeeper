@@ -92,6 +92,12 @@ public class PlayerCharacter extends PublicEntity {
 
 
 
+    /** Experience points. Only awards change them. */
+    @Column(nullable = false)
+    private long xp;
+
+
+
     /** New tokens of this character start with it. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)

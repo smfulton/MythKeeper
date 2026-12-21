@@ -18,6 +18,7 @@ import CampaignNpcs from "../npcs/components/CampaignNpcs";
 import CampaignLocations from "../locations/components/CampaignLocations";
 import CampaignHandouts from "../handouts/components/CampaignHandouts";
 import CampaignLoot from "../loot/components/CampaignLoot";
+import CampaignAdvancement from "../advancement/components/CampaignAdvancement";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
 import CampaignSchedule from "../schedule/components/CampaignSchedule";
@@ -386,11 +387,15 @@ export default function CampaignWorkspace() {
                         campaignId={campaign.id}
                         canManage={canManage}
                         myUsername={user?.username ?? ""}
-                        refreshKey={memberVersion}
+                        refreshKey={memberVersion + live.lootVersion /* also when characters change, as an award does */}
                     />
                     <CampaignLoot
                         campaignId={campaign.id}
                         canManage={canManage}
+                        version={`${live.lootVersion}-${memberVersion}`}
+                    />
+                    <CampaignAdvancement
+                        campaignId={campaign.id}
                         version={`${live.lootVersion}-${memberVersion}`}
                     />
                     <CampaignSessions
