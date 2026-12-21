@@ -1,6 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.map.token.entity;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
@@ -29,6 +30,19 @@ public class TokenGroup extends PublicEntity {
 
     public static final int MAX_NAME = 100;
 
+    /** The colours a group can be marked with on the map, in the order new groups take them. */
+    public static final List<String> COLORS = List.of("amber", "cyan", "lime", "violet", "pink", "orange", "teal", "blue");
+
+    /** The first colour no other group on the map has, or the next in turn when all are taken. */
+    public static String nextColor(List<String> used) {
+        for (String color : COLORS) {
+            if (!used.contains(color)) {
+                return color;
+            }
+        }
+        return COLORS.get(used.size() % COLORS.size());
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -39,6 +53,10 @@ public class TokenGroup extends PublicEntity {
 
     @Column(nullable = false, length = MAX_NAME)
     private String name;
+
+    /** One of {@link #COLORS}; null for none. */
+    @Column(length = 10)
+    private String color;
 
     @Column(nullable = false)
     private LocalDateTime createdAt;

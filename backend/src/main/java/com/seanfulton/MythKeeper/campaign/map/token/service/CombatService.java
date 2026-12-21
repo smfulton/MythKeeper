@@ -1,5 +1,8 @@
 package com.seanfulton.MythKeeper.campaign.map.token.service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -98,8 +101,13 @@ public class CombatService {
 
         String given = request.dice() == null || request.dice().isBlank() ? null : request.dice().strip();
         boolean shown = liveSessionService.isShownToTable(access.campaign(), map.getId());
+        // A group rolls once and acts together.
+        Map<Long, DiceRoll> byGroup = new HashMap<>();
         for (MapToken token : tokens) {
-            DiceRoll roll = diceRoller.roll(given != null ? given : ownDice(token));
+            String dice = given != null ? given : ownDice(token);
+            DiceRoll roll = gm && token.getGroup() != null
+                    ? byGroup.computeIfAbsent(token.getGroup().getId(), id -> diceRoller.roll(dice))
+                    : diceRoller.roll(dice);
             MapTokenService.checkInitiative(roll.total());
             token.setInitiative(roll.total());
             token.bumpVersion();
@@ -153,16 +161,23 @@ public class CombatService {
             throw new ConflictException("The turn has already moved on");
         }
 
-        TurnOrder.next(map, order(map));
-        // A character's conditions count down on its sheet, if that keeps them.
+        List<MapToken> order = order(map);
+        List<MapToken> acting = current == null ? List.of() : TurnOrder.turnOf(order, current);
+        TurnOrder.next(map, order);
+        // A character's conditions count down on its sheet, if that keeps them; a group's all together.
         if (current != null && (current.getCharacter() == null || !sheetPlay.endTurn(current.getCharacter(), access, user))) {
-            List<String> before = current.conditionList();
-            List<String> after = TurnOrder.tick(before);
-            if (!after.equals(before)) {
-                current.setConditionList(after);
-                current.bumpVersion();
-                List<MapToken> saved = List.of(tokenRepository.save(current));
-                tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, saved);
+            List<MapToken> ticked = new ArrayList<>();
+            for (MapToken token : acting.isEmpty() ? List.of(current) : acting) {
+                List<String> before = token.conditionList();
+                List<String> after = TurnOrder.tick(before);
+                if (!after.equals(before)) {
+                    token.setConditionList(after);
+                    token.bumpVersion();
+                    ticked.add(token);
+                }
+            }
+            if (!ticked.isEmpty()) {
+                tokenService.publish(map, LiveEvent.Type.TOKEN_UPDATED, tokenRepository.saveAll(ticked));
             }
         }
         saveAndTell(map);

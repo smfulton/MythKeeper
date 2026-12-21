@@ -42,6 +42,10 @@ public record MapTokenResponse(
         /** GM only: the enemy group it is in; null when none. */
         String groupId,
         String groupName,
+        /** Everyone: the group's colour on the map (amber, cyan, …), or null. */
+        String groupColor,
+        /** GM only: what players see as its name, when it differs; null when it doesn't. */
+        String playerName,
         long version
 ) {
     public enum Health {

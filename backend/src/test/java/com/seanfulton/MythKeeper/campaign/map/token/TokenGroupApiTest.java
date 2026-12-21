@@ -1,6 +1,9 @@
 package com.seanfulton.MythKeeper.campaign.map.token;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -138,11 +141,108 @@ class TokenGroupApiTest {
                 .andExpect(jsonPath("$[0].groupName").value("Rat & Ogre"));
     }
 
+    @Test
+    void aFireball_halfToThoseWhoSaved_andHealingUpToMax() throws Exception {
+        List<String> ids = ids(add("Goblin", 3)); // 7 HP each
+        String none = ids(send(gm, post(tokensUrl()), "{'kind': 'ENEMY', 'name': 'Statue', 'x': 0.5, 'y': 0.5}")).get(0);
+        String all = "['" + ids.get(0) + "', '" + ids.get(1) + "', '" + ids.get(2) + "', '" + none + "']";
+        send(gm, post(tokensUrl() + "/bulk"), "{'tokenIds': " + all + ", 'damage': 5, 'halfIds': ['" + ids.get(1) + "']}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3)) // the statue has no HP
+                .andExpect(jsonPath("$[0].hp").value(2))
+                .andExpect(jsonPath("$[1].hp").value(5))
+                .andExpect(jsonPath("$[2].hp").value(2));
+        send(gm, post(tokensUrl() + "/bulk"), "{'tokenIds': " + all + ", 'damage': 9}")
+                .andExpect(jsonPath("$[0].hp").value(0)).andExpect(jsonPath("$[0].health").value("DOWN"));
+        send(gm, post(tokensUrl() + "/bulk"), "{'tokenIds': ['" + ids.get(0) + "'], 'heal': 50}")
+                .andExpect(jsonPath("$[0].hp").value(7));
+
+        send(gm, post(tokensUrl() + "/bulk"), "{'tokenIds': " + all + ", 'addConditions': ['Frightened (2)', 'Prone']}")
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[3].conditions", contains("Frightened (2)", "Prone")));
+        send(gm, post(tokensUrl() + "/bulk"), "{'tokenIds': " + all + ", 'addConditions': ['frightened'], 'removeConditions': ['Prone']}")
+                .andExpect(jsonPath("$[0].conditions", contains("Frightened (2)")));
+
+        send(gm, post(tokensUrl() + "/bulk"), "{'tokenIds': " + all + "}").andExpect(status().isBadRequest());
+        send(gm, post(tokensUrl() + "/bulk"), "{'tokenIds': " + all + ", 'damage': 1, 'heal': 1}").andExpect(status().isBadRequest());
+        send(player, post(tokensUrl() + "/bulk"), "{'tokenIds': " + all + ", 'damage': 1}").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void hpFromDice_isRolledForEach() throws Exception {
+        String body = send(gm, post(tokensUrl()), "{'kind': 'ENEMY', 'name': 'Orc', 'count': 20, 'x': 0.5, 'y': 0.5, 'hpDice': '2d8+2'}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        List<Integer> hp = JsonPath.read(body, "$[*].maxHp");
+        assertEquals(hp, JsonPath.read(body, "$[*].hp"));
+        assertTrue(hp.stream().allMatch(value -> value >= 4 && value <= 18));
+        assertTrue(hp.stream().distinct().count() > 1);
+        send(gm, post(tokensUrl()), "{'kind': 'ENEMY', 'name': 'Orc', 'x': 0.5, 'y': 0.5, 'hpDice': '2d8+'}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void playersSeeTheirOwnName_andTheGroupsColour() throws Exception {
+        String body = send(gm, post(tokensUrl()), "{'kind': 'ENEMY', 'name': 'Darkling', 'count': 2, 'x': 0.5, 'y': 0.5, 'playerName': 'Shadow'}")
+                .andExpect(jsonPath("$[1].name").value("Darkling 2"))
+                .andExpect(jsonPath("$[1].playerName").value("Shadow 2"))
+                .andExpect(jsonPath("$[0].groupColor").value("amber"))
+                .andReturn().getResponse().getContentAsString();
+        String group = JsonPath.read(body, "$[0].groupId");
+        tokens(player).andExpect(jsonPath("$[1].name").value("Shadow 2"))
+                .andExpect(jsonPath("$[1].playerName").isEmpty())
+                .andExpect(jsonPath("$[1].groupColor").value("amber"));
+        add("Rat", 2).andExpect(jsonPath("$[0].groupColor").value("cyan"));
+
+        send(gm, patch(groups() + "/" + group), "{'playerName': 'Hooded figure', 'color': 'pink'}")
+                .andExpect(jsonPath("$[0].playerName").value("Hooded figure 1"))
+                .andExpect(jsonPath("$[0].groupColor").value("pink"));
+        send(gm, patch(groups() + "/" + group), "{'color': 'plaid'}").andExpect(status().isBadRequest());
+        send(gm, patch(groups() + "/" + group), "{'playerName': '', 'color': ''}")
+                .andExpect(jsonPath("$[0].playerName").isEmpty())
+                .andExpect(jsonPath("$[0].groupColor").isEmpty());
+        tokens(player).andExpect(jsonPath("$[0].name").value("Darkling 1"));
+    }
+
+    @Test
+    void aGroup_rollsOnce_andTakesOneTurn() throws Exception {
+        List<String> darklings = ids(add("Darkling", 3));
+        String ogre = ids(add("Ogre", 1)).get(0);
+        String all = "['" + darklings.get(0) + "', '" + darklings.get(1) + "', '" + darklings.get(2) + "', '" + ogre + "']";
+        String rolled = send(gm, post(combat() + "/roll"), "{'tokenIds': " + all + "}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<Integer> initiative = JsonPath.read(rolled, "$[?(@.name =~ /Darkling.*/)].initiative");
+        assertEquals(1, initiative.stream().distinct().count());
+
+        // Set them apart so the order is known: the Darklings first, then the Ogre.
+        for (String id : darklings) {
+            send(gm, patch(tokensUrl() + "/" + id), "{'initiative': 15, 'conditions': ['Frightened (1)']}").andExpect(status().isOk());
+        }
+        send(gm, patch(tokensUrl() + "/" + ogre), "{'initiative': 5}").andExpect(status().isOk());
+        send(gm, post(combat() + "/start"), "{}").andExpect(jsonPath("$.turnTokenId").value(darklings.get(0)));
+        send(gm, post(combat() + "/next"), "{}").andExpect(jsonPath("$.turnTokenId").value(ogre));
+        tokens(gm).andExpect(jsonPath("$[2].conditions", empty())); // all three counted down
+        send(gm, post(combat() + "/next"), "{}").andExpect(jsonPath("$.turnTokenId").value(darklings.get(0)))
+                .andExpect(jsonPath("$.round").value(2));
+        send(gm, post(combat() + "/previous"), "{}").andExpect(jsonPath("$.turnTokenId").value(ogre));
+        send(gm, post(combat() + "/previous"), "{}").andExpect(jsonPath("$.turnTokenId").value(darklings.get(0)));
+
+        // One of them on its own initiative takes its own turn.
+        send(gm, patch(tokensUrl() + "/" + darklings.get(2)), "{'initiative': 10}").andExpect(status().isOk());
+        send(gm, post(combat() + "/next"), "{}").andExpect(jsonPath("$.turnTokenId").value(darklings.get(2)));
+    }
+
     // --- Helpers ---
+
+    private String tokensUrl() {
+        return base() + "/maps/" + map.getPublicId() + "/tokens";
+    }
+
+    private String combat() {
+        return base() + "/maps/" + map.getPublicId() + "/combat";
+    }
 
     private ResultActions add(String name, int count) throws Exception {
         return send(gm, post(base() + "/maps/" + map.getPublicId() + "/tokens"),
-                "{'kind': 'ENEMY', 'name': '" + name + "', 'count': " + count + ", 'x': 0.5, 'y': 0.5}");
+                "{'kind': 'ENEMY', 'name': '" + name + "', 'count': " + count + ", 'x': 0.5, 'y': 0.5, 'maxHp': 7}");
     }
 
     private static List<String> ids(ResultActions result) throws Exception {

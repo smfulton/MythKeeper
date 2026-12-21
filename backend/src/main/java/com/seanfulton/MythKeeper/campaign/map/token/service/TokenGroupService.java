@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.map.token.service;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -57,6 +59,7 @@ public class TokenGroupService {
         group.setMap(map);
         group.setName(name(request.name() == null || request.name().isBlank()
                 ? defaultName(members) : request.name()));
+        group.setColor(TokenGroup.nextColor(groupRepository.colorsOn(map)));
         groupRepository.save(group);
         members.forEach(token -> {
             token.setGroup(group);
@@ -77,7 +80,22 @@ public class TokenGroupService {
         if (request.name() != null) {
             group.setName(name(request.name()));
         }
+        if (request.color() != null) {
+            if (!request.color().isEmpty() && !TokenGroup.COLORS.contains(request.color())) {
+                throw new BadRequestException("Pick one of the colours: " + String.join(", ", TokenGroup.COLORS));
+            }
+            group.setColor(request.color().isEmpty() ? null : request.color());
+        }
+        String playerName = request.playerName() == null ? null : MapTokenService.playerName(request.playerName());
+        if (playerName != null && playerName.length() + 4 > 100) {
+            throw new BadRequestException("The name players see must be 96 characters or fewer");
+        }
         members.forEach(token -> {
+            if (request.playerName() != null) {
+                // Darkling 3 becomes Shadow 3: the number still tells them apart.
+                Matcher number = NUMBER.matcher(token.getName());
+                token.setPlayerName(playerName == null ? null : number.find() ? playerName + " " + number.group(1) : playerName);
+            }
             if (request.hidden() != null) {
                 token.setHidden(request.hidden());
             }
@@ -130,6 +148,8 @@ public class TokenGroupService {
         String joined = String.join(" & ", names.subList(0, Math.min(3, names.size()))) + (names.size() > 3 ? " & others" : "");
         return joined.length() <= TokenGroup.MAX_NAME ? joined : joined.substring(0, TokenGroup.MAX_NAME).strip();
     }
+
+    private static final Pattern NUMBER = Pattern.compile("\\s(\\d+)$");
 
     /** "Darkling 3" → "Darkling": the number only repeats the token's place in its batch. */
     static String baseName(String name) {

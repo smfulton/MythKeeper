@@ -25,5 +25,9 @@ public record AddTokensRequest(
         Integer hp,
         Integer maxHp,
         Boolean hidden,
-        CreatureSize creatureSize
+        CreatureSize creatureSize,
+        /** Enemies: max HP rolled for each, like "2d8+2", in place of maxHp. */
+        String hpDice,
+        /** Enemies: the name players see in place of name (numbered the same way). */
+        String playerName
 ) {}

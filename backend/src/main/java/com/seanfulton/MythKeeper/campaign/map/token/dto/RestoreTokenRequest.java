@@ -35,5 +35,6 @@ public record RestoreTokenRequest(
         /** Enemies only. Without it, or when the picture is gone, the plain circle comes back. */
         @PublicId(TokenImage.class) Long imageId,
         /** Enemies only: the group it was in, if that still exists. */
-        @PublicId(TokenGroup.class) Long groupId
+        @PublicId(TokenGroup.class) Long groupId,
+        String playerName
 ) {}

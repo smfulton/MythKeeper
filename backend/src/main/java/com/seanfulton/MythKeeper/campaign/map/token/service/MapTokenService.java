@@ -28,7 +28,9 @@ import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
+import com.seanfulton.MythKeeper.dice.DiceRoller;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.AddTokensRequest;
+import com.seanfulton.MythKeeper.campaign.map.token.dto.BulkTokenRequest;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse.Health;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MoveTokensRequest;
@@ -89,6 +91,7 @@ public class MapTokenService {
     public static final int MAX_HP = 100_000;
     public static final int MAX_INITIATIVE = 1_000;
     public static final int MAX_TOKENS_PER_IMAGE = 100;
+    public static final int MAX_BULK = 200;
 
     /** How far apart (as a fraction of the map's width) extra enemies are laid out. */
     private static final double ENEMY_SPACING = 0.04;
@@ -104,6 +107,8 @@ public class MapTokenService {
     private final TokenImageService images;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
+    /** HP rolled for enemies ("2d8+2"). */
+    private final DiceRoller dice = new DiceRoller();
 
     public List<MapTokenResponse> list(Long mapId, CampaignAccess access, User user) {
         CampaignMap map = requireMap(mapId, access.campaign());
@@ -175,6 +180,14 @@ public class MapTokenService {
                 if (name.length() + suffix.length() > 100) {
                     throw new BadRequestException("Name must be 100 characters or fewer");
                 }
+                String playerName = request.playerName() == null || request.playerName().isBlank() ? null : request.playerName().strip();
+                if (playerName != null && playerName.length() + suffix.length() > 100) {
+                    throw new BadRequestException("The name players see must be 100 characters or fewer");
+                }
+                String hpDice = request.hpDice() == null || request.hpDice().isBlank() ? null : request.hpDice().strip();
+                if (hpDice != null) {
+                    DiceRoller.check(hpDice);
+                }
                 CreatureSize size = request.creatureSize() == null ? CreatureSize.MEDIUM : request.creatureSize();
                 double square = map.getGridCell() == null ? ENEMY_SPACING : map.getGridCell() / map.getWidth();
                 double stepX = square * spacing(size, map);
@@ -187,14 +200,17 @@ public class MapTokenService {
                     group = new TokenGroup();
                     group.setMap(map);
                     group.setName(name);
+                    group.setColor(TokenGroup.nextColor(groupRepository.colorsOn(map)));
                     groupRepository.save(group);
                 }
                 for (int i = 0; i < count; i++) {
                     double ex = clamp(x + (i % columns - (columns - 1) / 2.0) * stepX);
                     double ey = clamp(y + (i / columns - (rows - 1) / 2.0) * stepY);
-                    MapToken token = newToken(map, TokenKind.ENEMY, ex, ey, hidden, request.hp(), request.maxHp());
+                    Integer maxHp = hpDice == null ? request.maxHp() : rolledHp(hpDice);
+                    MapToken token = newToken(map, TokenKind.ENEMY, ex, ey, hidden, hpDice == null ? request.hp() : null, maxHp);
                     token.setGroup(group);
                     token.setName(count > 1 ? name + " " + (i + 1) : name);
+                    token.setPlayerName(playerName == null ? null : count > 1 ? playerName + " " + (i + 1) : playerName);
                     token.setEnemyNormalSize(size);
                     resize(token, size, null);
                     created.add(token);
@@ -274,7 +290,7 @@ public class MapTokenService {
             boolean onlyConditions = request.name() == null && request.hidden() == null && request.locked() == null
                     && request.creatureSize() == null && request.size() == null && request.rotation() == null && request.hp() == null
                     && request.maxHp() == null && request.clearHp() == null
-                    && request.initiative() == null && request.clearInitiative() == null;
+                    && request.initiative() == null && request.clearInitiative() == null && request.playerName() == null;
             if (!onlyConditions) {
                 throw new ForbiddenException("Players can only change their token's conditions");
             }
@@ -297,6 +313,12 @@ public class MapTokenService {
                 throw new BadRequestException("Name must be 1 to 100 characters");
             }
             token.setName(name);
+        }
+        if (request.playerName() != null) {
+            if (token.getKind() != TokenKind.ENEMY) {
+                throw new BadRequestException("Only enemies can have a name for players");
+            }
+            token.setPlayerName(playerName(request.playerName()));
         }
         if (request.hidden() != null) {
             token.setHidden(request.hidden());
@@ -469,6 +491,7 @@ public class MapTokenService {
                 if (request.groupId() != null) {
                     token.setGroup(groupRepository.findByIdAndMap(request.groupId(), map).orElse(null));
                 }
+                token.setPlayerName(request.playerName() == null ? null : playerName(request.playerName()));
             }
         }
         token.setX(clamp(request.x()));
@@ -572,6 +595,98 @@ public class MapTokenService {
         tokenRepository.deleteAll(tokens);
         byMap.forEach((mapId, list) -> publish(maps.get(mapId), LiveEvent.Type.TOKEN_REMOVED, list));
         combatChanged.forEach(this::publishCombat);
+    }
+
+    /**
+     * The GM's change to many tokens at once: damage (half to those in {@code halfIds}, who saved),
+     * healing, and conditions added or taken off. Tokens whose HP or conditions are on a sheet, or that
+     * have no HP, are left as they are for that part. Returns the tokens that changed.
+     */
+    @Transactional
+    public List<MapTokenResponse> bulk(Long mapId, BulkTokenRequest request, CampaignAccess access, User user) {
+        access.requireOwnerOrDm();
+        CampaignMap map = lockMap(mapId, access.campaign());
+        Set<String> ids = request.tokenIds() == null ? Set.of() : new LinkedHashSet<>(request.tokenIds());
+        if (ids.isEmpty() || ids.size() > MAX_BULK) {
+            throw new BadRequestException("Pick between 1 and " + MAX_BULK + " tokens");
+        }
+        int damage = request.damage() == null ? 0 : request.damage();
+        int heal = request.heal() == null ? 0 : request.heal();
+        if (damage < 0 || heal < 0 || damage > MAX_HP || heal > MAX_HP || (damage > 0 && heal > 0)) {
+            throw new BadRequestException("Damage or heal, from 0 to " + MAX_HP);
+        }
+        List<String> adding = request.addConditions() == null ? List.of() : cleanConditions(request.addConditions());
+        List<String> taking = request.removeConditions() == null ? List.of() : cleanConditions(request.removeConditions());
+        if (damage == 0 && heal == 0 && adding.isEmpty() && taking.isEmpty()) {
+            throw new BadRequestException("Choose damage, healing or a condition");
+        }
+        Set<String> half = request.halfIds() == null ? Set.of() : Set.copyOf(request.halfIds());
+
+        List<MapToken> found = tokenRepository.findByMapAndPublicIdIn(map, ids);
+        if (found.size() != ids.size()) {
+            throw new NotFoundException("Token not found on this map");
+        }
+        List<MapToken> changed = new ArrayList<>();
+        for (MapToken token : found) {
+            SheetRoles sheet = sheet(token);
+            boolean touched = false;
+            if ((damage > 0 || heal > 0) && !keepsHp(sheet) && token.getHp() != null && token.getMaxHp() != null) {
+                int hp = token.getHp();
+                int after = damage > 0
+                        ? (hp > 0 ? Math.max(0, hp - (half.contains(token.getPublicId()) ? damage / 2 : damage)) : hp)
+                        : Math.min(token.getMaxHp(), Math.max(0, hp) + heal);
+                touched = after != hp;
+                token.setHp(after);
+            }
+            if ((!adding.isEmpty() || !taking.isEmpty()) && !keepsConditions(sheet)) {
+                List<String> before = token.conditionList();
+                List<String> after = new ArrayList<>();
+                for (String condition : before) {
+                    if (taking.stream().noneMatch(name -> sameCondition(name, condition))) {
+                        after.add(condition);
+                    }
+                }
+                for (String condition : adding) {
+                    if (after.stream().noneMatch(name -> sameCondition(name, condition)) && after.size() < MAX_CONDITIONS) {
+                        after.add(condition);
+                    }
+                }
+                if (!after.equals(before)) {
+                    token.setConditionList(after);
+                    touched = true;
+                }
+            }
+            if (touched) {
+                token.bumpVersion();
+                changed.add(token);
+            }
+        }
+        List<MapToken> saved = tokenRepository.saveAll(changed);
+        publish(map, LiveEvent.Type.TOKEN_UPDATED, saved);
+        return saved.stream().map(token -> toResponse(token, true, user.getUsername())).toList();
+    }
+
+    /** "Poisoned (2)" is Poisoned: the rounds left don't make it another condition. */
+    private static boolean sameCondition(String a, String b) {
+        return conditionName(a).equalsIgnoreCase(conditionName(b));
+    }
+
+    private static String conditionName(String condition) {
+        return condition.replaceFirst("\\s*\\(\\d{1,3}\\)$", "").strip();
+    }
+
+    /** At least 1: a creature with no HP isn't one to add. */
+    private Integer rolledHp(String expression) {
+        return Math.min(MAX_HP, Math.max(1, dice.roll(expression).total()));
+    }
+
+    /** "" or blank: none, so players see the GM's name. */
+    static String playerName(String given) {
+        String name = given.strip();
+        if (name.length() > 100) {
+            throw new BadRequestException("The name players see must be 100 characters or fewer");
+        }
+        return name.isEmpty() ? null : name;
     }
 
     // --- Who gets told what ---
@@ -913,7 +1028,7 @@ public class MapTokenService {
                 token.getKind(),
                 token.getNumber(),
                 token.code(),
-                token.displayName(),
+                gm || token.getPlayerName() == null ? token.displayName() : token.getPlayerName(),
                 token.getCharacter() == null ? null : token.getCharacter().getPublicId(),
                 token.getNpc() == null ? null : token.getNpc().getPublicId(),
                 owner,
@@ -933,6 +1048,8 @@ public class MapTokenService {
                 token.getInitiative(),
                 gm && token.getGroup() != null ? token.getGroup().getPublicId() : null,
                 gm && token.getGroup() != null ? token.getGroup().getName() : null,
+                token.getGroup() != null ? token.getGroup().getColor() : null,
+                gm ? token.getPlayerName() : null,
                 token.getVersion()
         );
     }
