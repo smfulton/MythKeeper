@@ -65,7 +65,7 @@ class SheetEngineMigrationTest {
         character.setLevel(7);
         character.setDescription("Grumpy");
 
-        assertEquals(Map.of("race", "Dwarf", "class", "Fighter", "level", 7, "description", "Grumpy"), service.values(character));
+        assertEquals(Map.of("race", "Dwarf", "class", "Fighter", "level", 7L, "description", "Grumpy"), service.values(character));
         assertEquals("Level 7 · Dwarf Fighter", service.summary(character));
         character.setRace(null);
         character.setClassName(null);

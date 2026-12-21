@@ -5,6 +5,9 @@ import CreatureSizeSelect from "../../components/CreatureSizeSelect";
 import type { CampaignMemberResponse } from "../../types/campaign";
 import type { CreatureSize } from "../../types/creatureSize";
 import type { SheetTemplateOption } from "../sheet/types/sheet";
+import { fromDndBeyondPdf, type SheetImport } from "../sheet/utils/dndBeyondPdf";
+import { readPdfFields } from "../sheet/utils/pdfFields";
+import { CREATURE_SIZES } from "../../types/creatureSize";
 import type {
     PlayerCharacterRequest,
     PlayerCharacterResponse
@@ -17,7 +20,8 @@ interface Props {
     members?: CampaignMemberResponse[];
     /** Creating: the kinds of sheet to choose from, the default one first. */
     templates?: SheetTemplateOption[];
-    onSubmit: (request: PlayerCharacterRequest) => Promise<void>;
+    /** Creating from a PDF: what to fill the new character's sheet with. */
+    onSubmit: (request: PlayerCharacterRequest, pdf?: SheetImport) => Promise<void>;
     onCancel: () => void;
 }
 
@@ -38,6 +42,40 @@ export default function CharacterForm({ initial, members, templates, onSubmit, o
     const [sheetTemplateId, setSheetTemplateId] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [pdf, setPdf] = useState<SheetImport | null>(null);
+
+    /** Fills the form from a character sheet PDF; its sheet is filled once the character is made. */
+    async function handlePdf(file: File | undefined) {
+        setError("");
+        setPdf(null);
+        if (!file) {
+            return;
+        }
+        try {
+            const found = fromDndBeyondPdf(await readPdfFields(await file.arrayBuffer()));
+            if (!found) {
+                setError("This PDF has no character sheet boxes to read. Use a fillable one, such as D&D Beyond's export.");
+                return;
+            }
+            const values = Object.assign({}, ...found.groups.map(group => group.values));
+            setName(found.name?.slice(0, 100) ?? name);
+            setRace(typeof values.race === "string" ? values.race.slice(0, 100) : race);
+            setClassName(typeof values.class === "string" ? values.class.slice(0, 100) : className);
+            setLevel(typeof values.level === "number" ? Math.min(values.level, 30) : level);
+            const size = CREATURE_SIZES.find(option => option.label.toLowerCase() === found.size?.toLowerCase());
+            if (size) {
+                setCreatureSize(size.value);
+            }
+            // Its values are the 5th Edition sheet's.
+            const fifth = templates?.find(template => /5th edition|5e/i.test(template.name));
+            if (fifth) {
+                setSheetTemplateId(fifth.id);
+            }
+            setPdf(found);
+        } catch {
+            setError("Could not read this PDF.");
+        }
+    }
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
@@ -54,7 +92,7 @@ export default function CharacterForm({ initial, members, templates, onSubmit, o
                 description,
                 ...(members && { ownerUsername: ownerUsername || null }),
                 ...(sheetTemplateId && { sheetTemplateId })
-            });
+            }, pdf ?? undefined);
         } catch (err) {
             setError(getErrorMessage(err, "Could not save the character."));
             setSubmitting(false);
@@ -66,6 +104,26 @@ export default function CharacterForm({ initial, members, templates, onSubmit, o
             onSubmit={handleSubmit}
             className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900"
         >
+            {!initial && (
+                <label className="block text-sm">
+                    <span className="text-zinc-600 dark:text-zinc-400">
+                        Fill from a character sheet PDF (optional, such as D&amp;D Beyond&apos;s export; read on this device)
+                    </span>
+                    <input
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        disabled={submitting}
+                        onChange={e => handlePdf(e.target.files?.[0])}
+                        className="mt-1 block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-200 file:px-3 file:py-2 file:text-sm file:text-zinc-700 hover:file:bg-zinc-300 dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-200"
+                    />
+                    {pdf && (
+                        <span className="mt-1 block text-zinc-500">
+                            Its scores, skills, attacks, spells, features, items and story go on the sheet once you add the character.
+                        </span>
+                    )}
+                </label>
+            )}
+
             <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
                     <span className="text-zinc-600 dark:text-zinc-400">Name</span>

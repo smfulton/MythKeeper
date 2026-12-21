@@ -36,7 +36,7 @@ const boxes: [number, string, string][] = [
     [2, "Eq Name0", "Chain Shirt"], [2, "Eq Qty0", "1"], [2, "Eq Weight0", "20 lb."],
     [2, "Eq Name1", "Rations"], [2, "Eq Qty1", "5"], [2, "Eq Weight1", "--"],
     [2, "Attuned Name1", "Ring of Feather Falling"], [2, "Attuned Qty1", "1"],
-    [4, "GENDER", "Male"], [4, "AGE", "31"], [4, "HEIGHT", "3’1”"], [4, "ALIGNMENT", "Lawful Neutral"],
+    [4, "GENDER", "Male"], [4, "SIZE", "Small"], [4, "AGE", "31"], [4, "HEIGHT", "3’1”"], [4, "ALIGNMENT", "Lawful Neutral"],
     [4, "Backstory", "Grew up behind a bakery."], [4, "Ideals", "Duty"],
     [5, "spellCastingAbility0", "WIS"], [5, "spellSaveDC0", "12"], [5, "spellAtkBonus0", "+4"],
     [5, "spellHeader0", "=== CANTRIPS ==="], [5, "spellSlotHeader0", "(At Will)"],
@@ -55,6 +55,7 @@ describe("a D&D Beyond character sheet PDF", () => {
 
     it("finds the character's name", () => {
         expect(found.name).toBe("Brindle Ashvale");
+        expect(found.size).toBe("Small");
     });
 
     it("splits classes and adds their levels, and takes the subclass from its feature", () => {
@@ -122,7 +123,7 @@ describe("a D&D Beyond character sheet PDF", () => {
     });
 
     it("puts looks and backstory in the description", () => {
-        expect(values.description).toBe("Male, age 31, 3’1”\n\nBackstory\nGrew up behind a bakery.");
+        expect(values.description).toBe("Male, age 31, Small, 3’1”\n\nBackstory\nGrew up behind a bakery.");
         expect(values.personality).toBe("Ideals: Duty");
     });
 

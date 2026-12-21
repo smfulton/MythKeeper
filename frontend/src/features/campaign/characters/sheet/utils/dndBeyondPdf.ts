@@ -13,6 +13,8 @@ export interface ImportGroup {
 export interface SheetImport {
     /** The character's name on the PDF. */
     name: string | null;
+    /** "Medium", "Small"… */
+    size: string | null;
     groups: ImportGroup[];
 }
 
@@ -436,7 +438,7 @@ export function fromDndBeyondPdf(fields: PdfField[]): SheetImport | null {
         [looks, get("backstory") ? "backstory" : null, personality ? "personality" : null].filter(Boolean).join(" · "),
         { description: description || null, personality: personality || null, notes: notes || null });
 
-    return { name: get("charactername"), groups };
+    return { name: get("charactername"), size: get("size"), groups };
 }
 
 /**
