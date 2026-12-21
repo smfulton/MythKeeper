@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Pencil, Trash2, Undo2 } from "lucide-react";
 
+import ExpandableText from "../../components/ExpandableText";
 import { sizeLabel } from "../../types/creatureSize";
 import { sheetPath } from "../../utils/campaignPaths";
 import { characterPicture, setCharacterPicture } from "../../pictures/pictureApi";
@@ -104,9 +105,10 @@ export default function CharacterCard({
             </div>
 
             {character.description && (
-                <p className="mt-2 whitespace-pre-line text-sm text-zinc-600 dark:text-zinc-400">
-                    {character.description}
-                </p>
+                <div className="mt-2">
+                    {/* An imported backstory can run to pages: the sheet has it all. */}
+                    <ExpandableText text={character.description} previewLength={300} />
+                </div>
             )}
 
             <Link
