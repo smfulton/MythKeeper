@@ -24,6 +24,8 @@ public interface CampaignMemberRepository
 
     boolean existsByCampaignAndUser(Campaign campaign, User user);
 
+    boolean existsByCampaignAndUser_Username(Campaign campaign, String username);
+
     Optional<CampaignMember> findByCampaignAndUser(Campaign campaign, User user);
 
     /**

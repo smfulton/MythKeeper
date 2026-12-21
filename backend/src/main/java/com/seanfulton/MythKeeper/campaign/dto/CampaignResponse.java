@@ -26,6 +26,11 @@ public class CampaignResponse {
     /** False hides the initiative tracker at the live table. */
     private boolean initiativeEnabled;
 
+    /** Anything but ACTIVE: read-only. */
+    private com.seanfulton.MythKeeper.campaign.entity.CampaignStatus status;
+
+    private java.time.Instant statusChangedAt;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

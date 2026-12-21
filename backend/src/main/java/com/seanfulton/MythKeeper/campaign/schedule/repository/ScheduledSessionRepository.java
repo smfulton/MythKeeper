@@ -33,8 +33,13 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
     @Query("delete from ScheduledSession s where s = :session")
     void remove(@Param("session") ScheduledSession session);
 
-    /** Not those that have started: a reminder that comes too late says nothing. */
-    @Query("select s.id from ScheduledSession s where s.remindAt <= :now and s.startsAt > :now order by s.startsAt")
+    /** Not those that have started: a reminder that comes too late says nothing. Nor in completed or archived campaigns. */
+    @Query("""
+            select s.id from ScheduledSession s
+            where s.remindAt <= :now and s.startsAt > :now
+              and s.campaign.status = com.seanfulton.MythKeeper.campaign.entity.CampaignStatus.ACTIVE
+            order by s.startsAt
+            """)
     List<Long> findIdsToRemind(@Param("now") Instant now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
