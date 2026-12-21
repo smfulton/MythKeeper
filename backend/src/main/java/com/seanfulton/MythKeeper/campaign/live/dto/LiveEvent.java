@@ -19,6 +19,7 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
  * SAFETY_CHANGED carries nothing: the page loads the lines and veils again.
  * SCHEDULE_CHANGED carries nothing: the page loads the planned sessions and polls again.
  * LOOT_CHANGED carries nothing: the page loads the loot again. It goes only to the GMs when nothing changed for the players.
+ * JOURNAL_CHANGED carries nothing: the page loads the journal again. Private entries never cause one.
  * X_CARD goes only to the GMs and carries a random id for this tap: nothing may say who tapped, or when.
  * PING, VIEW and MEASURE carry a signal (a point on a map, not stored).
  * Table events go to /topic/campaigns/{id}/live, everything else to each allowed user's /user/queue/live.
@@ -96,6 +97,8 @@ public record LiveEvent(
         SCHEDULE_CHANGED,
         /** The loot changed, as this reader may see it. */
         LOOT_CHANGED,
+        /** A shared journal entry was written, changed, deleted or made private: load the journal again. */
+        JOURNAL_CHANGED,
         /** Someone tapped the X-card (to the GMs only). */
         X_CARD,
         PING,

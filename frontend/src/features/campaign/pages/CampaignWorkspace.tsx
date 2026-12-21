@@ -19,6 +19,7 @@ import CampaignLocations from "../locations/components/CampaignLocations";
 import CampaignHandouts from "../handouts/components/CampaignHandouts";
 import CampaignLoot from "../loot/components/CampaignLoot";
 import CampaignAdvancement from "../advancement/components/CampaignAdvancement";
+import CampaignJournal from "../journal/components/CampaignJournal";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
 import CampaignSchedule from "../schedule/components/CampaignSchedule";
@@ -397,6 +398,10 @@ export default function CampaignWorkspace() {
                     <CampaignAdvancement
                         campaignId={campaign.id}
                         version={`${live.lootVersion}-${memberVersion}`}
+                    />
+                    <CampaignJournal
+                        campaignId={campaign.id}
+                        version={`${live.journalVersion}-${memberVersion}`}
                     />
                     <CampaignSessions
                         campaignId={campaign.id}

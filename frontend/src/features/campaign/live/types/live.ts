@@ -128,7 +128,7 @@ export interface LiveEvent {
      * SCHEDULE_CHANGED carries nothing: load the planned sessions and polls again.
      * LOOT_CHANGED carries nothing: load the loot again. It comes on the personal queue when only GMs may notice.
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "CHARACTERS_CHANGED" | "HANDOUTS_CHANGED" | "HANDOUT_SHOWN" | "SAFETY_CHANGED" | "SCHEDULE_CHANGED" | "LOOT_CHANGED" | "X_CARD" | "PING" | "VIEW" | "MEASURE";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "CHARACTERS_CHANGED" | "HANDOUTS_CHANGED" | "HANDOUT_SHOWN" | "SAFETY_CHANGED" | "SCHEDULE_CHANGED" | "LOOT_CHANGED" | "JOURNAL_CHANGED" | "X_CARD" | "PING" | "VIEW" | "MEASURE";
     campaignId: string;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
