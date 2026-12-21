@@ -145,11 +145,11 @@ public class SheetTemplateService {
     }
 
     /** Everything stored, also for fields the template doesn't have any more. */
-    static Map<String, Object> storedValues(PlayerCharacter character) {
+    public static Map<String, Object> storedValues(PlayerCharacter character) {
         return MAPPER.readValue(character.getSheetValues(), VALUES);
     }
 
-    static String toJson(Map<String, Object> values) {
+    public static String toJson(Map<String, Object> values) {
         return MAPPER.writeValueAsString(values);
     }
 
