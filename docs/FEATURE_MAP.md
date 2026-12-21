@@ -789,7 +789,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | 7.5 | ✅ **Player journals** | Each player's own notes between sessions: private, or shared with the table. See the details below |
 | 7.6 | ✅ **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template. See the details below |
 | 7.7 | ✅ **"Since last session"** | A feed of what changed (new quests, NPCs met, loot) to read before playing. See the details below |
-| 7.8 | **Export & backup** | Export a campaign as JSON (and import it back), and print or PDF parts of it (session log, NPCs, sheets) |
+| 7.8 | ✅ **Export & backup** | Export a campaign as JSON (and import it back), and print or PDF parts of it (session log, NPCs, sheets). See the details below |
 | 7.9 | **Session zero** | House rules, tone, safety settings (4.13) and expectations in one page the players accept |
 | 7.10 | 💡 Campaign templates | Start from a template (one-shot, sandbox, published-style adventure skeleton) |
 
@@ -932,6 +932,18 @@ Built on `feature/since-last-session`. The What's new panel under the search on 
 - **Not part of it:** what each member has already read (a per-person "since my last visit"), characters and maps, deleted things, and a notification or email digest.
 - **Tests:** over HTTP, what players and GMs see since an ended session, hidden sessions, handouts, loot, awards and journals, the 14-day default, a chosen time and its limits; on the page, the ranges, grouping and wording.
 
+### 7.8 Export & backup: details
+
+Built on `feature/export-backup`.
+
+- **Export (OWNER/DM):** Export on the campaign page saves `<name>.mythkeeper.json`: the settings, places (with their tree), NPCs, quests, the session log, characters with their sheet values and template, lines and veils, and currencies. GM notes and GM-only things are in it, so players can't export.
+  Things inside the file point at each other by `key`. The file has a format name and a version (1); fields an import doesn't know are ignored.
+- **Import (anyone):** Import on the campaigns page makes a new campaign the importer owns. Characters are nobody's until claimed; a sheet template this server doesn't have becomes the basic sheet, and values a field refuses are left out.
+  The whole file is checked first (format, version, keys that lead nowhere, a place inside itself, repeated session numbers or currencies), so a bad file makes nothing.
+- **Print (anyone):** Print opens a page without the app around it: the session log in play order, quests, NPCs and places (with what they are inside), chosen by section. GMs can add their notes and hidden entries. The browser's print dialog prints it or saves a PDF.
+- **Not part of it:** members, uploads (maps, pictures, handouts), loot holdings and log, the schedule, journals, awards and the live chat log; restoring over an existing campaign; printing character sheets (5.10).
+- **Tests:** over HTTP, a file to a campaign and back to the same file, who may export, and bad files that make nothing; on the page, file names, reading a file, play order and place names.
+
 ## Phase 8: Accounts & community
 
 | # | Feature | Notes |
@@ -1017,8 +1029,8 @@ Built on `feature/since-last-session`. The What's new panel under the search on 
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
-    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`.
-    Next: **7.8 export & backup**, then the rest of Phase 7.
+    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`.
+    Next: **7.9 session zero**, then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features

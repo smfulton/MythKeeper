@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Archive, CheckCircle2, Copy, RotateCcw, UserRoundCog } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Archive, CheckCircle2, Copy, Download, Printer, RotateCcw, UserRoundCog } from "lucide-react";
 
 import { getErrorMessage } from "../../../api/client";
 import { duplicateCampaign, getCampaignMembers, setCampaignStatus, transferCampaign } from "../services/campaignService";
 import type { CampaignMemberResponse, CampaignResponse, CampaignStatus } from "../types/campaign";
-import { campaignPath } from "../utils/campaignPaths";
+import { exportCampaign } from "../backup/services/backupApi";
+import { backupFileName, saveFile } from "../backup/utils/backup";
+import { campaignPath, printPath } from "../utils/campaignPaths";
 import { statusLabel } from "../utils/campaignStatus";
 
 interface Props {
@@ -65,8 +67,12 @@ export default function CampaignLifecycle({ campaign, onChange }: Props) {
                 </div>
             )}
 
-            {isGm && (
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+                <Link to={printPath(campaign)} className={button}>
+                    <Printer size={16} /> Print
+                </Link>
+                {isGm && (
+                    <>
                     {isOwner && !readOnly && (
                         <>
                             <button type="button" className={button} disabled={busy} onClick={() => changeStatus("COMPLETED")}>
@@ -92,8 +98,15 @@ export default function CampaignLifecycle({ campaign, onChange }: Props) {
                         onClick={() => setOpen(open === "duplicate" ? null : "duplicate")}>
                         <Copy size={16} /> Duplicate
                     </button>
-                </div>
-            )}
+                    <button type="button" className={button} disabled={busy}
+                        title="Save everything a GM wrote as a file, to keep or to import again"
+                        onClick={() => run(async () => saveFile(await exportCampaign(campaign.id), backupFileName(campaign.name)),
+                            "Could not export it.")}>
+                        <Download size={16} /> Export
+                    </button>
+                    </>
+                )}
+            </div>
 
             {open === "transfer" && (
                 <TransferForm campaign={campaign} busy={busy}

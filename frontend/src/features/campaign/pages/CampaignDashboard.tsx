@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import ImportCampaignButton from "../backup/components/ImportCampaignButton";
 import CampaignCard from "../components/CampaignCard";
 import CampaignForm from "../components/CampaignForm";
 import JoinCampaignForm from "../components/JoinCampaignForm";
@@ -66,6 +67,8 @@ export default function CampaignDashboard() {
                     </p>
                 </div>
 
+                <div className="flex items-start gap-2">
+                <ImportCampaignButton />
                 <button
                     onClick={() => setShowCreate(!showCreate)}
                     className="
@@ -75,6 +78,7 @@ export default function CampaignDashboard() {
                 >
                     {showCreate ? "Cancel" : "New Campaign"}
                 </button>
+                </div>
             </div>
 
             {showCreate && <CampaignForm onCreate={handleCreate} />}

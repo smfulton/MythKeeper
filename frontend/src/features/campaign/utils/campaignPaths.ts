@@ -54,3 +54,7 @@ export function withSlug(pathname: string, name: string): string {
     const [, prefix, id, , ...rest] = pathname.split("/");
     return ["", prefix, id, slugify(name), ...rest.filter(part => part !== "")].join("/");
 }
+
+export function printPath(campaign: { id: string; name: string }): string {
+    return `${campaignPath(campaign)}/print`;
+}
