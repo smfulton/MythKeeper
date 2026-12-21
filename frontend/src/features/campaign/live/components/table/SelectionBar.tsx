@@ -54,7 +54,7 @@ export default function SelectionBar({ tokens, onApply, onGroup, onClear }: Prop
         <div
             role="toolbar"
             aria-label={`${tokens.length} tokens selected`}
-            className="absolute bottom-3 left-1/2 z-20 w-[min(36rem,calc(100%-1.5rem))] -translate-x-1/2 space-y-1.5 rounded-lg border border-zinc-200 bg-white/95 p-2 text-xs shadow-lg dark:border-zinc-800 dark:bg-zinc-950/95"
+            className="absolute left-14 right-3 top-3 z-20 mx-auto max-w-xl space-y-1.5 rounded-lg border border-zinc-200 bg-white/95 p-2 text-xs shadow-lg dark:border-zinc-800 dark:bg-zinc-950/95"
 
         >
             <div className="flex flex-wrap items-center gap-1.5">
