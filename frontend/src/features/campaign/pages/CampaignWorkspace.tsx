@@ -21,6 +21,7 @@ import CampaignLoot from "../loot/components/CampaignLoot";
 import CampaignAdvancement from "../advancement/components/CampaignAdvancement";
 import CampaignJournal from "../journal/components/CampaignJournal";
 import CampaignLifecycle from "../components/CampaignLifecycle";
+import SinceLastSession from "../recent/components/SinceLastSession";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
 import CampaignSchedule from "../schedule/components/CampaignSchedule";
@@ -377,6 +378,12 @@ export default function CampaignWorkspace() {
             />
 
             <CampaignSearch campaignId={campaign.id} onSelect={jumpTo} />
+
+            <SinceLastSession
+                campaignId={campaign.id}
+                version={`${live.session?.id ?? ""}-${live.entriesVersion}-${live.handoutsVersion}-${live.lootVersion}-${live.journalVersion}-${memberVersion}`}
+                onOpen={jumpTo}
+            />
 
             <div className="grid gap-6 xl:grid-cols-3">
 
