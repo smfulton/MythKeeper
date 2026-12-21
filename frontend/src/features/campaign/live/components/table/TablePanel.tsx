@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BedDouble, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, EyeOff, Lock, MapPinPlus, Plus, Shield, Skull, User, Users } from "lucide-react";
+import { BedDouble, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Eye, EyeOff, Lock, LockOpen, MapPinPlus, Pencil, Plus, Shield, Skull, Ungroup, User, Users } from "lucide-react";
 
 import MemberControls, { MemberNumbers } from "../../../characters/sheet/components/MemberControls";
 import PartyRest from "../../../characters/sheet/components/PartyRest";
@@ -7,13 +7,13 @@ import type { PartyMember } from "../../../characters/sheet/types/party";
 import type { SheetPlayAction } from "../../../characters/sheet/types/sheet";
 import { conditionText, partyRests } from "../../../characters/sheet/utils/party";
 import type { PlayerCharacterResponse } from "../../../characters/types/character";
-import { TOKEN_COLORS, TOKEN_DRAG_TYPE, type MapTokenResponse, type TokenDragData, type TokenKind, type UpdateTokenRequest } from "../../../maps/tokens/token";
+import { TOKEN_COLORS, TOKEN_DRAG_TYPE, type MapTokenResponse, type TokenDragData, type TokenKind, type UpdateTokenGroupRequest, type UpdateTokenRequest } from "../../../maps/tokens/token";
 import type { NpcResponse } from "../../../npcs/types/npc";
 import CreatureSizeSelect from "../../../components/CreatureSizeSelect";
 import type { CreatureSize } from "../../../types/creatureSize";
 import { tokenPicture } from "../../../pictures/pictureApi";
 import { useStoredFlag } from "../../utils/storage";
-import { enemiesLike } from "../../utils/tabletop";
+import { aliveCount, enemiesLike, enemyEntries, groupHp } from "../../utils/tabletop";
 import TokenEditor from "./TokenEditor";
 
 /** Saves a picture for a token, or takes it away with null; an enemy's also for the others given. */
@@ -44,6 +44,11 @@ interface Props {
     /** GM: place a character or NPC in the middle of the screen. */
     onPlace: (data: TokenDragData) => void;
     onAddEnemies: (name: string, count: number, maxHp: number | null, hidden: boolean, size: CreatureSize) => Promise<string | null>;
+    /** GM: renames a group, or hides or locks all of it. */
+    onGroupChange: (groupId: string, request: UpdateTokenGroupRequest) => void;
+    onUngroup: (groupId: string) => void;
+    /** Selects these tokens on the map. */
+    onSelectMany: (tokenIds: string[]) => void;
     onUpdate: (tokenId: string, request: UpdateTokenRequest) => void;
     onPicture: PictureChange;
     onRemove: (tokenId: string) => void;
@@ -56,6 +61,132 @@ interface GroupProps {
     count: number;
     tone: string;
     children: ReactNode;
+}
+
+interface EnemyGroupProps {
+    id: string;
+    name: string;
+    tokens: MapTokenResponse[];
+    /** All its tokens are selected. */
+    selected: boolean;
+    onSelect: () => void;
+    onChange: (request: UpdateTokenGroupRequest) => void;
+    onUngroup: () => void;
+    children: ReactNode;
+}
+
+const iconButton = "rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100";
+
+/**
+ * The GM's group of enemies as one row: how many are still up, their HP added up, and an eye and a lock
+ * for all of them. Clicking it selects them all on the map. Opens to list them; open or closed is remembered.
+ */
+function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup, children }: EnemyGroupProps) {
+    const [open, setOpen] = useStoredFlag(`mk.live.enemyGroup.${id}`, false);
+    const [renaming, setRenaming] = useState<string | null>(null);
+    const alive = aliveCount(tokens);
+    const hp = groupHp(tokens);
+    const allHidden = tokens.every(token => token.hidden);
+    const allLocked = tokens.every(token => token.locked);
+
+    function saveName() {
+        const wanted = renaming?.trim();
+        setRenaming(null);
+        if (wanted && wanted !== name) {
+            onChange({ name: wanted });
+        }
+    }
+
+    return (
+        <li>
+            <div
+                onClick={onSelect}
+                title="Select them all on the map"
+                className={`flex cursor-pointer items-center gap-1.5 rounded px-2 py-1.5 text-sm
+                    ${selected ? "bg-indigo-50 ring-1 ring-indigo-300 dark:bg-indigo-950/50 dark:ring-indigo-800" : "hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}
+            >
+                <button
+                    type="button"
+                    onClick={event => { event.stopPropagation(); setOpen(value => !value); }}
+                    aria-expanded={open}
+                    aria-label={open ? `Close the group ${name}` : `Open the group ${name}`}
+                    className={iconButton}
+                >
+                    {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+                <div className="min-w-0 flex-1">
+                    {renaming != null ? (
+                        <input
+                            autoFocus
+                            aria-label="Group name"
+                            value={renaming}
+                            maxLength={100}
+                            onClick={event => event.stopPropagation()}
+                            onChange={event => setRenaming(event.target.value)}
+                            onBlur={saveName}
+                            onKeyDown={event => {
+                                if (event.key === "Enter") {
+                                    saveName();
+                                } else if (event.key === "Escape") {
+                                    setRenaming(null);
+                                }
+                                event.stopPropagation();
+                            }}
+                            className="w-full rounded border border-zinc-300 bg-white px-1 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                        />
+                    ) : (
+                        <p className="truncate text-zinc-900 dark:text-zinc-100" title={name}>
+                            {name} <span className={alive === 0 ? "text-zinc-400" : "text-zinc-500"} title={`${alive} of ${tokens.length} still up`}>({alive}/{tokens.length})</span>
+                        </p>
+                    )}
+                    {hp && (
+                        <div className="mt-0.5 h-1 overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800" title={`${hp.hp}/${hp.maxHp} HP in all`}>
+                            <div className="h-full bg-red-600" style={{ width: `${Math.round(100 * hp.hp / Math.max(1, hp.maxHp))}%` }} />
+                        </div>
+                    )}
+                </div>
+                <button
+                    type="button"
+                    onClick={event => { event.stopPropagation(); onChange({ hidden: !allHidden }); }}
+                    aria-pressed={allHidden}
+                    aria-label={allHidden ? `Show the group ${name} to players` : `Hide the group ${name} from players`}
+                    title={allHidden ? "Hidden from players: show them all" : "Hide them all from players"}
+                    className={iconButton}
+                >
+                    {allHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+                <button
+                    type="button"
+                    onClick={event => { event.stopPropagation(); onChange({ locked: !allLocked }); }}
+                    aria-pressed={allLocked}
+                    aria-label={allLocked ? `Unlock the group ${name}` : `Lock the group ${name}`}
+                    title={allLocked ? "Locked: unlock them all" : "Lock them all"}
+                    className={iconButton}
+                >
+                    {allLocked ? <Lock size={14} /> : <LockOpen size={14} />}
+                </button>
+                <button
+                    type="button"
+                    onClick={event => { event.stopPropagation(); setRenaming(name); }}
+                    aria-label={`Rename the group ${name}`}
+                    title="Rename"
+                    className={iconButton}
+                >
+                    <Pencil size={14} />
+                </button>
+                <button
+                    type="button"
+                    onClick={event => { event.stopPropagation(); onUngroup(); }}
+                    aria-label={`Ungroup ${name}`}
+                    title="Ungroup: the tokens stay ( Ctrl+Shift+G )"
+                    className={iconButton}
+                >
+                    <Ungroup size={14} />
+                </button>
+            </div>
+            {open && <ul className="ml-3 space-y-0.5 border-l border-zinc-200 pl-1 dark:border-zinc-800">{children}</ul>}
+        </li>
+    );
 }
 
 /** A collapsible group (Players, NPCs, Enemies); open or closed is remembered per user. */
@@ -264,7 +395,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
             <form onSubmit={submit} className="mx-2 space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
                 <input value={name} onChange={e => setName(e.target.value)} placeholder="Goblin" maxLength={95} aria-label="Enemy name" className={`${input} w-full`} autoFocus />
                 <div className="flex items-center gap-1 text-xs text-zinc-500">
-                    ×<input value={count} onChange={e => setCount(e.target.value)} inputMode="numeric" aria-label="How many" className={`${input} w-10`} />
+                    ×<input value={count} onChange={e => setCount(e.target.value)} inputMode="numeric" aria-label="How many (up to 50)" title="Up to 50; more than one makes a group" className={`${input} w-10`} />
                     HP<input value={maxHp} onChange={e => setMaxHp(e.target.value)} inputMode="numeric" placeholder="max" aria-label="Max HP" className={`${input} w-14`} />
                 </div>
                 <div className="flex items-center gap-2 text-xs text-zinc-500">
@@ -294,7 +425,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
  * of them and for a player their own, also without a token. Collapses to a thin strip.
  */
 export default function TablePanel(props: Props) {
-    const { campaignId, characters, party, playing, onPlay, sheetLink, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onPicture, onRemove } = props;
+    const { campaignId, characters, party, playing, onPlay, sheetLink, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onPicture, onRemove, onGroupChange, onUngroup, onSelectMany } = props;
     /** The character without a token whose controls are open. */
     const [openId, setOpenId] = useState<string | null>(null);
     const rests = useMemo(() => partyRests(party), [party]);
@@ -436,8 +567,23 @@ export default function TablePanel(props: Props) {
                     ) : enemies.length === 0 && !isGm ? (
                         <Empty>No enemies in sight.</Empty>
                     ) : null}
-                    {enemies.map(token => (
-                        <Row key={token.id} {...shared} kind="ENEMY" name={token.name} token={token} alike={enemiesLike(token, enemies)} isOwn={false} selected={selected.has(token.id)} />
+                    {enemyEntries(enemies).map(entry => entry.kind === "token" ? (
+                        <Row key={entry.token.id} {...shared} kind="ENEMY" name={entry.token.name} token={entry.token} alike={enemiesLike(entry.token, enemies)} isOwn={false} selected={selected.has(entry.token.id)} />
+                    ) : (
+                        <EnemyGroup
+                            key={entry.id}
+                            id={entry.id}
+                            name={entry.name}
+                            tokens={entry.tokens}
+                            selected={entry.tokens.length > 0 && entry.tokens.every(token => selected.has(token.id))}
+                            onSelect={() => onSelectMany(entry.tokens.map(token => token.id))}
+                            onChange={request => onGroupChange(entry.id, request)}
+                            onUngroup={() => onUngroup(entry.id)}
+                        >
+                            {entry.tokens.map(token => (
+                                <Row key={token.id} {...shared} kind="ENEMY" name={token.name} token={token} alike={entry.tokens.filter(other => other.id !== token.id)} isOwn={false} selected={selected.has(token.id)} />
+                            ))}
+                        </EnemyGroup>
                     ))}
                     {canPlace && <AddEnemyForm onAdd={onAddEnemies} />}
                 </Group>

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 
-import { TOKEN_COLORS, type MapTokenResponse, type TokenMove } from "../../../maps/tokens/token";
+import { TOKEN_COLORS, type MapTokenResponse, type PlateMode, type TokenMove } from "../../../maps/tokens/token";
 import type { MapGrid } from "../../../maps/types/map";
 import { sizeLabel } from "../../../types/creatureSize";
 import { gridSquares, snapCentre } from "../../utils/grid";
+import { plateText } from "../../utils/tabletop";
 import TokenFace from "./TokenFace";
 
 interface Props {
@@ -25,7 +26,12 @@ interface Props {
     grid: MapGrid | null;
     /** The token whose turn it is. */
     actingId: string | null;
+    /** When names show under the tokens. */
+    plates: PlateMode;
 }
+
+/** A Small creature takes a whole square, as the rules say, but looks smaller than a Medium one. */
+const SMALL_LOOK = 0.75;
 
 /** Smallest a token may look on screen, in pixels. */
 const MIN_SCREEN_SIZE = 22;
@@ -63,7 +69,7 @@ function describe(token: MapTokenResponse): string {
  * tokens move together); a press without a drag selects (Shift adds to the selection). The new
  * place shows at once and is saved on drop.
  */
-export default function TokenLayer({ campaignId, tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, actingId }: Props) {
+export default function TokenLayer({ campaignId, tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, actingId, plates }: Props) {
     const drag = useRef<{ startX: number; startY: number; ids: string[]; moved: boolean; additive: boolean; tokenId: string } | null>(null);
     const [offset, setOffset] = useState<{ ids: Set<string>; dx: number; dy: number } | null>(null);
 
@@ -138,7 +144,9 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
     return (
         <>
             {drawn.map(token => {
-                const diameter = Math.max(unit * (grid ? gridSquares(token.size, grid) : token.size), MIN_SCREEN_SIZE / scale);
+                const look = token.creatureSize === "SMALL" ? SMALL_LOOK : 1;
+                const diameter = Math.max(unit * (grid ? gridSquares(token.size, grid) : token.size) * look, MIN_SCREEN_SIZE / scale);
+                const plate = plates === "never" ? null : plates;
                 const moving = offset?.ids.has(token.id);
                 const left = token.x * width + (moving ? offset!.dx : 0);
                 const top = token.y * height + (moving ? offset!.dy : 0);
@@ -161,7 +169,7 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
                         onPointerMove={onPointerMove}
                         onPointerUp={onPointerUp}
                         onPointerCancel={onPointerUp}
-                        className={`absolute flex items-center justify-center rounded-full font-bold shadow-lg ${movable ? "cursor-move" : "cursor-pointer"}
+                        className={`group absolute flex items-center justify-center rounded-full font-bold shadow-lg ${movable ? "cursor-move" : "cursor-pointer"}
                             ${moving ? "z-20 opacity-90" : isSelected ? "z-10" : ""}`}
                         style={{
                             left: left - diameter / 2,
@@ -195,6 +203,16 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
                         )}
                         <TokenFace campaignId={campaignId} token={token} diameter={diameter} scale={scale} />
 
+                        {plate && (
+                            <span
+                                className={`pointer-events-none absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap bg-zinc-900/85 font-medium text-white
+                                    ${plate === "hover" && !isSelected ? "opacity-0 group-hover:opacity-100" : ""}`}
+                                style={{ fontSize: 11 / scale, marginTop: 3 / scale, padding: `${1 / scale}px ${4 / scale}px`, borderRadius: 4 / scale }}
+                                aria-hidden
+                            >
+                                {plateText(token)}
+                            </span>
+                        )}
                         {token.health === "BLOODIED" && (
                             <span
                                 className="absolute rounded-full bg-red-700 ring-1 ring-white"

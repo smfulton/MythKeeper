@@ -1,6 +1,6 @@
 import { api } from "../../../../api/client";
 
-import type { AddTokensRequest, MapTokenResponse, TokenMove, UpdateTokenRequest } from "./token";
+import type { AddTokensRequest, MapTokenResponse, TokenMove, UpdateTokenGroupRequest, UpdateTokenRequest } from "./token";
 
 const base = (campaignId: string, mapId: string) => `/v1/campaigns/${campaignId}/maps/${mapId}/tokens`;
 
@@ -53,7 +53,30 @@ export async function restoreToken(campaignId: string, mapId: string, token: Map
         maxHp: token.maxHp,
         conditions: token.conditions,
         initiative: token.initiative,
-        imageId: token.kind === "ENEMY" ? token.imageId : null
+        imageId: token.kind === "ENEMY" ? token.imageId : null,
+        groupId: token.kind === "ENEMY" ? token.groupId : null
     });
+    return response.data;
+}
+
+const groups = (campaignId: string, mapId: string) => `/v1/campaigns/${campaignId}/maps/${mapId}/token-groups`;
+
+/** GM: puts enemy tokens in a new group; they leave the ones they were in. */
+export async function groupTokens(campaignId: string, mapId: string, tokenIds: string[]): Promise<MapTokenResponse[]> {
+    const response = await api.post<MapTokenResponse[]>(groups(campaignId, mapId), { tokenIds });
+    return response.data;
+}
+
+/** GM: renames a group, or hides or locks every token in it. */
+export async function updateTokenGroup(
+    campaignId: string, mapId: string, groupId: string, request: UpdateTokenGroupRequest
+): Promise<MapTokenResponse[]> {
+    const response = await api.patch<MapTokenResponse[]>(`${groups(campaignId, mapId)}/${groupId}`, request);
+    return response.data;
+}
+
+/** GM: takes a group apart; its tokens stay. */
+export async function ungroupTokens(campaignId: string, mapId: string, groupId: string): Promise<MapTokenResponse[]> {
+    const response = await api.delete<MapTokenResponse[]>(`${groups(campaignId, mapId)}/${groupId}`);
     return response.data;
 }
