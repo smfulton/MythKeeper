@@ -370,7 +370,7 @@ export default function CampaignWorkspace() {
             <LiveBanner
                 campaign={campaign}
                 session={liveSession}
-                canManage={canManage}
+                canManage={canManage && campaign.status === "ACTIVE"}
                 starting={liveStarting}
                 error={liveError}
                 onStartNext={() => startLive(null)}

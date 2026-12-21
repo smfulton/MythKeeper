@@ -787,7 +787,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | 7.3 | ✅ **Party loot & inventory** | Shared treasure and items, who carries what, split coins. See the details below |
 | 7.4 | ✅ **XP & milestones** | Award XP or milestone levels to the party or one player, with history. See the details below |
 | 7.5 | ✅ **Player journals** | Each player's own notes between sessions: private, or shared with the table. See the details below |
-| 7.6 | **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template |
+| 7.6 | ✅ **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template. See the details below |
 | 7.7 | **"Since last session"** | A feed of what changed (new quests, NPCs met, loot) to read before playing |
 | 7.8 | **Export & backup** | Export a campaign as JSON (and import it back), and print or PDF parts of it (session log, NPCs, sheets) |
 | 7.9 | **Session zero** | House rules, tone, safety settings (4.13) and expectations in one page the players accept |
@@ -904,6 +904,22 @@ Built on `feature/player-journals`. The Journals panel on the campaign page, und
 - **Data (V35):** `journal_entry`.
 - **Tests:** over HTTP, who reads and changes what (GMs included), sessions the writer may and may not link, validation, which changes tell the table; on the page, the filters, folding and ordering.
 
+### 7.6 Campaign lifecycle: details
+
+Built on `feature/campaign-lifecycle`. The buttons under the campaign's name; the campaign list shows completed and archived campaigns apart.
+
+- **Completed or archived:** the owner marks a campaign completed (the story is over) or archived (put away), and can open it again. Not during a live session.
+- **Read-only, in one place:** `ReadOnlyCampaignGuard` refuses every change under `/api/v1/campaigns/{id}` with 409 while it isn't active, so no feature can forget it.
+  Still allowed: opening it again, handing it over, duplicating, deleting, and leaving. Non-members get the usual 404. Nobody joins by invite. A change that started before archiving finishes.
+- **On the page:** a banner says since when and that nothing can be changed. Edit and starting a live session are hidden; other buttons answer with the 409.
+- **Nothing is planned:** no reminders for its planned sessions, and its sessions and polls leave the dashboard. Nothing is deleted, so opening it again brings them back.
+- **Handing over:** the owner picks another member, who becomes the owner; the old owner stays on as a DM. Immediate, after a confirmation.
+- **Duplicating:** OWNER/DM start a new campaign of their own with the settings (characters, advancement, initiative), locations, NPCs (without pictures, as those files belong to the old campaign),
+  quests (all active again), lines and veils, and kinds of money. Not members, characters, sessions, maps, handouts, loot, the schedule or journals. Works on put-away campaigns too.
+- **Not part of it:** an event that updates open pages when the status changes, a notification to the new owner, accepting a handover, and copying maps and pictures.
+- **Data (V36):** `campaign.status`, `campaign.status_changed_at`.
+- **Tests:** over HTTP, what is refused and still allowed when read-only, who may change the status, live sessions, joining, handing over (also while archived), what a duplicate holds; on the page, the grouping.
+
 ## Phase 8: Accounts & community
 
 | # | Feature | Notes |
@@ -989,8 +1005,8 @@ Built on `feature/player-journals`. The Journals panel on the campaign page, und
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
-    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`.
-    Next: **7.6 campaign lifecycle**, then the rest of Phase 7.
+    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`.
+    Next: **7.7 "Since last session"**, then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features
