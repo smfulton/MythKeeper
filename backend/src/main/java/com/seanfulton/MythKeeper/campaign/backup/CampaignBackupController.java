@@ -60,7 +60,7 @@ public class CampaignBackupController {
     }
 
     /** "The Hollow King" → "the-hollow-king.mythkeeper.json". */
-    static String fileName(String name) {
+    public static String fileName(String name) {
         String slug = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
         return (slug.isEmpty() ? "campaign" : slug.substring(0, Math.min(slug.length(), 60))) + ".mythkeeper.json";

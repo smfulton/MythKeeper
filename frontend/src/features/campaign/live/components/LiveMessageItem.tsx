@@ -37,11 +37,11 @@ function Speaker({ message, mine }: { message: LiveMessageResponse; mine: boolea
         return (
             <span className="inline-flex items-baseline gap-1">
                 <span className={`font-semibold ${tone}`}>{message.speakerName}</span>
-                <span className="text-[11px] text-zinc-500">({message.authorName ?? "someone"})</span>
+                <span className="text-[11px] text-zinc-500">({message.authorName ?? "deleted user"})</span>
             </span>
         );
     }
-    return <span className={`font-medium ${tone}`}>{message.authorName ?? "Someone"}</span>;
+    return <span className={`font-medium ${tone}`}>{message.authorName ?? "Deleted user"}</span>;
 }
 
 function Tag({ children, tone }: { children: ReactNode; tone: "amber" | "sky" | "zinc" | "violet" | "rose" }) {
@@ -89,7 +89,7 @@ function AudienceTag({ message, myUsername }: { message: LiveMessageResponse; my
         return (
             <Tag tone="rose">
                 <MessageCircle size={11} />
-                {toMe ? "whispers to you" : `whisper to ${message.recipientName ?? "someone"}`}
+                {toMe ? "whispers to you" : `whisper to ${message.recipientName ?? "a deleted user"}`}
             </Tag>
         );
     }

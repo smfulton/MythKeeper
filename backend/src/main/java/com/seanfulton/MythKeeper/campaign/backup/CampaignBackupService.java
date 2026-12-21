@@ -131,9 +131,7 @@ public class CampaignBackupService {
                                 session.getSummary(), session.getGmNotes(), session.getVisibility()))
                         .toList(),
                 characters.findByCampaignOrderByNameAsc(campaign).stream()
-                        .map(character -> new Hero(character.getName(), character.getRace(), character.getClassName(),
-                                character.getLevel(), character.getXp(), character.getCreatureSize(), character.getDescription(),
-                                character.getSheetTemplate().getTemplateKey(), SheetTemplateService.storedValues(character)))
+                        .map(CampaignBackupService::hero)
                         .toList(),
                 safetyTopics.findByCampaign(campaign).stream()
                         .map(topic -> new Topic(topic.getKind(), topic.getText()))
@@ -142,6 +140,13 @@ public class CampaignBackupService {
                 sessionZeros.findById(campaign.getId())
                         .map(zero -> new Agreement(zero.getTone(), zero.getHouseRules(), zero.getExpectations()))
                         .orElse(null));
+    }
+
+    /** A character as the file has it. */
+    public static Hero hero(PlayerCharacter character) {
+        return new Hero(character.getName(), character.getRace(), character.getClassName(),
+                character.getLevel(), character.getXp(), character.getCreatureSize(), character.getDescription(),
+                character.getSheetTemplate().getTemplateKey(), SheetTemplateService.storedValues(character));
     }
 
     // --- Import ---
