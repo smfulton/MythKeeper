@@ -11,6 +11,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +22,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.transaction.annotation.Transactional;
 
-/** Password guessing is slowed down, per username and per address, over HTTP and against PostgreSQL. */
+/**
+ * Password guessing is slowed down, per username and per address, over HTTP and against PostgreSQL. A refused
+ * sign-in rolls its transaction back, so this commits for real (a test transaction would hide that) and cleans up.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
 class LoginThrottleApiTest {
 
     private static final String RIGHT = "right-password-1";
@@ -45,6 +47,13 @@ class LoginThrottleApiTest {
         jdbc.update("insert into app_user (username, email, password_hash, display_name, enabled, created_at) values (?, ?, ?, 'Ana', true, now())",
                 username, username + "@example.test", encoder.encode(RIGHT));
         jdbc.update("delete from login_failure where address = ?", address);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        jdbc.update("delete from login_failure where address in (?, '10.2.0.1', '10.3.0.1') or username_key = ?", address, username.toLowerCase());
+        jdbc.update("delete from refresh_token where user_id = (select id from app_user where username = ?)", username);
+        jdbc.update("delete from app_user where username = ?", username);
     }
 
     @Test

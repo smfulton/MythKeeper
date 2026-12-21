@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.seanfulton.MythKeeper.common.exception.TooManyRequestsException;
 
@@ -66,6 +68,8 @@ public class LoginThrottle {
                 value, since, limit - 1).stream().findFirst().orElse(null);
     }
 
+    /** In its own transaction: the sign-in's is rolled back by the refusal that follows. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void failed(String username, String address) {
         jdbc.update("insert into login_failure (username_key, address, failed_at) values (?, ?, ?)",
                 key(username), address(address), Timestamp.from(clock.instant()));
