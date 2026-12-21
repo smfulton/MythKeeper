@@ -20,6 +20,7 @@ import CampaignHandouts from "../handouts/components/CampaignHandouts";
 import CampaignLoot from "../loot/components/CampaignLoot";
 import CampaignAdvancement from "../advancement/components/CampaignAdvancement";
 import CampaignJournal from "../journal/components/CampaignJournal";
+import CampaignLifecycle from "../components/CampaignLifecycle";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
 import CampaignSchedule from "../schedule/components/CampaignSchedule";
@@ -352,7 +353,7 @@ export default function CampaignWorkspace() {
 
                         {saveError && <p className="mt-2 text-sm text-red-500">{saveError}</p>}
 
-                        {canManage && (
+                        {canManage && campaign.status === "ACTIVE" && (
                             <button
                                 onClick={() => setEditing(true)}
                                 className="mt-4 rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500"
@@ -364,10 +365,12 @@ export default function CampaignWorkspace() {
                 )}
             </section>
 
+            {!editing && <CampaignLifecycle campaign={campaign} onChange={setCampaign} />}
+
             <LiveBanner
                 campaign={campaign}
                 session={liveSession}
-                canManage={canManage}
+                canManage={canManage && campaign.status === "ACTIVE"}
                 starting={liveStarting}
                 error={liveError}
                 onStartNext={() => startLive(null)}

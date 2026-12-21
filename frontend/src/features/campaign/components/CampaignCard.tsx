@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import type { CampaignResponse } from "../types/campaign";
 import { campaignPath } from "../utils/campaignPaths";
+import { statusLabel } from "../utils/campaignStatus";
 
 interface Props {
     campaign: CampaignResponse;
@@ -50,6 +51,11 @@ export default function CampaignCard({
                     "
                 >
                     {campaign.name}
+                    {campaign.status !== "ACTIVE" && (
+                        <span className="ml-2 rounded-full bg-zinc-200 px-2 py-0.5 align-middle text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            {statusLabel(campaign.status)}
+                        </span>
+                    )}
                 </h3>
 
 

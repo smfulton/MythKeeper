@@ -71,9 +71,14 @@ public class UserSummaryService {
                 .charactersToPick(characterRepository.findCampaignsToPickIn(user).stream()
                         .map(campaign -> new UserSummaryResponse.CharacterPick(campaign.getPublicId(), campaign.getName()))
                         .toList())
-                .nextSessions(nextSessions(campaigns, user))
-                .pollsToAnswer(pollsToAnswer(campaigns, user))
+                .nextSessions(nextSessions(active(campaigns), user))
+                .pollsToAnswer(pollsToAnswer(active(campaigns), user))
                 .build();
+    }
+
+    /** Completed and archived campaigns plan nothing. */
+    private static List<Campaign> active(List<Campaign> campaigns) {
+        return campaigns.stream().filter(campaign -> !campaign.getStatus().isReadOnly()).toList();
     }
 
     private List<UserSummaryResponse.NextSession> nextSessions(List<Campaign> campaigns, User user) {

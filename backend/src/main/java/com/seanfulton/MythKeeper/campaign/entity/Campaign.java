@@ -43,6 +43,15 @@ public class Campaign extends PublicEntity {
     @Column(nullable = false, length = 12)
     private Advancement advancement = Advancement.MILESTONES;
 
+    /** Anything but ACTIVE makes it read-only. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private CampaignStatus status = CampaignStatus.ACTIVE;
+
+    /** When it was last completed, archived or opened again; null if never. */
+    @Column(name = "status_changed_at")
+    private java.time.Instant statusChangedAt;
+
     /** While true, players can neither claim nor release characters. */
     @Column(name = "claims_locked", nullable = false)
     private boolean claimsLocked;

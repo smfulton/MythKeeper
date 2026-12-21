@@ -152,6 +152,8 @@ public class CampaignService {
                 .ownerUsername(campaign.getOwner().getUsername())
                 .role(role)
                 .initiativeEnabled(campaign.isInitiativeEnabled())
+                .status(campaign.getStatus())
+                .statusChangedAt(campaign.getStatusChangedAt())
                 .createdAt(campaign.getCreatedAt())
                 .updatedAt(campaign.getUpdatedAt())
                 .build();

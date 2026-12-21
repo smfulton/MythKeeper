@@ -120,6 +120,10 @@ public class CampaignInviteService {
 
         Campaign campaign = invite.getCampaign();
 
+        if (campaign.getStatus().isReadOnly()) {
+            throw new ConflictException("This campaign is " + campaign.getStatus().name().toLowerCase() + ", so nobody can join it now");
+        }
+
         if (campaignMemberRepository.existsByCampaignAndUser(campaign, user)) {
             throw new ConflictException("You are already a member of this campaign");
         }

@@ -5,6 +5,7 @@ import type {
     CampaignMemberResponse,
     CampaignResponse,
     CampaignRole,
+    CampaignStatus,
     CreateCampaignRequest,
     CreateInviteRequest,
     UpdateCampaignRequest
@@ -97,4 +98,19 @@ export async function joinCampaign(inviteCode: string): Promise<CampaignResponse
         inviteCode
     });
     return response.data;
+}
+
+/** Owner: complete, archive or open again. */
+export async function setCampaignStatus(id: string, status: CampaignStatus): Promise<CampaignResponse> {
+    return (await api.put<CampaignResponse>(`/v1/campaigns/${id}/status`, { status })).data;
+}
+
+/** Owner: hand the campaign to another member; the caller stays on as a DM. */
+export async function transferCampaign(id: string, username: string): Promise<CampaignResponse> {
+    return (await api.post<CampaignResponse>(`/v1/campaigns/${id}/transfer`, { username })).data;
+}
+
+/** OWNER/DM: a new campaign of mine from this one's settings and prepared world. Blank name: "<name> (copy)". */
+export async function duplicateCampaign(id: string, name: string): Promise<CampaignResponse> {
+    return (await api.post<CampaignResponse>(`/v1/campaigns/${id}/duplicate`, { name: name.trim() || null })).data;
 }

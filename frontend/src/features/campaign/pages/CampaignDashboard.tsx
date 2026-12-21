@@ -8,6 +8,7 @@ import { getErrorMessage } from "../../../api/client";
 import { createCampaign, getCampaigns } from "../services/campaignService";
 
 import type { CampaignResponse, CreateCampaignRequest } from "../types/campaign";
+import { byStatus } from "../utils/campaignStatus";
 
 export default function CampaignDashboard() {
 
@@ -106,10 +107,21 @@ export default function CampaignDashboard() {
                 )}
 
                 <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {campaigns.map(campaign => (
+                    {byStatus(campaigns).active.map(campaign => (
                         <CampaignCard key={campaign.id} campaign={campaign} />
                     ))}
                 </div>
+
+                {byStatus(campaigns).putAway.length > 0 && (
+                    <>
+                        <h2 className="mt-8 text-lg font-semibold text-zinc-900 dark:text-zinc-100">Completed and archived</h2>
+                        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            {byStatus(campaigns).putAway.map(campaign => (
+                                <CampaignCard key={campaign.id} campaign={campaign} />
+                            ))}
+                        </div>
+                    </>
+                )}
             </section>
 
         </div>

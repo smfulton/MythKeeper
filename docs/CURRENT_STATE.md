@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-20 · branch `feature/player-journals`_
+_Last reviewed: 2026-12-20 · branch `feature/campaign-lifecycle`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -13,6 +13,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 |---|---|
 | Accounts (register / login / JWT session) | ✅ Working |
 | Campaigns (create, list, view, edit, delete) | ✅ Working |
+| Campaign lifecycle (complete or archive: read-only for everyone until opened again; hand to another member; duplicate the settings and prepared world into a new campaign) | ✅ Working (under the campaign's name; put-away campaigns are listed apart) |
 | Membership & roles (OWNER / DM / PLAYER) | ✅ Working: change role, remove member, leave |
 | Invites (role + 1–30 day expiry, list, revoke, join) | ✅ Working |
 | Player characters (create, list, edit, delete) | ✅ Working |
@@ -44,7 +45,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 650 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 223 frontend unit tests (Vitest) for journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 657 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 225 frontend unit tests (Vitest) for campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -214,6 +215,10 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | GET | `/campaigns/{id}` | Member only |
 | PUT | `/campaigns/{id}` | OWNER/DM |
 | DELETE | `/campaigns/{id}` | OWNER; cascades members, invites, characters |
+| PUT | `/campaigns/{id}/status` | OWNER; `{status: ACTIVE|COMPLETED|ARCHIVED}`. During a live session → 409. Campaign responses carry `status` and `statusChangedAt` |
+| POST | `/campaigns/{id}/transfer` | OWNER; `{username}` of another member → they are OWNER, the caller DM. Not a member → 404 |
+| POST | `/campaigns/{id}/duplicate` | OWNER/DM; `{name?}` → **201**, a new ACTIVE campaign of the caller's with the settings, locations, NPCs (no pictures), quests (all ACTIVE), lines and veils and currencies |
+| (any change) | `/campaigns/{id}/**` | While COMPLETED or ARCHIVED: **409** for members (`ReadOnlyCampaignGuard`), except status, transfer, duplicate, deleting the campaign and leaving it. Joining by invite → 409 too |
 | GET | `/campaigns/{id}/members` | Member only |
 | PATCH | `/campaigns/{id}/members/{username}` | OWNER; `{role: DM\|PLAYER}`; the owner's role is fixed |
 | DELETE | `/campaigns/{id}/members/{username}` | Remove a member, or your own username to leave → **204**. Their characters stay, unclaimed; reservations and waiting claims are dropped. Their open live connections are closed, so they stop hearing the table at once. |
@@ -412,6 +417,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V33 | `party_loot`, `loot_currency`, `loot_treasure`, `loot_item`, `loot_money`, `loot_log` | party_loot: one row per campaign, locked by every change. loot_currency and loot_treasure: public_id, campaign_id, name. loot_item (public_id, name, quantity, notes, gm_notes) and loot_money (currency_id, amount; one row per currency and holder): character_id or treasure_id, or neither for the stash. loot_log: finished text, created_at; the newest 100 per campaign |
 | V34 | `advancement_award`, `advancement_share`; `campaign.advancement`, `player_character.xp` | advancement: XP or MILESTONES (the default). xp: never below 0. advancement_award: public_id, campaign_id, kind, reason, awarded_by (the name then), created_at. advancement_share: award_id, character_id (set null when deleted), character_name, amount |
 | V35 | `journal_entry` | public_id, campaign_id, author_id (deleted with the account), session_id (set null when the session is deleted), title, body, shared, created_at, updated_at |
+| V36 | `campaign.status`, `campaign.status_changed_at` | status: ACTIVE (the default), COMPLETED or ARCHIVED |
 | V32 | `notification`, `notification_preference`, `email_code`, `app_user`, `scheduled_session` | notification: public_id, campaign_id and user_id (cascades with the membership), kind, created_at, read_at, what it points at (all cascade; no text, except title and start of a cancelled session), email_due_at, emailed_at, email_attempts. notification_preference: only what differs from the default. email_code: hash, expiry, tries and how many were sent. + app_user.time_zone, email_confirmed_at; scheduled_session.remind_at (NULL = done) |
 | V31 | `scheduled_session`, `scheduled_session_answer`, `schedule_poll`, `schedule_poll_option`, `schedule_poll_vote` | scheduled_session: public_id, campaign_id, title, starts_at and ends_at (TIMESTAMPTZ), place, notes, revision (for the calendar file). schedule_poll: the same with duration_minutes, and its dates in schedule_poll_option. Answers and votes: YES / MAYBE / NO, one per member; they cascade with the campaign membership |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
@@ -498,7 +504,7 @@ to 3 aren't needed. H2 isn't possible: the migrations use PL/pgSQL, JSONB and pa
 |---|---|---|
 | 1 | ~~`application-prod.properties` tracked in git~~ ✅ Resolved: the file (always empty, so no secret was exposed) is removed and gitignored. Prod reads its config from environment variables (see README). | — |
 | 4 | ~~The JWT expires after 1 h with no refresh~~ ✅ Refresh tokens (X.7). The 15-minute access token still lives in `localStorage`; the refresh token is an httpOnly cookie. | Login rate limiting and a "signed-in devices" list are still to do. |
-| 5 | No ownership transfer: the owner can't leave, only delete the campaign. | Add a transfer-ownership action. |
+| 5 | ~~No ownership transfer: the owner can't leave, only delete the campaign.~~ ✅ Fixed (7.6): the owner hands the campaign to another member and can then leave. | — |
 | 6 | ~~Removed members' characters stay in the campaign but have no active owner.~~ ✅ Fixed: they are released, and the GM can assign them. | Done. |
 | 7 | ~~The header always says "Dashboard"; dashboard counts hard-coded to 0~~ ✅ Resolved: per-route titles and `/users/me/summary`. | — |
 | 8 | Usernames are case-sensitive, and there is no rate limiting on login. | Normalize usernames; throttle auth endpoints. |
