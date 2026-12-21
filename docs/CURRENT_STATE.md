@@ -208,7 +208,10 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/auth/logout` | Revokes the cookie's sign-in and clears the cookie → **204** |
 | GET | `/users/me` | Current user |
 | PUT | `/users/me` | `{displayName, timeZone?}` → the updated user. `timeZone`: an IANA name for times in emails; left out stays, `""` clears. The username can't be changed |
-| PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Every other device is signed out (their refresh tokens are revoked; their access tokens run out within 15 minutes). The cookie, if sent, keeps this device signed in |
+| PUT | `/users/me/password` | `{currentPassword, newPassword}` → **204**. Wrong current password, same password, under 8 characters or over 72 bytes → 400 (not 401, so the client doesn't log out). Every other device is signed out at once. The cookie, if sent, keeps this device signed in |
+| GET | `/users/me/devices` | Where I am signed in: `[{id, name, signedInAt, lastSeenAt, current}]`, this device (told by the cookie) first, then the last used. `name` like "Firefox on Windows", or null; `lastSeenAt` is the last renewal, so up to 15 minutes old |
+| DELETE | `/users/me/devices/{id}` | Signs that device out at once → **204**; 404 when it isn't mine or isn't signed in |
+| DELETE | `/users/me/devices?keepThis=` | Signs out everywhere (and clears the cookie), or with `keepThis=true` everywhere but here → **204** |
 | GET | `/campaigns/{id}/search?q=` | 2–100 characters, up to 30 results `{kind, id, title, detail, snippet, visibility}`. Full-text (English stemming) or plain-text match, every word must match; exact and prefix title matches rank first. Players never search GM-only items or GM notes |
 | GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests, charactersToPick, nextSessions, pollsToAnswer}`. `nextSessions`: at most 5 planned sessions, soonest first, with the caller's own `answer`. `pollsToAnswer`: polls with a date still to come that the caller hasn't answered. `charactersToPick` lists campaigns `{campaignId, campaignName}` where the user has no character and could claim one. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
 | GET | `/users/me/notifications` | `{unread, notifications: [{id, kind, campaignId, campaignName, createdAt, read, title, startsAt, who, text, sessionId}]}`, the newest 100, newest first, only those the caller may still see |
@@ -437,6 +440,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V34 | `advancement_award`, `advancement_share`; `campaign.advancement`, `player_character.xp` | advancement: XP or MILESTONES (the default). xp: never below 0. advancement_award: public_id, campaign_id, kind, reason, awarded_by (the name then), created_at. advancement_share: award_id, character_id (set null when deleted), character_name, amount |
 | V35 | `journal_entry` | public_id, campaign_id, author_id (deleted with the account), session_id (set null when the session is deleted), title, body, shared, created_at, updated_at |
 | V36 | `campaign.status`, `campaign.status_changed_at` | status: ACTIVE (the default), COMPLETED or ARCHIVED |
+| V43 | `refresh_token` | + device ("Firefox on Windows"), signed_in_at; a partial index on live sign-ins, which every request checks |
 | V42 | `map_token_group`, `map_token` | + map_token_group.color (one of eight, or none); + map_token.player_name (enemies: the name players see) |
 | V41 | `map_token_group`, `map_token` | Enemy groups: public_id, map_id (CASCADE), name, created_at. + map_token.group_id (SET NULL) |
 | V32 | `notification`, `notification_preference`, `email_code`, `app_user`, `scheduled_session` | notification: public_id, campaign_id and user_id (cascades with the membership), kind, created_at, read_at, what it points at (all cascade; no text, except title and start of a cancelled session), email_due_at, emailed_at, email_attempts. notification_preference: only what differs from the default. email_code: hash, expiry, tries and how many were sent. + app_user.time_zone, email_confirmed_at; scheduled_session.remind_at (NULL = done) |
@@ -524,7 +528,7 @@ to 3 aren't needed. H2 isn't possible: the migrations use PL/pgSQL, JSONB and pa
 | # | Issue | Suggested action |
 |---|---|---|
 | 1 | ~~`application-prod.properties` tracked in git~~ ✅ Resolved: the file (always empty, so no secret was exposed) is removed and gitignored. Prod reads its config from environment variables (see README). | — |
-| 4 | ~~The JWT expires after 1 h with no refresh~~ ✅ Refresh tokens (X.7). The 15-minute access token still lives in `localStorage`; the refresh token is an httpOnly cookie. | Login rate limiting and a "signed-in devices" list are still to do. |
+| 4 | ~~The JWT expires after 1 h with no refresh~~ ✅ Refresh tokens (X.7). The 15-minute access token still lives in `localStorage`; the refresh token is an httpOnly cookie. | Sign-in throttling and the signed-in devices list (8.3) are done; an access token ends with its sign-in. |
 | 5 | ~~No ownership transfer: the owner can't leave, only delete the campaign.~~ ✅ Fixed (7.6): the owner hands the campaign to another member and can then leave. | — |
 | 6 | ~~Removed members' characters stay in the campaign but have no active owner.~~ ✅ Fixed: they are released, and the GM can assign them. | Done. |
 | 7 | ~~The header always says "Dashboard"; dashboard counts hard-coded to 0~~ ✅ Resolved: per-route titles and `/users/me/summary`. | — |

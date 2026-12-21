@@ -51,3 +51,30 @@ export async function getMyCharacters(): Promise<PlayerCharacterResponse[]> {
     const response = await api.get<PlayerCharacterResponse[]>("/v1/users/me/characters");
     return response.data;
 }
+
+/** One place I am signed in. */
+export interface SignedInDevice {
+    id: string;
+    /** Like "Firefox on Windows"; null when the browser didn't say. */
+    name: string | null;
+    signedInAt: string;
+    /** Renewed every 15 minutes or so while in use. */
+    lastSeenAt: string;
+    /** The one asking. */
+    current: boolean;
+}
+
+/** This device first, then the most recently used. The refresh cookie tells the server which is this one. */
+export async function getDevices(): Promise<SignedInDevice[]> {
+    const response = await api.get<SignedInDevice[]>("/v1/users/me/devices", { withCredentials: true });
+    return response.data;
+}
+
+export async function signOutDevice(id: string): Promise<void> {
+    await api.delete(`/v1/users/me/devices/${id}`);
+}
+
+/** Signs out everywhere; keepThis leaves this device signed in. */
+export async function signOutEverywhere(keepThis: boolean): Promise<void> {
+    await api.delete("/v1/users/me/devices", { params: { keepThis }, withCredentials: true });
+}
