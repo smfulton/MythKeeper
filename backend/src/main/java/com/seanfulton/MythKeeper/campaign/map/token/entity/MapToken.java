@@ -61,6 +61,13 @@ public class MapToken extends PublicEntity {
     @JoinColumn(name = "image_id")
     private TokenImage image;
 
+
+
+    /** Enemies only, and only the GM knows of it; null when it is in no group. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private TokenGroup group;
+
     @Column(nullable = false)
     private double x;
 

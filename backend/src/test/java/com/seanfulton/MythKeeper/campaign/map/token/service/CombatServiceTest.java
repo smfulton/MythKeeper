@@ -79,7 +79,7 @@ class CombatServiceTest {
                 deliveries.add(delivery);
             }
         };
-        tokenService = new MapTokenService(tokens, maps, mock(PlayerCharacterRepository.class), mock(NpcRepository.class),
+        tokenService = new MapTokenService(tokens, mock(com.seanfulton.MythKeeper.campaign.map.token.repository.TokenGroupRepository.class), maps, mock(PlayerCharacterRepository.class), mock(NpcRepository.class),
                 members, live, sheets, mock(TokenImageService.class), mock(EntityManager.class), events);
         service = new CombatService(tokens, maps, live, tokenService, new DiceRoller(), sheets, mock(SheetPlayService.class));
 

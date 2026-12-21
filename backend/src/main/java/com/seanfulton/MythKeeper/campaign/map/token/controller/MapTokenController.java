@@ -62,7 +62,7 @@ public class MapTokenController {
         return tokenService.list(mapId, access(campaignId, user), user);
     }
 
-    @Operation(summary = "Place a character, an NPC, or enemies (count 1..20) (OWNER/DM)")
+    @Operation(summary = "Place a character, an NPC, or enemies (count 1..50, grouped) (OWNER/DM)")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public List<MapTokenResponse> add(

@@ -13,18 +13,19 @@ import org.springframework.data.repository.query.Param;
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.MapToken;
+import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenGroup;
 import com.seanfulton.MythKeeper.campaign.map.token.entity.TokenKind;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 
 public interface MapTokenRepository extends JpaRepository<MapToken, Long> {
 
-    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image"})
+    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image", "group"})
     List<MapToken> findByMapOrderByKindAscNumberAsc(CampaignMap map);
 
-    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image"})
+    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image", "group"})
     Optional<MapToken> findByIdAndMap(Long id, CampaignMap map);
 
-    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image"})
+    @EntityGraph(attributePaths = {"character", "character.owner", "character.sheetTemplate", "character.image", "npc", "npc.image", "image", "group"})
     List<MapToken> findByMapAndPublicIdIn(CampaignMap map, Collection<String> publicIds);
 
     @EntityGraph(attributePaths = {"map", "map.campaign", "character", "character.owner", "character.sheetTemplate", "character.image"})
@@ -44,6 +45,9 @@ public interface MapTokenRepository extends JpaRepository<MapToken, Long> {
     @Modifying(flushAutomatically = true)
     @Query("update MapToken t set t.version = t.version + 1 where t.npc = :npc")
     void bumpVersions(@Param("npc") Npc npc);
+
+    @EntityGraph(attributePaths = {"image", "group"})
+    List<MapToken> findByMapAndGroup(CampaignMap map, TokenGroup group);
 
     boolean existsByMapAndCharacter(CampaignMap map, PlayerCharacter character);
 
