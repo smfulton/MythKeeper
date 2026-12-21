@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.auth.security;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.seanfulton.MythKeeper.auth.service.JwtService;
+import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.repository.UserRepository;
 
@@ -34,10 +36,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final RefreshTokenService refreshTokens;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository, RefreshTokenService refreshTokens) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.refreshTokens = refreshTokens;
     }
 
     @Override
@@ -61,9 +65,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private void authenticate(String token) {
         String username;
+        UUID signIn;
 
         try {
             username = jwtService.extractUsername(token);
+            signIn = jwtService.extractSignIn(token);
         } catch (JwtException | IllegalArgumentException ex) {
             // Not which page: with the time, it could give away who tapped the X-card.
             log.debug("Rejected JWT: {}", ex.getMessage());
@@ -74,6 +80,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (user.isEmpty() || !user.get().isEnabled()) {
             log.debug("JWT subject '{}' is missing or disabled", username);
+            return;
+        }
+
+        if (signIn != null && !refreshTokens.isLive(signIn)) {
+            log.debug("JWT of '{}' belongs to a sign-in that was ended", username);
             return;
         }
 

@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -58,14 +59,18 @@ public class AuthController {
 
     @Operation(summary = "Sign in: an access token in the body (expiresIn seconds) and a refresh token in the httpOnly mk_refresh cookie")
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return respond(authService.login(request, http.getRemoteAddr()));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http,
+            @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        return respond(authService.login(request, http.getRemoteAddr(), userAgent));
     }
 
     @Operation(summary = "A new access token for the mk_refresh cookie, which is rotated. 401 when the sign-in has expired or was revoked")
     @PostMapping("/refresh")
-    public ResponseEntity<AuthResponse> refresh(@CookieValue(name = RefreshCookies.NAME, required = false) String refreshToken) {
-        return respond(authService.refresh(refreshToken));
+    public ResponseEntity<AuthResponse> refresh(
+            @CookieValue(name = RefreshCookies.NAME, required = false) String refreshToken,
+            @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent
+    ) {
+        return respond(authService.refresh(refreshToken, userAgent));
     }
 
     @Operation(summary = "Sign out: revokes this sign-in's refresh token and clears the cookie")

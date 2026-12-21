@@ -77,9 +77,9 @@ public class AuthService {
         return UserService.toResponse(userRepository.save(user));
     }
 
+    /** {@code address}: where the request came from, for the throttle. {@code userAgent}: names the device. */
     @Transactional
-    /** {@code address}: where the request came from, for the throttle. */
-    public SignedIn login(LoginRequest request, String address) {
+    public SignedIn login(LoginRequest request, String address, String userAgent) {
         throttle.check(request.username(), address);
         User user = userRepository.findByUsername(request.username()).orElse(null);
         boolean passwordMatches = passwordEncoder.matches(
@@ -95,14 +95,15 @@ public class AuthService {
             throw new UnauthorizedException("Account is disabled");
         }
 
-        return new SignedIn(accessFor(user), refreshTokens.issue(user));
+        RefreshTokenService.Issued issued = refreshTokens.issue(user, userAgent);
+        return new SignedIn(accessFor(user, issued.signIn()), issued.token());
     }
 
     /** A new access token for the refresh token in the cookie (rotated as a side effect). */
     @Transactional(noRollbackFor = UnauthorizedException.class)
-    public SignedIn refresh(String refreshToken) {
-        RefreshTokenService.Refreshed refreshed = refreshTokens.refresh(refreshToken);
-        return new SignedIn(accessFor(refreshed.user()), refreshed.newToken());
+    public SignedIn refresh(String refreshToken, String userAgent) {
+        RefreshTokenService.Refreshed refreshed = refreshTokens.refresh(refreshToken, userAgent);
+        return new SignedIn(accessFor(refreshed.user(), refreshed.signIn()), refreshed.newToken());
     }
 
     @Transactional
@@ -110,9 +111,9 @@ public class AuthService {
         refreshTokens.revoke(refreshToken);
     }
 
-    private AuthResponse accessFor(User user) {
+    private AuthResponse accessFor(User user, UUID signIn) {
         return new AuthResponse(
-                jwtService.generateToken(user.getUsername()),
+                jwtService.generateToken(user.getUsername(), signIn),
                 UserService.toResponse(user),
                 jwtService.expiresInSeconds()
         );

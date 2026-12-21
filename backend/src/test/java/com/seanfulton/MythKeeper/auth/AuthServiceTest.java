@@ -75,7 +75,7 @@ class AuthServiceTest {
 
     private String message(String username, String password) {
         return assertThrows(UnauthorizedException.class,
-                () -> service.login(new LoginRequest(username, password), "127.0.0.1")).getMessage();
+                () -> service.login(new LoginRequest(username, password), "127.0.0.1", null)).getMessage();
     }
 
     private static User user(boolean enabled) {
