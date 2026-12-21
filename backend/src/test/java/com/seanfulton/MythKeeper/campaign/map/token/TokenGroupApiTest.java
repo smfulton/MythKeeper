@@ -133,6 +133,9 @@ class TokenGroupApiTest {
         send(gm, post(groups()), "{'tokenIds': []}").andExpect(status().isBadRequest());
         send(gm, post(groups()), "{'tokenIds': ['nothing12345']}").andExpect(status().isNotFound());
         send(gm, post(groups()), "{'tokenIds': ['" + rats.get(0) + "'], 'name': ' '}").andExpect(status().isCreated());
+        String ogre = ids(add("Ogre", 1)).get(0);
+        send(gm, post(groups()), "{'tokenIds': ['" + ogre + "', '" + rats.get(1) + "']}")
+                .andExpect(jsonPath("$[0].groupName").value("Rat & Ogre"));
     }
 
     // --- Helpers ---

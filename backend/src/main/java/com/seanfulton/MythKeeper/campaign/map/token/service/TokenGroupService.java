@@ -56,7 +56,7 @@ public class TokenGroupService {
         TokenGroup group = new TokenGroup();
         group.setMap(map);
         group.setName(name(request.name() == null || request.name().isBlank()
-                ? baseName(members.getFirst().getName()) : request.name()));
+                ? defaultName(members) : request.name()));
         groupRepository.save(group);
         members.forEach(token -> {
             token.setGroup(group);
@@ -122,6 +122,13 @@ public class TokenGroupService {
             throw new BadRequestException("A group's name must be 1 to " + TokenGroup.MAX_NAME + " characters");
         }
         return name;
+    }
+
+    /** "Darkling" for Darklings; "Imp & Ogre" when kinds are mixed, the first three named, in number order. */
+    static String defaultName(List<MapToken> members) {
+        List<String> names = members.stream().map(token -> baseName(token.getName())).distinct().toList();
+        String joined = String.join(" & ", names.subList(0, Math.min(3, names.size()))) + (names.size() > 3 ? " & others" : "");
+        return joined.length() <= TokenGroup.MAX_NAME ? joined : joined.substring(0, TokenGroup.MAX_NAME).strip();
     }
 
     /** "Darkling 3" → "Darkling": the number only repeats the token's place in its batch. */

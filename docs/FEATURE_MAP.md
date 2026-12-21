@@ -94,7 +94,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.17 | 💡 3D dice | Optional physics dice on top of the 2D dice |
 | 4.18 | **Voice channel link** | A Discord or other voice link on the campaign, one click from the live view. Built-in voice and video is not planned |
 | 4.19 | ✅ **Creature sizes** | Built on `feature/token-sizes`. Tokens use the 5th Edition sizes, Tiny to Gargantuan, instead of a plain 1–6. Characters and NPCs have a size that their tokens start with. See the details below |
-| 4.20 | **Nameplates & enemy groups** | Code and name under each token, Small drawn smaller, up to 50 enemies at a time, and enemy groups the GM collapses, hides and locks as one. See the details below |
+| 4.20 | ✅ **Nameplates & enemy groups** | Built on `feature/token-groups`. Code and name under each token, Small drawn smaller, up to 50 enemies at a time, and enemy groups the GM collapses, hides and locks as one. See the details below |
 
 ### 4.20 Nameplates & enemy groups: details
 
@@ -114,7 +114,7 @@ apart as they are wide, instead of rows of five to the right.
 **Enemy groups** (GM only: players see no groups)
 - A token belongs to at most one group. Only enemies are grouped: characters and NPCs have their own sections.
 - Adding more than one enemy at once makes a group with the name typed: "Darkling".
-- On the map, select enemies and press **Group** (or Ctrl+G) to put them in a new group, named after the first one; tokens
+- On the map, select enemies and press **Group** (or Ctrl+G) to put them in a new group, named after them ("Darkling", or "Imp & Ogre" when mixed); tokens
   leave the group they were in. **Ungroup** takes the selected tokens' groups apart.
 - In the Enemies section a group is one row that opens and closes: **▸ Darkling (17/25)**, alive out of all, with the group's
   HP added up. Open, it lists its tokens as before. Whether it is open is kept in the browser.
@@ -1098,6 +1098,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
+    Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups` (round 2 of it waits to be asked for).
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
     Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`. X.14 deployment waits for a choice of host and domain.
 

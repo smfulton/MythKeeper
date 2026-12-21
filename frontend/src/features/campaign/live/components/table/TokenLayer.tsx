@@ -170,7 +170,7 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
                         onPointerUp={onPointerUp}
                         onPointerCancel={onPointerUp}
                         className={`group absolute flex items-center justify-center rounded-full font-bold shadow-lg ${movable ? "cursor-move" : "cursor-pointer"}
-                            ${moving ? "z-20 opacity-90" : isSelected ? "z-10" : ""}`}
+                            ${moving ? "z-20 opacity-90" : isSelected ? "z-10 hover:z-30" : "hover:z-30"}`}
                         style={{
                             left: left - diameter / 2,
                             top: top - diameter / 2,
@@ -206,7 +206,7 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
                         {plate && (
                             <span
                                 className={`pointer-events-none absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap bg-zinc-900/85 font-medium text-white
-                                    ${plate === "hover" && !isSelected ? "opacity-0 group-hover:opacity-100" : ""}`}
+                                    ${plate === "hover" && !(isSelected && selected.size === 1) ? "opacity-0 group-hover:opacity-100" : ""}`}
                                 style={{ fontSize: 11 / scale, marginTop: 3 / scale, padding: `${1 / scale}px ${4 / scale}px`, borderRadius: 4 / scale }}
                                 aria-hidden
                             >
