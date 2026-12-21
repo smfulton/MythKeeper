@@ -69,6 +69,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/auth/**",
                                 "/api/health",
+                                // Who runs the site, for the terms and privacy policy read before signing up
+                                "/api/v1/legal",
                                 "/actuator/health",
                                 "/error",
                                 // WebSocket handshake; the STOMP CONNECT frame carries the JWT (see LiveStompInterceptor)
