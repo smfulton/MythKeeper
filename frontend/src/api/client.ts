@@ -1,6 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 
-const API_BASE_URL =
+export const API_BASE_URL =
     import.meta.env.VITE_API_URL ?? "http://localhost:8080/api";
 
 /** The short-lived access token. The refresh token is an httpOnly cookie that scripts never see. */

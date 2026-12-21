@@ -7,11 +7,14 @@ import {
     Package,
     Settings,
     ChevronLeft,
-    ChevronRight
+    ChevronRight,
+    Activity
 } from "lucide-react";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
+import { amIAdmin } from "../../features/admin/services/adminApi";
 import LegalLinks from "../../features/legal/components/LegalLinks";
 
 
@@ -72,7 +75,27 @@ const menuItems: MenuItem[] = [
 ];
 
 
+const adminItem: MenuItem = {
+    name: "Server status",
+    icon: Activity,
+    path: "/admin",
+    ready: true
+};
+
+
 export default function Sidebar() {
+
+    // Whoever runs the server gets one more entry.
+    const username = useAuth().user?.username;
+    const [adminName, setAdminName] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (username) {
+            amIAdmin().then(admin => setAdminName(admin ? username : null), () => {});
+        }
+    }, [username]);
+
+    const items = username && adminName === username ? [...menuItems, adminItem] : menuItems;
 
     // Start narrow on phones, so pages (the live tabletop above all) get the width.
     const { pathname } = useLocation();
@@ -160,7 +183,7 @@ export default function Sidebar() {
                 "
             >
 
-                {menuItems.map((item) => {
+                {items.map((item) => {
 
                     const Icon = item.icon;
 

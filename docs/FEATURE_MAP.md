@@ -1092,7 +1092,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 | X.10 | End-to-end browser tests (Playwright) for sign-in, campaign, live session and tabletop flows | Medium |
 | X.11 | Object storage (S3-compatible) for images, image thumbnails and compression, per-campaign storage quotas | Medium (after M2 of 4.7) |
 | X.12 | 🟡 Email service (transactional email for 8.1, 8.2, 7.2): plain text over SMTP, off until configured (7.2). Still to do: choose a provider and try it, HTML emails, bounces | Medium |
-| X.13 | Observability: structured logs, metrics, error tracking for backend and frontend, health dashboard | Medium |
+| X.13 | ✅ Observability: error codes, errors of server and browser kept for 30 days, a crash page, a status page for whoever runs the server, JSON logs in production (details below) | Medium |
 | X.14 | Deployment (behind a proxy, set `server.forward-headers-strategy` so sign-in throttling and the limits by address (X.15) see the real address, and only then): HTTPS, domain, production profile, database backups and a tested restore | High before real users |
 | X.15 | ✅ Rate limiting: chat and rolls, mentions and whispers, uploads, exports and imports, invite codes, password checks, sign-ups and reset links (details below) | Medium |
 | X.16 | WebSocket scaling: a broker relay (for example RabbitMQ) so more than one backend server can run | Low until needed |
@@ -1151,7 +1151,22 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
     Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`, and ✅ **X.18 legal pages**, on `feature/legal-pages`, and ✅ **8.3 signed-in devices**, on `feature/signed-in-devices`, and ✅ **8.2 change email**, on `feature/change-email`, and ✅ **8.7 delete account and download data**, on `feature/delete-account`. X.14 deployment waits for a choice of host and domain.
-    Also ✅ **X.15 rate limiting**, on `feature/rate-limits`.
+    Also ✅ **X.15 rate limiting**, on `feature/rate-limits`, and ✅ **X.13 observability**, on `feature/observability`.
+
+### X.13 Observability: details
+
+Built on `feature/observability`. Everything stays on this server; no outside service.
+
+- **Error codes:** an unexpected server error answers "Something went wrong on the server. Error code: K7P2-9QXA". The log has the whole error under that code, the status page its kind.
+- **Crash page:** when a page breaks, the menu stays and the page says so, with a code, *Reload* and *Go to the dashboard*. Going to another page works again.
+- **Browser errors** (rendering, event handlers, promises) go to `POST /client-errors`: at most 5 different ones per page load, limited by network address, without the sign-in. Failed requests aren't sent: the server knows those.
+- **Background errors** (scheduled jobs, notifications, the live connection) are picked up from the log: every ERROR with an exception.
+- **What is kept, for 30 days:** the kind of error, where in the code, the address or page without ids, and when. **Never** who, nor the text of a server exception, which can quote what someone wrote. In a browser's message, quoted text goes unless it looks like a name in the code. At most 500 kinds from browsers.
+- **Never kept:** errors on the X-card and safety topics, not even with a code. A time alone could give a tap away (4.13).
+- **Status page (`/admin`):** uptime, database, file storage (a test file), disk space, the mail server (signs in, sends nothing), and the errors in groups. Look one up by code; remove a group once it is dealt with.
+- **Who sees it:** usernames in `app.admin.usernames`. Everyone else gets 404. Nobody can sign up under a listed name, in any case. An admin sees nothing else more than others.
+- **Not kept:** errors while the database can't be reached (only in the log), and refusals such as 400 or 404.
+- **Not part of it:** alerts by email, charts over time, request metrics, and source maps for the browser's built code.
 
 ### X.15 Rate limiting: details
 
@@ -1168,6 +1183,7 @@ Built on `feature/rate-limits`. A controller method says `@RateLimited(Limit.…
 | `password` | 10 in 15 minutes | Changing the password or email address, deleting the account |
 | `register` | 20 an hour | Sign-ups, by network address |
 | `password-reset` | 20 an hour | Reset links asked for, by network address |
+| `client-error` | 30 in 10 minutes | Errors that browsers report (X.13), by network address |
 
 - **Who is counted:** the signed-in person, across all their devices and campaigns; before signing in, the network address (an IPv6 /64 counts as one). One person's flood never blocks another.
 - **Over a limit:** 429 with `Retry-After`, and a message saying when to try again. Nothing is saved or sent, and refused tries don't count. What was typed in the chat stays there.

@@ -7,16 +7,23 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import com.seanfulton.MythKeeper.monitoring.ErrorLog;
+
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -25,7 +32,10 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final ErrorLog errors;
 
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ApiError> handleConflict(ConflictException exception) {
@@ -127,10 +137,34 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "Send the file as a multipart form upload");
     }
 
+    /** The browser left before the answer was written: nobody to tell, and nothing wrong here. */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleGone() {
+        // nothing to answer
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiError> handleUnexpected(Exception exception) {
-        log.error("Unhandled exception", exception);
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
+    public ResponseEntity<ApiError> handleUnexpected(Exception exception, HttpServletRequest request) {
+        // Spring's own refusals (a missing parameter, a content type it can't read) are the caller's mistake.
+        if (exception instanceof ErrorResponse refusal && refusal.getStatusCode().is4xxClientError()) {
+            return ResponseEntity.status(refusal.getStatusCode()).body(new ApiError("The server can't handle that request"));
+        }
+        // Nothing may tell that someone tapped the X-card, or changed a safety topic, and when: see the safety tools.
+        if (isAboutSafety(request.getRequestURI())) {
+            log.error("Unhandled exception", exception);
+            return error(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on the server.");
+        }
+        String code = ErrorLog.newCode();
+        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        String place = request.getMethod() + " " + (pattern == null ? "unknown address" : pattern);
+        log.atError().addKeyValue("errorCode", code).setCause(exception).log("Error {} at {}", ErrorLog.shown(code), place);
+        errors.server(exception, place, code);
+        return ResponseEntity.internalServerError()
+                .body(new ApiError("Something went wrong on the server. Error code: " + ErrorLog.shown(code), ErrorLog.shown(code)));
+    }
+
+    private static boolean isAboutSafety(String uri) {
+        return uri.contains("/x-card") || uri.contains("/safety");
     }
 
     private static ResponseEntity<ApiError> error(HttpStatus status, String message) {

@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.common.storage;
 
+import java.util.Optional;
+
 import org.springframework.core.io.Resource;
 
 /**
@@ -19,4 +21,12 @@ public interface StorageService {
 
     /** Deletes every file whose key starts with the prefix (e.g. a whole campaign's folder). */
     void deleteAll(String prefix);
+
+    /** Room on the disk. */
+    record Space(long freeBytes, long totalBytes) {}
+
+    /** Empty when it isn't known, or has no end. */
+    default Optional<Space> space() {
+        return Optional.empty();
+    }
 }

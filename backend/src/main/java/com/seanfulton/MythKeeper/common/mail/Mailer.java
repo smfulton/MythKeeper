@@ -10,4 +10,7 @@ public interface Mailer {
 
     /** Throws {@link org.springframework.mail.MailException} when the mail server doesn't take it. */
     void send(String to, String subject, String text);
+
+    /** Signs in to the mail server and sends nothing; throws when that fails. */
+    void check() throws Exception;
 }

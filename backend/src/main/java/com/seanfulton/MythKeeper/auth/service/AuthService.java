@@ -11,6 +11,7 @@ import com.seanfulton.MythKeeper.auth.dto.LoginRequest;
 import com.seanfulton.MythKeeper.auth.dto.RegisterRequest;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.UnauthorizedException;
+import com.seanfulton.MythKeeper.monitoring.AdminAccess;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.repository.UserRepository;
@@ -34,6 +35,8 @@ public class AuthService {
 
     private final LoginThrottle throttle;
 
+    private final AdminAccess admins;
+
     /** Checked when the username is unknown, so that answer takes as long as a wrong password. */
     private final String dummyHash;
 
@@ -42,13 +45,15 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             RefreshTokenService refreshTokens,
-            LoginThrottle throttle
+            LoginThrottle throttle,
+            AdminAccess admins
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokens = refreshTokens;
         this.throttle = throttle;
+        this.admins = admins;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -59,7 +64,7 @@ public class AuthService {
     public record SignedIn(AuthResponse response, String refreshToken) {}
 
     public UserResponse register(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.username())) {
+        if (userRepository.existsByUsername(request.username()) || admins.isReserved(request.username())) {
             throw new ConflictException("username already exists");
         }
         if (userRepository.existsByEmail(request.email())) {

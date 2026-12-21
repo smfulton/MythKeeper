@@ -31,6 +31,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Recently deleted: a deleted NPC, quest, location or session log entry is kept 30 days; a GM brings it back with its old link, and what pointed at it points at it again (a quest's giver, what was placed in a location, sub-locations, journal entries). Not kept: an NPC's map tokens, its picture after a day, a session's chat log | ✅ Working (panel under Members, GMs only) |
 | Sign-in throttling: after 5 wrong passwords for a username in 15 minutes it can't sign in (even with the right one) until they age out; 30 from one address stop that address. 429 with Retry-After | ✅ Working (the message shows on the login page) |
 | Rate limits: chat and rolls, mentions and whispers, uploads, exports and imports, invite codes, password checks, sign-ups and reset links. 429 with Retry-After and a message saying when to try again | ✅ Working (numbers in FEATURE_MAP X.15; `app.rate-limits.*` changes them) |
+| Errors and server status: a code with every server error, a crash page instead of a blank one, and `/admin` with the state of database, storage, disk and email and the errors of the last 30 days | ✅ Working (`/admin` for the usernames in `app.admin.usernames`) |
 | Forgot password: a single-use link by email (30 minutes) sets a new one and signs out every device; the same answer whether or not the address has an account | ✅ Working ("Forgot your password?" on the login page; needs email set up) |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
 | What's new since the last session (new and changed sessions, quests, NPCs, places; handouts given; loot; awards; others' shared journal entries) | ✅ Working (under the search on the campaign page) |
@@ -228,6 +229,11 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | GET | `/users/me/export` | My data as a ZIP: `my-data.json`, and `campaigns/N-name.mythkeeper.json` for each campaign I own |
 | GET | `/users/me/deletion` | `{mustHandOver, willDelete}`, each `[{id, name, otherMembers}]`: the campaigns I own that others are in, and those that would go with my account |
 | POST | `/users/me/delete` | `{password, campaignIds}` → **204**, and clears the cookie. Wrong password → 400; others are in a campaign I own, or `campaignIds` aren't exactly `willDelete` → 409 |
+| GET | `/users/me/admin` | `{admin}`: whether I may see the status page |
+| POST | `/client-errors` | No sign-in. `{type, message, stack, page}` → **201** `{code}`. 30 in 10 minutes from one address → 429 |
+| GET | `/admin/status`, `/admin/status/email` | Admins only (404 for others, as for all of `/admin`). Database, storage, disk, errors in the last day; whether the mail server lets us in |
+| GET | `/admin/errors`, `/admin/errors/by-code/{code}` | Kinds of error in the last 30 days, the latest first, at most 100; the one behind a code (any case, dash or not) |
+| DELETE | `/admin/errors/{id}` | Forgets one kind → **204** |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
 | POST | `/campaigns` | Create; the creator becomes OWNER |
@@ -448,6 +454,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V34 | `advancement_award`, `advancement_share`; `campaign.advancement`, `player_character.xp` | advancement: XP or MILESTONES (the default). xp: never below 0. advancement_award: public_id, campaign_id, kind, reason, awarded_by (the name then), created_at. advancement_share: award_id, character_id (set null when deleted), character_name, amount |
 | V35 | `journal_entry` | public_id, campaign_id, author_id (deleted with the account), session_id (set null when the session is deleted), title, body, shared, created_at, updated_at |
 | V36 | `campaign.status`, `campaign.status_changed_at` | status: ACTIVE (the default), COMPLETED or ARCHIVED |
+| V45 | `error_group`, `error_event` | What went wrong: each kind once (by hash; no person, no message text), and each time under its code. Kept 30 days |
 | V44 | `email_code` | + new_email: the address the code would change to (NULL: it confirms the current one). Codes over a day old are deleted nightly |
 | V43 | `refresh_token` | + device ("Firefox on Windows"), signed_in_at; a partial index on live sign-ins, which every request checks |
 | V42 | `map_token_group`, `map_token` | + map_token_group.color (one of eight, or none); + map_token.player_name (enemies: the name players see) |

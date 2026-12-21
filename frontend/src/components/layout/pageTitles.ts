@@ -38,6 +38,10 @@ const ROUTES: { pattern: RegExp; meta: PageMeta }[] = [
     {
         pattern: /^\/settings\/?$/,
         meta: { title: "Settings", subtitle: "Your profile, notifications, password and appearance" }
+    },
+    {
+        pattern: /^\/admin\/?$/,
+        meta: { title: "Server status", subtitle: "Health and errors" }
     }
 ];
 

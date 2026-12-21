@@ -34,7 +34,10 @@ public enum Limit {
     REGISTER("register", 20, Duration.ofHours(1), "Too many sign-ups from your network."),
 
     /** By address. */
-    PASSWORD_RESET("password-reset", 20, Duration.ofHours(1), "Too many requests from your network.");
+    PASSWORD_RESET("password-reset", 20, Duration.ofHours(1), "Too many requests from your network."),
+
+    /** By address: errors that browsers report. */
+    CLIENT_ERROR("client-error", 30, Duration.ofMinutes(10), "Too many error reports from your network.");
 
     final String setting;
     final int max;

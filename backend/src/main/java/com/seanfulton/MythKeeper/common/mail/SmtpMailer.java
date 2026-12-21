@@ -4,7 +4,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Component;
+
+import jakarta.mail.MessagingException;
 
 /** Over SMTP, which every email provider offers. Spring makes the sender once spring.mail.host is set. */
 @Component
@@ -36,5 +39,12 @@ class SmtpMailer implements Mailer {
         message.setSubject(subject.replaceAll("\\s+", " "));
         message.setText(text);
         sender.send(message);
+    }
+
+    @Override
+    public void check() throws MessagingException {
+        if (sender instanceof JavaMailSenderImpl smtp) {
+            smtp.testConnection();
+        }
     }
 }

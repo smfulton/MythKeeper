@@ -50,7 +50,7 @@ class AuthServiceTest {
         when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
         lenient().when(passwordEncoder.matches(anyString(), anyString()))
                 .thenAnswer(call -> "right".equals(call.getArgument(0)));
-        service = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokens, throttle);
+        service = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokens, throttle, org.mockito.Mockito.mock(com.seanfulton.MythKeeper.monitoring.AdminAccess.class));
     }
 
     @Test
