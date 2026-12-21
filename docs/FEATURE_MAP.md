@@ -1093,8 +1093,8 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 | X.11 | Object storage (S3-compatible) for images, image thumbnails and compression, per-campaign storage quotas | Medium (after M2 of 4.7) |
 | X.12 | 🟡 Email service (transactional email for 8.1, 8.2, 7.2): plain text over SMTP, off until configured (7.2). Still to do: choose a provider and try it, HTML emails, bounces | Medium |
 | X.13 | Observability: structured logs, metrics, error tracking for backend and frontend, health dashboard | Medium |
-| X.14 | Deployment (behind a proxy, set `server.forward-headers-strategy` so sign-in throttling sees the real address, and only then): HTTPS, domain, production profile, database backups and a tested restore | High before real users |
-| X.15 | Rate limiting on chat, rolls, pings and uploads | Medium |
+| X.14 | Deployment (behind a proxy, set `server.forward-headers-strategy` so sign-in throttling and the limits by address (X.15) see the real address, and only then): HTTPS, domain, production profile, database backups and a tested restore | High before real users |
+| X.15 | ✅ Rate limiting: chat and rolls, mentions and whispers, uploads, exports and imports, invite codes, password checks, sign-ups and reset links (details below) | Medium |
 | X.16 | WebSocket scaling: a broker relay (for example RabbitMQ) so more than one backend server can run | Low until needed |
 | X.17 | Accessibility pass (keyboard, contrast, screen readers) and a phone/tablet pass across all pages | Medium |
 | X.18 | ✅ Legal pages: terms, privacy policy, cookie notice, credits (SRD attribution goes there with 6.1). On `feature/legal-pages`: one public page, `/legal`, linked from sign-in, sign-up and the sidebar; who runs the site, a contact and the governing law come from `APP_LEGAL_*`. Only a strictly necessary cookie, so no consent banner. Not legal advice: have the text checked before opening to the public | High before real users |
@@ -1151,6 +1151,30 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
     Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`, and ✅ **X.18 legal pages**, on `feature/legal-pages`, and ✅ **8.3 signed-in devices**, on `feature/signed-in-devices`, and ✅ **8.2 change email**, on `feature/change-email`, and ✅ **8.7 delete account and download data**, on `feature/delete-account`. X.14 deployment waits for a choice of host and domain.
+    Also ✅ **X.15 rate limiting**, on `feature/rate-limits`.
+
+### X.15 Rate limiting: details
+
+Built on `feature/rate-limits`. A controller method says `@RateLimited(Limit.…)`; the numbers are in `common/ratelimit/Limit.java`.
+
+| Limit (`app.rate-limits.…`) | Default | Counts |
+|---|---|---|
+| `chat` | 20 in 10 seconds | Chat lines, commands and sheet rolls together |
+| `chat-steady` | 300 in 10 minutes | The same |
+| `notify` | 20 a minute | Whispers, chat lines with an `@`, showing a handout again |
+| `upload` | 150 an hour | Maps, pictures, handouts (editing a handout too) |
+| `heavy` | 10 in 10 minutes | Campaign export, import and copy; the data download |
+| `join` | 10 in 15 minutes | Invite codes tried, right or wrong |
+| `password` | 10 in 15 minutes | Changing the password or email address, deleting the account |
+| `register` | 20 an hour | Sign-ups, by network address |
+| `password-reset` | 20 an hour | Reset links asked for, by network address |
+
+- **Who is counted:** the signed-in person, across all their devices and campaigns; before signing in, the network address (an IPv6 /64 counts as one). One person's flood never blocks another.
+- **Over a limit:** 429 with `Retry-After`, and a message saying when to try again. Nothing is saved or sent, and refused tries don't count. What was typed in the chat stays there.
+- **Settings:** each number can be changed, and 0 turns that limit off. The time spans are fixed.
+- **Never limited:** the X-card.
+- **In memory:** counts start afresh when the server restarts, and each server would count for itself (X.16). Sign-in throttling is in the database.
+- **Not part of it:** storage quotas (X.11), limits on tokens, fog and other edits, on session refresh (its tokens can't be guessed) and on 404s.
 
 ## Conventions for new features
 

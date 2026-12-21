@@ -29,6 +29,8 @@ import com.seanfulton.MythKeeper.campaign.npc.dto.NpcResponse;
 import com.seanfulton.MythKeeper.campaign.npc.entity.Npc;
 import com.seanfulton.MythKeeper.campaign.npc.service.NpcService;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -108,6 +110,7 @@ public class NpcController {
 
     @Operation(summary = "Set the picture: PNG, JPEG or WebP, at most 2 MB and 1024 x 1024 (OWNER/DM)")
     @PutMapping(value = "/{npcId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RateLimited(Limit.UPLOAD)
     public NpcResponse setImage(
             @PathVariable @PublicId(Campaign.class) Long campaignId,
             @PathVariable @PublicId(Npc.class) Long npcId,

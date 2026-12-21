@@ -172,3 +172,15 @@ describe("api requests", () => {
         expect(window.location.href).toBe("/campaigns");
     });
 });
+
+describe("an error for a file download", () => {
+    it("still says what the server said", async () => {
+        store.set("token", tokenExpiringIn(600));
+        handle = async () => ({
+            status: 429,
+            data: new Blob([JSON.stringify({ message: "Try again in 3 minutes." })], { type: "application/json" })
+        });
+        const error = await client.api.get("/v1/users/me/export", { responseType: "blob" }).catch(caught => caught);
+        expect(client.getErrorMessage(error, "fallback")).toBe("Try again in 3 minutes.");
+    });
+});

@@ -1,4 +1,4 @@
-package com.seanfulton.MythKeeper.campaign.live.service;
+package com.seanfulton.MythKeeper.common.ratelimit;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -7,8 +7,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
 /**
- * At most {@code max} actions per key in any {@code windowMillis}. In memory, so it is per server;
- * fine for things that are not stored anyway (pings, views).
+ * At most {@code max} actions per key in any {@code windowMillis}. In memory, so it is per server
+ * and starts afresh when that restarts.
  */
 public class RateLimiter {
 
@@ -28,8 +28,13 @@ public class RateLimiter {
 
     /** Records the action and returns true, or returns false when the key is over its limit. */
     public boolean tryAcquire(String key) {
+        return acquire(key) == 0;
+    }
+
+    /** Records the action and returns 0, or returns in how many milliseconds the key may try again. */
+    public long acquire(String key) {
         long now = clock.getAsLong();
-        boolean[] allowed = {false};
+        long[] wait = {0};
         recent.compute(key, (k, times) -> {
             Deque<Long> list = times == null ? new ArrayDeque<>() : times;
             while (!list.isEmpty() && now - list.peekFirst() >= windowMillis) {
@@ -37,7 +42,8 @@ public class RateLimiter {
             }
             if (list.size() < max) {
                 list.addLast(now);
-                allowed[0] = true;
+            } else {
+                wait[0] = Math.max(1, list.peekFirst() + windowMillis - now);
             }
             return list;
         });
@@ -46,6 +52,6 @@ public class RateLimiter {
             recent.entrySet().removeIf(entry -> entry.getValue().isEmpty()
                     || now - entry.getValue().peekLast() >= windowMillis);
         }
-        return allowed[0];
+        return wait[0];
     }
 }

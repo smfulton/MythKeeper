@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.auth.security.RefreshCookies;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,6 +36,7 @@ public class AccountController {
 
     @Operation(summary = "Everything about me, as a ZIP: my-data.json, and each campaign I own as a file that can be imported. No uploads")
     @GetMapping("/export")
+    @RateLimited(Limit.HEAVY)
     public ResponseEntity<byte[]> export(Authentication authentication) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/zip"))
@@ -51,6 +54,7 @@ public class AccountController {
     @Operation(summary = "Delete my account for good. Wrong password 400; 409 while others play in a campaign I own, "
             + "or when campaignIds aren't exactly the ones that would go with it")
     @PostMapping("/delete")
+    @RateLimited(Limit.PASSWORD)
     public ResponseEntity<Void> delete(@Valid @RequestBody DeleteAccountRequest request, Authentication authentication) {
         deletion.delete(authentication.getName(), request.password(), request.campaignIds());
         return ResponseEntity.noContent()

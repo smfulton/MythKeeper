@@ -21,6 +21,8 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignInvite;
 import com.seanfulton.MythKeeper.campaign.service.CampaignInviteService;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -68,6 +70,7 @@ public class CampaignInviteController {
     }
 
     @PostMapping("/join")
+    @RateLimited(Limit.JOIN)
     public CampaignResponse joinCampaign(
             @Valid @RequestBody JoinCampaignRequest request,
             Authentication authentication

@@ -246,6 +246,7 @@ property names. The app won't start without `JWT_SECRET`.
 | `APP_LEGAL_OPERATOR` | `Ana Rivera` | Who runs the site, named in the terms and privacy policy (`/legal`). Empty: the page says "not given yet" |
 | `APP_LEGAL_CONTACT` | `table@example.com` | Where people write about their data and misuse; an email address becomes a link |
 | `APP_LEGAL_JURISDICTION` | `Ontario, Canada` | Whose law governs the terms |
+| `APP_RATE_LIMITS_CHAT` | `20` | Optional; also `_CHAT_STEADY`, `_NOTIFY`, `_UPLOAD`, `_HEAVY`, `_JOIN`, `_PASSWORD`, `_REGISTER`, `_PASSWORD_RESET`. How often each may be done (defaults in `docs/FEATURE_MAP.md`, X.15); 0 turns one off |
 | `APP_FRONTEND_URL` | `https://mythkeeper.example.com` | Where the web app is, for links in emails |
 
 The API sends its own security headers (CSP, `Referrer-Policy`, `nosniff`, no framing, and HSTS over

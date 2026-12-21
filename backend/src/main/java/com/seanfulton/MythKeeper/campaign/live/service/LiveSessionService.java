@@ -61,6 +61,8 @@ import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.dice.DiceRoll;
 import com.seanfulton.MythKeeper.dice.DiceRoller;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimits;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import jakarta.persistence.EntityManager;
@@ -117,6 +119,8 @@ public class LiveSessionService {
     private final EntityManager entityManager;
 
     private final XCardService xCardService;
+
+    private final RateLimits limits;
 
     public LiveStateResponse getState(CampaignAccess access, User user) {
         return sessionRepository.findByCampaignAndEndedAtIsNull(access.campaign())
@@ -415,6 +419,7 @@ public class LiveSessionService {
         message = messageRepository.save(message);
         deliver(message, access.campaign());
         if (message.getAudience() == LiveAudience.WHISPER || (message.getText() != null && message.getText().indexOf('@') >= 0)) {
+            limits.require(Limit.NOTIFY, "user:" + user.getUsername());
             events.publishEvent(new ChatMessagePostedEvent(message.getId()));
         }
         return toResponse(message);
