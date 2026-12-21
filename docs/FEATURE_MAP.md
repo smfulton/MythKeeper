@@ -1055,7 +1055,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
-    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`. X.14 deployment waits for a choice of host and domain.
+    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`. X.14 deployment waits for a choice of host and domain.
 
 ## Conventions for new features
 
