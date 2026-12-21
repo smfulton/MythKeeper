@@ -75,7 +75,7 @@ export interface AddTokensRequest {
 }
 
 /** When the names under the tokens show; each person picks. */
-export type PlateMode = "always" | "hover" | "never";
+export type PlateMode = "always" | "never";
 
 export interface UpdateTokenGroupRequest {
     name?: string;

@@ -4,7 +4,6 @@ import { GROUP_COLORS, TOKEN_COLORS, type MapTokenResponse, type PlateMode, type
 import type { MapGrid } from "../../../maps/types/map";
 import { sizeLabel } from "../../../types/creatureSize";
 import { gridSquares, snapCentre } from "../../utils/grid";
-import { plateText } from "../../utils/tabletop";
 import TokenFace from "./TokenFace";
 
 interface Props {
@@ -148,8 +147,8 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
             {drawn.map(token => {
                 const look = token.creatureSize === "SMALL" ? SMALL_LOOK : 1;
                 const diameter = Math.max(unit * (grid ? gridSquares(token.size, grid) : token.size) * look, MIN_SCREEN_SIZE / scale);
-                // A player character always says who it is; the setting is for the rest.
-                const plate = token.kind === "PC" ? "always" : plates === "never" ? null : plates;
+                // A player character always goes by its name; the setting is for the rest.
+                const named = token.kind === "PC" || plates === "always";
                 const moving = offset?.ids.has(token.id);
                 const left = token.x * width + (moving ? offset!.dx : 0);
                 const top = token.y * height + (moving ? offset!.dy : 0);
@@ -208,18 +207,8 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
                                 aria-hidden
                             />
                         )}
-                        <TokenFace campaignId={campaignId} token={token} diameter={diameter} scale={scale} />
+                        <TokenFace campaignId={campaignId} token={token} diameter={diameter} scale={scale} named={named} />
 
-                        {plate && (
-                            <span
-                                className={`pointer-events-none absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap bg-zinc-900/85 font-medium text-white
-                                    ${plate === "hover" && !(isSelected && selected.size === 1) ? "opacity-0 group-hover:opacity-100" : ""}`}
-                                style={{ fontSize: 11 / scale, marginTop: 3 / scale, padding: `${1 / scale}px ${4 / scale}px`, borderRadius: 4 / scale }}
-                                aria-hidden
-                            >
-                                {plateText(token)}
-                            </span>
-                        )}
                         {token.health === "BLOODIED" && (
                             <span
                                 className="absolute rounded-full bg-red-700 ring-1 ring-white"

@@ -101,9 +101,10 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 Built on `feature/token-groups`. Asked for after a session with 25 minions: the map showed only E1…E25, Small and Medium
 tokens looked the same, adding stopped at 20, and the enemy list was 25 rows to hide and lock one at a time.
 
-**Nameplates.** A label under each token: its code and name, "E1 · Darkling". A trailing number that only repeats the code
-("Darkling 1") is left out. A player character's plate is just its name ("Nyx"; its token already says P1) and always
-shows. For the rest each person picks in the map's toolbar: always (the default), on hover or when selected, or never.
+**Nameplates.** The small pill on each token's bottom edge, in its kind's colour, says its name: a player character's
+just its name ("Nyx", in blue; its token shows its initials, not P1), the rest their code and name ("E1 · Darkling", in
+red for enemies). A trailing number that only repeats the code ("Darkling 1") is left out. Characters' always show; for
+the rest each person can turn names off in the map's toolbar (then the pill says the code, over a picture).
 Kept in the browser. Players see the plates of the tokens they see, as they already see the names.
 
 **Small looks smaller.** A Small token is drawn at three quarters of its square, centred. It still takes a whole square, as the
