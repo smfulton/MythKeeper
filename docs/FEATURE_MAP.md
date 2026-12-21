@@ -938,7 +938,7 @@ Built on `feature/notifications`, with the email service (X.12). The bell at the
     first, so a crash can lose an email but not send it twice. If the mail server refuses, it is tried 3 times.
   - An email can't be taken back, so it never holds a handout's title or a word of the chat, only that there is something to read.
   - Times are in the time zone of the account, which is new in Settings. Confirming the address fills in the browser's if there is none. Without one, emails say UTC.
-- **For later:** 8.1 and 8.2 can use `Mailer`, and 8.2 `EmailConfirmationService`; **whatever lets a user change their address must clear `email_confirmed_at`**. A new kind of notification needs a
+- **For later:** 8.1 and 8.2 can use `Mailer`, and 8.2 `EmailConfirmationService`; **whatever lets a user change their address must clear or renew `email_confirmed_at`**. A new kind of notification needs a
   `NotificationKind`, a case in `NotificationReader` that proves the reader may see it, and an event.
 - **Not part of it:** browser push, muting one campaign, choosing when the reminder comes, unsubscribing without signing in, names offered while typing `@`, and limits on how often someone can mention others (X.15).
 - **Data (V32):** `notification`, `notification_preference`, `email_code`, `time_zone` and `email_confirmed_at` on `app_user`, `remind_at` on `scheduled_session`.
@@ -1054,7 +1054,7 @@ Built on `feature/session-zero`. The Session zero panel above the lines and veil
 | # | Feature | Notes |
 |---|---|---|
 | 8.1 | ✅ **Password reset by email** | Needs an email service (X.12). Signed, short-lived reset links. See the details below |
-| 8.2 | 🟡 **Email verification & change email** | Verify on sign-up and on change; required before sending invites by email. Done in 7.2: confirming the address with a code, before the first notification email |
+| 8.2 | ✅ **Email verification & change email** | Settings → Email address: confirm it, or change it with your password and a code sent to the new address; the old one stays until then, and is told afterwards if it was confirmed. The dashboard reminds until it is confirmed (it blocks nothing). Needs a mail server (X.12): without one the address can't be changed |
 | 8.3 | ✅ **Sign out everywhere & sessions** | Settings lists the signed-in devices ("Firefox on Windows", last used, signed in on), each with a sign-out button, plus "Sign out other devices" and "Sign out everywhere". Any sign-out, and a password change, now takes effect at once: access tokens carry their sign-in's id, and live connections are closed. Only the browser and system names are kept, never an address |
 | 8.4 | **Sign in with Google / Discord** | OAuth on top of username and password |
 | 8.5 | 💡 Two-factor sign-in | Authenticator app codes |
@@ -1150,7 +1150,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     Phase 7 is done but for 7.10 campaign templates, an idea.
     Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
-    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`, and ✅ **X.18 legal pages**, on `feature/legal-pages`, and ✅ **8.3 signed-in devices**, on `feature/signed-in-devices`. X.14 deployment waits for a choice of host and domain.
+    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`, and ✅ **X.18 legal pages**, on `feature/legal-pages`, and ✅ **8.3 signed-in devices**, on `feature/signed-in-devices`, and ✅ **8.2 change email**, on `feature/change-email`. X.14 deployment waits for a choice of host and domain.
 
 ## Conventions for new features
 

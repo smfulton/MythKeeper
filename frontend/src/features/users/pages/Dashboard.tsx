@@ -7,6 +7,7 @@ import CampaignPreviewList from "../../campaign/components/CampaignPreviewList";
 import { getCampaigns } from "../../campaign/services/campaignService";
 import type { CampaignResponse } from "../../campaign/types/campaign";
 import NextSessions from "../../campaign/schedule/components/NextSessions";
+import ConfirmEmailReminder from "../components/ConfirmEmailReminder";
 import { getSummary, type UserSummary } from "../services/userService";
 import { campaignPath } from "../../campaign/utils/campaignPaths";
 
@@ -82,6 +83,8 @@ export default function Dashboard() {
             </section>
 
             {error && <p className="text-sm text-red-500">{error}</p>}
+
+            <ConfirmEmailReminder />
 
             {summary?.charactersToPick.map(({ campaignId, campaignName }) => (
                 <Link

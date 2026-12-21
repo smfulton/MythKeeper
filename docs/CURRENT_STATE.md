@@ -220,6 +220,10 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PUT | `/users/me/notification-settings` | `{levels}` with those to change. EMAIL without a confirmed address → 409 |
 | POST | `/users/me/email-code` | `{timeZone?}` → **204**; emails a code to the caller's address. Once a minute and 5 a day → 429; already confirmed, or no mail server → 409 |
 | POST | `/users/me/email-code/confirm` | `{code}` → the notification settings. Wrong, over 30 minutes old or after 5 wrong tries → 400 |
+| GET | `/users/me/email` | `{email, confirmed, available, newEmail}`; `available`: this server sends email; `newEmail`: the address being changed to, while its code works |
+| POST | `/users/me/email` | `{newEmail, password}` → **202** and the above; emails a code to the new address, under the same limits as `/email-code`. Wrong password or the same address → 400; used by another account (any case), or no mail server → 409 |
+| POST | `/users/me/email/confirm` | `{code}` → the above, with the new address, confirmed. Tells the old address if it was confirmed, and ends password reset links sent to it |
+| DELETE | `/users/me/email/change` | Drops the change → the above |
 | GET | `/users/me/characters` | The user's characters in campaigns they still belong to, with `campaignName` |
 | GET | `/campaigns` | Campaigns I belong to, each with **my** `role` |
 | POST | `/campaigns` | Create; the creator becomes OWNER |
@@ -440,6 +444,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V34 | `advancement_award`, `advancement_share`; `campaign.advancement`, `player_character.xp` | advancement: XP or MILESTONES (the default). xp: never below 0. advancement_award: public_id, campaign_id, kind, reason, awarded_by (the name then), created_at. advancement_share: award_id, character_id (set null when deleted), character_name, amount |
 | V35 | `journal_entry` | public_id, campaign_id, author_id (deleted with the account), session_id (set null when the session is deleted), title, body, shared, created_at, updated_at |
 | V36 | `campaign.status`, `campaign.status_changed_at` | status: ACTIVE (the default), COMPLETED or ARCHIVED |
+| V44 | `email_code` | + new_email: the address the code would change to (NULL: it confirms the current one). Codes over a day old are deleted nightly |
 | V43 | `refresh_token` | + device ("Firefox on Windows"), signed_in_at; a partial index on live sign-ins, which every request checks |
 | V42 | `map_token_group`, `map_token` | + map_token_group.color (one of eight, or none); + map_token.player_name (enemies: the name players see) |
 | V41 | `map_token_group`, `map_token` | Enemy groups: public_id, map_id (CASCADE), name, created_at. + map_token.group_id (SET NULL) |

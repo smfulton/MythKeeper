@@ -33,7 +33,7 @@ public class User {
     @Column(name = "time_zone", length = 50)
     private String timeZone;
 
-    /** When they showed that the address is theirs. Whatever changes the address has to clear it. */
+    /** When they showed that the address is theirs. Whatever changes the address has to clear or renew it. */
     @Column(name = "email_confirmed_at")
     private Instant emailConfirmedAt;
 

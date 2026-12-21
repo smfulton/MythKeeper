@@ -165,7 +165,7 @@ export default function LegalPage() {
                         <li><strong>Your account:</strong> username, display name and email address, and your password stored only as a one-way hash that can&apos;t be turned back into it. To sign you in and to reach you.</li>
                         <li><strong>What you make:</strong> campaigns, notes, characters and sheets, maps and tokens, pictures and handouts you upload, chat messages and dice rolls, schedules and answers, journals, loot. To run your games. Lines and veils are stored without saying who added them.</li>
                         <li><strong>Settings and notifications:</strong> what you chose to be told about, and the notices themselves.</li>
-                        <li><strong>Signing in:</strong> a record of each signed-in device (a scrambled token, the kind of browser and system, such as &ldquo;Firefox on Windows&rdquo;, when you signed in and when it was last used), so you stay signed in for up to 30 days. Failed sign-ins keep the username tried and the network (IP) address it came from for one day, to slow down password guessing. Codes for resetting a password or confirming an email address are kept until they are used or run out.</li>
+                        <li><strong>Signing in:</strong> a record of each signed-in device (a scrambled token, the kind of browser and system, such as &ldquo;Firefox on Windows&rdquo;, when you signed in and when it was last used), so you stay signed in for up to 30 days. Failed sign-ins keep the username tried and the network (IP) address it came from for one day, to slow down password guessing. Codes for resetting a password or confirming an email address are kept until they are used, or for about a day, with the new address if you are changing yours.</li>
                     </ul>
                     <p>
                         The legal basis is providing the service you signed up for, and, for the sign-in records, keeping
@@ -211,7 +211,7 @@ export default function LegalPage() {
                     </p>
                     <p>
                         Your browser also keeps a few things in its own storage: your short-lived sign-in token, light or dark
-                        theme, and how you left views (panels open, sort order, roll mode). They stay on your device, apart from
+                        theme, and how you left views (panels open, sort order, roll mode, reminders you closed). They stay on your device, apart from
                         the sign-in token, which goes only to this site. Signing out removes the token; clearing your
                         browser&apos;s site data removes the rest.
                     </p>
