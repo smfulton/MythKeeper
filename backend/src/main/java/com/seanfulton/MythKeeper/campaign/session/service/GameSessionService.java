@@ -6,6 +6,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.trash.DeletedItemService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.live.repository.LiveSessionRepository;
@@ -37,6 +38,8 @@ import lombok.RequiredArgsConstructor;
 public class GameSessionService {
 
     private final GameSessionRepository repository;
+
+    private final DeletedItemService deletedItems;
 
     private final LiveSessionRepository liveSessionRepository;
 
@@ -103,7 +106,9 @@ public class GameSessionService {
     @Transactional
     public void deleteSession(Long sessionId, CampaignAccess access) {
         access.requireOwnerOrDm();
-        repository.delete(findVisible(sessionId, access));
+        GameSession session = findVisible(sessionId, access);
+        deletedItems.sessionDeleted(session);
+        repository.delete(session);
     }
 
     private void applyContent(GameSession session, GameSessionRequest request) {

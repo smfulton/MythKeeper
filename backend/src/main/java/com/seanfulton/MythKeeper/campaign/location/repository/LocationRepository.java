@@ -26,4 +26,6 @@ public interface LocationRepository extends JpaRepository<Location, Long> {
     @Modifying(flushAutomatically = true)
     @Query("update Location l set l.parent = :newParent where l.parent = :oldParent")
     int reparentChildren(@Param("oldParent") Location oldParent, @Param("newParent") Location newParent);
+
+    Optional<Location> findByPublicIdAndCampaign(String publicId, Campaign campaign);
 }

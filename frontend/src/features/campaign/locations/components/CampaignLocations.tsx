@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import { RECOVERABLE } from "../../trash/utils/trash";
 import LocationForm from "./LocationForm";
 import LocationNode, { type TreeState } from "./LocationNode";
 import type { SearchFocus } from "../../search/types/focus";
@@ -134,7 +135,7 @@ export default function CampaignLocations({ campaignId, canManage, refreshKey, o
             location.npcs.length > 0 ? "NPCs here will no longer have a location" : ""
         ].filter(Boolean).join(", and ");
 
-        if (!window.confirm(`Delete ${location.name}?${details ? ` ${details}.` : ""} This cannot be undone.`)) {
+        if (!window.confirm(`Delete ${location.name}?${details ? ` ${details}.` : ""} ${RECOVERABLE}`)) {
             return;
         }
 

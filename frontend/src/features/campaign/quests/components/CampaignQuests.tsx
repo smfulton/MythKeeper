@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import { RECOVERABLE } from "../../trash/utils/trash";
 import QuestCard from "./QuestCard";
 import QuestForm from "./QuestForm";
 import { createQuest, deleteQuest, getQuests, updateQuest } from "../services/questApi";
@@ -90,7 +91,7 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
     }
 
     async function handleDelete(quest: QuestResponse) {
-        if (!window.confirm(`Delete the quest "${quest.title}"? This cannot be undone.`)) {
+        if (!window.confirm(`Delete the quest "${quest.title}"? ${RECOVERABLE}`)) {
             return;
         }
 

@@ -23,6 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.seanfulton.MythKeeper.campaign.trash.DeletedItemService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
@@ -51,6 +52,9 @@ class GameSessionServiceTest {
 
     @Mock
     private EntityManager entityManager;
+
+    @Mock
+    private DeletedItemService deletedItems;
 
     @InjectMocks
     private GameSessionService service;

@@ -25,6 +25,7 @@ import SinceLastSession from "../recent/components/SinceLastSession";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
 import CampaignSessionZero from "../sessionzero/components/CampaignSessionZero";
+import RecentlyDeleted from "../trash/components/RecentlyDeleted";
 import CampaignSchedule from "../schedule/components/CampaignSchedule";
 import XCardNotice from "../safety/components/XCardNotice";
 import CampaignQuests from "../quests/components/CampaignQuests";
@@ -69,6 +70,8 @@ export default function CampaignWorkspace() {
     // NPCs, locations and quests show each other's names: a change in one refreshes the others.
     const [npcVersion, setNpcVersion] = useState(0);
     const [locationVersion, setLocationVersion] = useState(0);
+    /** Bumped when something comes back from Recently deleted. */
+    const [restoredVersion, setRestoredVersion] = useState(0);
 
     // A member who is removed gives up their characters.
     const [memberVersion, setMemberVersion] = useState(0);
@@ -420,24 +423,25 @@ export default function CampaignWorkspace() {
                         myUsername={user?.username ?? ""}
                         live={live}
                         onPlayLive={canManage && !liveSession && !liveStarting ? session => startLive(session.id) : undefined}
+                        refreshKey={restoredVersion}
                     />
                     <CampaignQuests
                         campaignId={campaign.id}
                         canManage={canManage}
-                        refreshKey={npcVersion + locationVersion}
+                        refreshKey={npcVersion + locationVersion + restoredVersion}
                         focus={focusFor("QUEST")}
                     />
                     <CampaignNpcs
                         campaignId={campaign.id}
                         canManage={canManage}
-                        refreshKey={locationVersion}
+                        refreshKey={locationVersion + restoredVersion}
                         onChanged={() => setNpcVersion(version => version + 1)}
                         focus={focusFor("NPC")}
                     />
                     <CampaignLocations
                         campaignId={campaign.id}
                         canManage={canManage}
-                        refreshKey={npcVersion}
+                        refreshKey={npcVersion + restoredVersion}
                         onChanged={() => setLocationVersion(version => version + 1)}
                         focus={focusFor("LOCATION")}
                     />
@@ -467,6 +471,13 @@ export default function CampaignWorkspace() {
                         onChanged={() => setMemberVersion(version => version + 1)}
                         onLeft={() => navigate("/campaigns", { replace: true })}
                     />
+                    {canManage && campaign.status === "ACTIVE" && (
+                        <RecentlyDeleted
+                            campaignId={campaign.id}
+                            refreshKey={npcVersion + locationVersion + restoredVersion}
+                            onRestored={() => setRestoredVersion(version => version + 1)}
+                        />
+                    )}
 
                     {canManage && (
                         <CampaignInvitePanel

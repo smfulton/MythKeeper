@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.trash.DeletedItemService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.location.entity.Location;
@@ -43,6 +44,8 @@ public class QuestService {
             Comparator.comparing(Quest::getStatus).thenComparing(Quest::getTitle, String.CASE_INSENSITIVE_ORDER);
 
     private final QuestRepository repository;
+
+    private final DeletedItemService deletedItems;
 
     private final NpcRepository npcRepository;
 
@@ -94,7 +97,9 @@ public class QuestService {
     @Transactional
     public void deleteQuest(Long questId, CampaignAccess access) {
         access.requireOwnerOrDm();
-        repository.delete(findVisible(questId, access));
+        Quest quest = findVisible(questId, access);
+        deletedItems.questDeleted(quest);
+        repository.delete(quest);
     }
 
     private void applyContent(Quest quest, QuestRequest request, Campaign campaign) {

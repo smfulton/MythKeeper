@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.trash.DeletedItemService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.location.dto.LocationRequest;
@@ -47,6 +48,8 @@ import lombok.RequiredArgsConstructor;
 public class LocationService {
 
     private final LocationRepository repository;
+
+    private final DeletedItemService deletedItems;
 
     private final NpcRepository npcRepository;
 
@@ -101,6 +104,7 @@ public class LocationService {
     public void deleteLocation(Long locationId, CampaignAccess access) {
         access.requireOwnerOrDm();
         Location location = find(locationId, access.campaign());
+        deletedItems.locationDeleted(location);
 
         repository.reparentChildren(location, location.getParent());
         // NPCs placed here are unlinked by the database (ON DELETE SET NULL).
