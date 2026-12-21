@@ -504,6 +504,7 @@ public class PlayerCharacterService {
                 .race(character.getRace())
                 .className(character.getClassName())
                 .level(character.getLevel())
+                .xp(character.getXp())
                 .creatureSize(character.getCreatureSize())
                 .imageId(character.getImage() == null ? null : character.getImage().getPublicId())
                 .description(character.getDescription())

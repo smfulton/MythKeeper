@@ -25,6 +25,9 @@ public class PlayerCharacterResponse {
 
     private Integer level;
 
+    /** Experience points; only awards change them. */
+    private long xp;
+
     private CreatureSize creatureSize;
 
     /** The picture's id, for its address; null when there is none. */

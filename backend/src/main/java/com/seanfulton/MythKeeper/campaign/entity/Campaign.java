@@ -38,6 +38,11 @@ public class Campaign extends PublicEntity {
     @Column(name = "max_characters_per_player", nullable = false)
     private int maxCharactersPerPlayer = 1;
 
+    /** How characters advance: with experience points, or by milestones (levels only). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private Advancement advancement = Advancement.MILESTONES;
+
     /** While true, players can neither claim nor release characters. */
     @Column(name = "claims_locked", nullable = false)
     private boolean claimsLocked;
