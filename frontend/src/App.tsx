@@ -21,6 +21,7 @@ import LiveSessionPage from "./features/campaign/live/pages/LiveSessionPage";
 import CharacterSheetPage from "./features/campaign/characters/sheet/pages/CharacterSheetPage";
 import MyCharacters from "./features/characters/pages/MyCharacters";
 import Settings from "./features/users/pages/Settings";
+import ServerStatusPage from "./features/admin/pages/ServerStatusPage";
 import LegalPage from "./features/legal/pages/LegalPage";
 
 export default function App() {
@@ -62,6 +63,8 @@ export default function App() {
                                 <Route path="/c/:campaignId/:slug/live" element={<LiveSessionPage />} />
                                 <Route path="/characters" element={<MyCharacters />} />
                                 <Route path="/settings" element={<Settings />} />
+                                {/* Only for whoever runs the server; the API answers everyone else with 404. */}
+                                <Route path="/admin" element={<ServerStatusPage />} />
                                 <Route path="*" element={<NotFound />} />
                             </Route>
                         </Route>

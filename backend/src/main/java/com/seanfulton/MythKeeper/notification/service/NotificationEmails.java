@@ -77,7 +77,7 @@ public class NotificationEmails {
                     send(email);
                 }
             } catch (RuntimeException ex) {
-                log.warn("Could not prepare a notification email", ex);
+                log.error("Could not prepare a notification email", ex);
             }
         }
     }

@@ -65,7 +65,7 @@ public class NotificationJobs {
             try {
                 transaction.executeWithoutResult(status -> remindOf(id));
             } catch (RuntimeException ex) {
-                log.warn("Could not remind the members of a session; trying again later", ex);
+                log.error("Could not remind the members of a session; trying again later", ex);
             }
         }
     }

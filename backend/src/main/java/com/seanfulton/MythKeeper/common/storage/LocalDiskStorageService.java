@@ -2,11 +2,13 @@ package com.seanfulton.MythKeeper.common.storage;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -87,6 +89,22 @@ public class LocalDiskStorageService implements StorageService {
             });
         } catch (IOException ex) {
             log.warn("Could not delete stored folder {}: {}", prefix, ex.getMessage());
+        }
+    }
+
+    @Override
+    public Optional<Space> space() {
+        // The folder is only made with the first upload.
+        Path existing = root;
+        while (existing != null && !Files.exists(existing)) {
+            existing = existing.getParent();
+        }
+        try {
+            FileStore disk = Files.getFileStore(existing == null ? root : existing);
+            return Optional.of(new Space(disk.getUsableSpace(), disk.getTotalSpace()));
+        } catch (IOException ex) {
+            log.warn("Could not read the free disk space: {}", ex.getMessage());
+            return Optional.empty();
         }
     }
 

@@ -71,6 +71,8 @@ public class SecurityConfig {
                                 "/api/health",
                                 // Who runs the site, for the terms and privacy policy read before signing up
                                 "/api/v1/legal",
+                                // Errors of the web app, also of its sign-in page
+                                "/api/v1/client-errors",
                                 "/actuator/health",
                                 "/error",
                                 // WebSocket handshake; the STOMP CONNECT frame carries the JWT (see LiveStompInterceptor)
