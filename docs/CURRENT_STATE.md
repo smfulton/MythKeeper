@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-20 · branch `feature/login-throttling`_
+_Last reviewed: 2026-12-20 · branch `feature/recently-deleted`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -28,6 +28,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | My Characters page (`/characters`, across all my campaigns, edit/delete in place) | ✅ Working |
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
+| Recently deleted: a deleted NPC, quest, location or session log entry is kept 30 days; a GM brings it back with its old link, and what pointed at it points at it again (a quest's giver, what was placed in a location, sub-locations, journal entries). Not kept: an NPC's map tokens, its picture after a day, a session's chat log | ✅ Working (panel under Members, GMs only) |
 | Sign-in throttling: after 5 wrong passwords for a username in 15 minutes it can't sign in (even with the right one) until they age out; 30 from one address stop that address. 429 with Retry-After | ✅ Working (the message shows on the login page) |
 | Forgot password: a single-use link by email (30 minutes) sets a new one and signs out every device; the same answer whether or not the address has an account | ✅ Working ("Forgot your password?" on the login page; needs email set up) |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
@@ -50,7 +51,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 675 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, what's new since the last session, campaign export and import, session zero, password reset, sign-in throttling, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 239 frontend unit tests (Vitest) for reset links, session zero, campaign files and printing, what's new, campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 679 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, what's new since the last session, campaign export and import, session zero, password reset, sign-in throttling, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 241 frontend unit tests (Vitest) for reset links, session zero, campaign files and printing, what's new, campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -225,6 +226,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PUT | `/campaigns/{id}/status` | OWNER; `{status: ACTIVE|COMPLETED|ARCHIVED}`. During a live session → 409. Campaign responses carry `status` and `statusChangedAt` |
 | POST | `/campaigns/{id}/transfer` | OWNER; `{username}` of another member → they are OWNER, the caller DM. Not a member → 404 |
 | POST | `/campaigns/{id}/duplicate` | OWNER/DM; `{name?}` → **201**, a new ACTIVE campaign of the caller's with the settings, locations, NPCs (no pictures), quests (all ACTIVE), lines and veils and currencies |
+| GET | `/campaigns/{id}/deleted` | OWNER/DM. `[{id, kind (NPC/QUEST/LOCATION/SESSION), title, detail, deletedBy, deletedAt, keptUntil}]`, newest first, the last 30 days. `POST …/deleted/{itemId}/restore` → `{id, kind, title, note}` (404 once gone; a session whose number was taken gets the next one, said in `note`). `DELETE …/deleted/{itemId}` → 204, for good |
 | GET | `/campaigns/{id}/session-zero` | Member. `{tone, houseRules, expectations, version (0: not written), updatedAt, updatedBy, myAcceptedVersion, myAcceptedAt, members}`; `members` (`[{username, displayName, role, acceptedVersion, acceptedAt}]`) for GMs only, null for players |
 | PUT | `/campaigns/{id}/session-zero` | OWNER/DM. `{tone, houseRules, expectations, version, askAgain?}` (texts up to 20,000). 409 when `version` isn't the current one. A change raises the version (everyone is asked again) unless `askAgain` is false; the same text changes nothing. Sends `SESSION_ZERO_CHANGED` |
 | POST | `/campaigns/{id}/session-zero/accept` | Member. `{version}`; 409 when nothing is written or it changed since |

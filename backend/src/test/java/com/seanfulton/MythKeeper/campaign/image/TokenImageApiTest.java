@@ -351,7 +351,12 @@ class TokenImageApiTest {
         assertTrue(deletedFiles().isEmpty());
         assertNull(image.getReleasedAt());
 
+        // Kept a day with the NPC in Recently deleted, then gone.
         mvc.perform(as(gm, delete(npcUrl()))).andExpect(status().isNoContent());
+        assertNotNull(image.getReleasedAt());
+        assertTrue(deletedFiles().isEmpty());
+        image.setReleasedAt(Instant.now().minus(TokenImageService.KEPT_FOR_UNDO).minusSeconds(60));
+        service.deleteReleased();
         assertEquals(List.of(image.getStorageKey()), deletedFiles());
     }
 

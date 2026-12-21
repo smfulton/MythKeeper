@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import { RECOVERABLE } from "../../trash/utils/trash";
 import type { CampaignLive } from "../../live/hooks/useCampaignLive";
 import type { LiveMessageResponse } from "../../live/types/live";
 import SessionCard from "./SessionCard";
@@ -19,6 +20,8 @@ import type { GameSessionRequest, GameSessionResponse } from "../types/session";
 const NO_MESSAGES: LiveMessageResponse[] = [];
 
 interface Props {
+    /** Changes when sessions may have come back from Recently deleted. */
+    refreshKey?: number;
     campaignId: string;
     /** OWNER or DM: may log, edit and delete sessions. */
     canManage: boolean;
@@ -29,7 +32,7 @@ interface Props {
 }
 
 /** The session log inside a campaign workspace, newest session first. */
-export default function CampaignSessions({ campaignId, canManage, onPlayLive, myUsername, live }: Props) {
+export default function CampaignSessions({ campaignId, canManage, onPlayLive, myUsername, live, refreshKey = 0 }: Props) {
 
     const [sessions, setSessions] = useState<GameSessionResponse[]>([]);
     const [loading, setLoading] = useState(true);
@@ -65,7 +68,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive, my
         return () => {
             cancelled = true;
         };
-    }, [campaignId, reloadKey, live.entriesVersion]);
+    }, [campaignId, reloadKey, live.entriesVersion, refreshKey]);
 
     async function handleCreate(request: GameSessionRequest) {
         await createSession(campaignId, request);
@@ -80,7 +83,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive, my
     }
 
     async function handleDelete(session: GameSessionResponse) {
-        if (!window.confirm(`Delete session ${session.sessionNumber}, "${session.title}"${session.playedLive ? " and its chat log" : ""}? This cannot be undone.`)) {
+        if (!window.confirm(`Delete session ${session.sessionNumber}, "${session.title}"? ${RECOVERABLE}${session.playedLive ? " Its chat log will be gone for good." : ""}`)) {
             return;
         }
 

@@ -28,6 +28,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.seanfulton.MythKeeper.campaign.trash.DeletedItemService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
@@ -53,6 +54,9 @@ class LocationServiceTest {
 
     @Mock
     private NpcRepository npcRepository;
+
+    @Mock
+    private DeletedItemService deletedItems;
 
     @InjectMocks
     private LocationService service;

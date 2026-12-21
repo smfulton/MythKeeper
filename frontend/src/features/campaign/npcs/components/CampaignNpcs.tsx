@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import { RECOVERABLE } from "../../trash/utils/trash";
 import NpcCard from "./NpcCard";
 import type { SearchFocus } from "../../search/types/focus";
 import NpcForm from "./NpcForm";
@@ -84,7 +85,7 @@ export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChan
     }
 
     async function handleDelete(npc: NpcResponse) {
-        if (!window.confirm(`Delete ${npc.name}? This cannot be undone.`)) {
+        if (!window.confirm(`Delete ${npc.name}? ${RECOVERABLE}`)) {
             return;
         }
 

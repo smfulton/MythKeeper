@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.seanfulton.MythKeeper.campaign.trash.DeletedItemService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CreatureSize;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
@@ -45,6 +46,8 @@ public class NpcService {
     private final MapTokenService tokenService;
 
     private final TokenImageService images;
+
+    private final DeletedItemService deletedItems;
 
     private final LocationRepository locationRepository;
 
@@ -104,9 +107,12 @@ public class NpcService {
     public void deleteNpc(Long npcId, CampaignAccess access) {
         access.requireOwnerOrDm();
         Npc npc = lock(npcId, access);
+        deletedItems.npcDeleted(npc);
         tokenService.npcDeleted(npc);
         repository.delete(npc);
-        images.delete(npc.getImage());
+        repository.flush();
+        // Kept a day, for Recently deleted.
+        images.release(npc.getImage());
     }
 
     /** The picture, for members who may see the NPC. */

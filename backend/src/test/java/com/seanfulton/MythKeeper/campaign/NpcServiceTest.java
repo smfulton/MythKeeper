@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import com.seanfulton.MythKeeper.campaign.trash.DeletedItemService;
 import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -56,6 +57,9 @@ class NpcServiceTest {
 
     @Mock
     private TokenImageService images;
+
+    @Mock
+    private DeletedItemService deletedItems;
 
     @InjectMocks
     private NpcService service;
