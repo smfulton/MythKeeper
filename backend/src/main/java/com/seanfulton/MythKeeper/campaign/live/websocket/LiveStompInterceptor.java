@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.campaign.live.websocket;
 import java.security.Principal;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,6 +19,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import com.seanfulton.MythKeeper.auth.service.JwtService;
+import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.common.publicid.PublicIdResolver;
@@ -28,7 +30,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Guards the WebSocket:
- *   CONNECT   needs "Authorization: Bearer <jwt>" for an enabled user
+ *   CONNECT   needs "Authorization: Bearer <jwt>" for an enabled user who is still signed in
  *   SUBSCRIBE only to a campaign topic the user is a member of, or one of their own queues
  *   SEND      is refused (messages are posted over REST)
  */
@@ -41,6 +43,8 @@ public class LiveStompInterceptor implements ChannelInterceptor {
     static final Set<String> OWN_QUEUES = Set.of("/user/queue/live", "/user/queue/notifications");
 
     private final JwtService jwtService;
+
+    private final RefreshTokenService refreshTokens;
 
     private final UserRepository userRepository;
 
@@ -73,6 +77,10 @@ public class LiveStompInterceptor implements ChannelInterceptor {
             throw new MessageDeliveryException("Invalid or expired token");
         }
         String username = jwtService.extractUsername(token);
+        UUID signIn = jwtService.extractSignIn(token);
+        if (signIn != null && !refreshTokens.isLive(signIn)) {
+            throw new MessageDeliveryException("Signed out");
+        }
         User user = userRepository.findByUsername(username)
                 .filter(User::isEnabled)
                 .orElseThrow(() -> new MessageDeliveryException("Unknown or disabled user"));

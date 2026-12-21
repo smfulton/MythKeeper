@@ -1055,7 +1055,7 @@ Built on `feature/session-zero`. The Session zero panel above the lines and veil
 |---|---|---|
 | 8.1 | ✅ **Password reset by email** | Needs an email service (X.12). Signed, short-lived reset links. See the details below |
 | 8.2 | 🟡 **Email verification & change email** | Verify on sign-up and on change; required before sending invites by email. Done in 7.2: confirming the address with a code, before the first notification email |
-| 8.3 | 🟡 **Sign out everywhere & sessions** | A password change now signs out other devices (X.7). Still to do: a list of signed-in devices and a "sign out everywhere" button |
+| 8.3 | ✅ **Sign out everywhere & sessions** | Settings lists the signed-in devices ("Firefox on Windows", last used, signed in on), each with a sign-out button, plus "Sign out other devices" and "Sign out everywhere". Any sign-out, and a password change, now takes effect at once: access tokens carry their sign-in's id, and live connections are closed. Only the browser and system names are kept, never an address |
 | 8.4 | **Sign in with Google / Discord** | OAuth on top of username and password |
 | 8.5 | 💡 Two-factor sign-in | Authenticator app codes |
 | 8.6 | **Profile** | Avatar (3.2), pronouns. The time zone is done (7.2) |
@@ -1150,7 +1150,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     Phase 7 is done but for 7.10 campaign templates, an idea.
     Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
-    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`. X.14 deployment waits for a choice of host and domain.
+    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`, and ✅ **X.18 legal pages**, on `feature/legal-pages`, and ✅ **8.3 signed-in devices**, on `feature/signed-in-devices`. X.14 deployment waits for a choice of host and domain.
 
 ## Conventions for new features
 

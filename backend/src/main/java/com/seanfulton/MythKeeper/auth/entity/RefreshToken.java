@@ -45,6 +45,14 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** When the sign-in (the family) began; carried over at every rotation. */
+    @Column(name = "signed_in_at", nullable = false)
+    private Instant signedInAt;
+
+    /** What it was made from, like "Firefox on Windows"; null when the browser didn't say. */
+    @Column(length = 60)
+    private String device;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 

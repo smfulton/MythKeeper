@@ -17,6 +17,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 import org.springframework.web.socket.handler.WebSocketHandlerDecoratorFactory;
 
+import com.seanfulton.MythKeeper.auth.service.SignedOutEvent;
 import com.seanfulton.MythKeeper.campaign.event.MemberRemovedEvent;
 
 import lombok.extern.slf4j.Slf4j;
@@ -63,6 +64,12 @@ public class LiveConnections implements WebSocketHandlerDecoratorFactory {
     /** After the removal commits, drop the removed member's connections. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onMemberRemoved(MemberRemovedEvent event) {
+        closeFor(event.username());
+    }
+
+    /** A sign-in ended: drop all the user's connections. Devices still signed in reconnect at once; the rest are refused. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onSignedOut(SignedOutEvent event) {
         closeFor(event.username());
     }
 

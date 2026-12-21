@@ -1,6 +1,7 @@
 package com.seanfulton.MythKeeper.auth.repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,6 +21,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     /** True while the sign-in still has a usable token (it wasn't signed out). */
     boolean existsByFamilyIdAndRevokedAtIsNull(UUID familyId);
+
+    /** The user's live tokens, the most recently renewed first: one per signed-in device. */
+    @Query("select t from RefreshToken t where t.user = :user and t.revokedAt is null and t.expiresAt > :now"
+            + " order by t.createdAt desc, t.id desc")
+    List<RefreshToken> findLive(@Param("user") User user, @Param("now") Instant now);
 
     /** Signs a whole sign-in out: every token in the family that is still live. */
     @Modifying

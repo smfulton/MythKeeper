@@ -5,6 +5,7 @@ import { getErrorMessage } from "../../../api/client";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useTheme } from "../../../theme/ThemeProvider";
 import NotificationSettingsSection from "../../notifications/components/NotificationSettingsSection";
+import DevicesSection from "../components/DevicesSection";
 import { changePassword, getCurrentUser, updateProfile } from "../services/userService";
 
 const inputClass = `
@@ -153,7 +154,7 @@ function PasswordSection() {
     return (
         <section className={panelClass}>
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Password</h2>
-            <p className="text-sm text-zinc-500">You stay signed in here after changing it.</p>
+            <p className="text-sm text-zinc-500">You stay signed in here after changing it; every other device is signed out.</p>
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-3">
                 <label className="block text-sm">
@@ -260,6 +261,7 @@ export default function Settings() {
                 }}
             />
             <PasswordSection />
+            <DevicesSection panelClass={panelClass} />
             <AppearanceSection />
         </div>
     );
