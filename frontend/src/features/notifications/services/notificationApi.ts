@@ -21,12 +21,3 @@ export async function getNotificationSettings(): Promise<NotificationSettings> {
 export async function saveNotificationLevels(levels: Partial<NotificationLevels>): Promise<NotificationSettings> {
     return (await api.put<NotificationSettings>(`${ME}/notification-settings`, { levels })).data;
 }
-
-/** Sends a code to my address. The time zone is kept for emails if my account has none yet. */
-export async function sendEmailCode(timeZone: string): Promise<void> {
-    await api.post(`${ME}/email-code`, { timeZone });
-}
-
-export async function confirmEmail(code: string): Promise<NotificationSettings> {
-    return (await api.post<NotificationSettings>(`${ME}/email-code/confirm`, { code })).data;
-}

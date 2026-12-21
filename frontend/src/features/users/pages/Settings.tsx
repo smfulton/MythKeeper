@@ -6,6 +6,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { useTheme } from "../../../theme/ThemeProvider";
 import NotificationSettingsSection from "../../notifications/components/NotificationSettingsSection";
 import DevicesSection from "../components/DevicesSection";
+import EmailSection from "../components/EmailSection";
 import { changePassword, getCurrentUser, updateProfile } from "../services/userService";
 
 const inputClass = `
@@ -247,19 +248,23 @@ function AppearanceSection() {
 
 export default function Settings() {
     const { updateUser } = useAuth();
+    // Loads the notification settings again: they show the address and offer email once it is confirmed.
+    const [emailVersion, setEmailVersion] = useState(0);
 
     return (
         <div className="mx-auto w-full max-w-2xl space-y-6 p-6">
             <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">Settings</h1>
             <ProfileSection />
-            <NotificationSettingsSection
+            <EmailSection
                 panelClass={panelClass}
                 inputClass={inputClass}
                 buttonClass={buttonClass}
                 onConfirmed={() => {
+                    setEmailVersion(version => version + 1);
                     getCurrentUser().then(updateUser).catch(error => console.warn("Could not load the profile again", error));
                 }}
             />
+            <NotificationSettingsSection key={emailVersion} panelClass={panelClass} />
             <PasswordSection />
             <DevicesSection panelClass={panelClass} />
             <AppearanceSection />
