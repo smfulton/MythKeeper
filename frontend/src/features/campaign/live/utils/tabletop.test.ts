@@ -57,7 +57,8 @@ describe("enemy groups", () => {
 
     it("names a token on its plate by code and name without the number", () => {
         expect(plateText(token("1", { name: "Darkling 1" }))).toBe("E1 · Darkling");
-        expect(plateText(token("2", { kind: "PC", code: "P2", name: "Nyx 2" }))).toBe("P2 · Nyx 2");
+        expect(plateText(token("2", { kind: "PC", code: "P2", name: "Nyx 2" }))).toBe("Nyx 2");
+        expect(plateText(token("3", { kind: "NPC", code: "N3", name: "Mara" }))).toBe("N3 · Mara");
     });
 });
 

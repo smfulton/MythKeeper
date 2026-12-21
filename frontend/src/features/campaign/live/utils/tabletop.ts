@@ -111,8 +111,14 @@ export function enemiesLike(token: MapTokenResponse, tokens: MapTokenResponse[])
         other.kind === "ENEMY" && other.id !== token.id && enemyGroup(other.name) === enemyGroup(token.name));
 }
 
-/** What a token's nameplate says: "E1 · Darkling", without the number that repeats the code. */
+/**
+ * What a token's nameplate says: a player character's name ("Nyx"; its token already says P1), or the
+ * code and name of the rest ("E1 · Darkling", without the number that repeats the code).
+ */
 export function plateText(token: MapTokenResponse): string {
+    if (token.kind === "PC") {
+        return token.name;
+    }
     return `${token.code} · ${token.kind === "ENEMY" ? enemyGroup(token.name) : token.name}`;
 }
 

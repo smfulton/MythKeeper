@@ -102,8 +102,9 @@ Built on `feature/token-groups`. Asked for after a session with 25 minions: the 
 tokens looked the same, adding stopped at 20, and the enemy list was 25 rows to hide and lock one at a time.
 
 **Nameplates.** A label under each token: its code and name, "E1 · Darkling". A trailing number that only repeats the code
-("Darkling 1") is left out. Each person picks in the map's toolbar when plates show: always, on hover or when selected
-(the default), or never. Kept in the browser. Players see the plates of the tokens they see, as they already see the names.
+("Darkling 1") is left out. A player character's plate is just its name ("Nyx"; its token already says P1) and always
+shows. For the rest each person picks in the map's toolbar: always (the default), on hover or when selected, or never.
+Kept in the browser. Players see the plates of the tokens they see, as they already see the names.
 
 **Small looks smaller.** A Small token is drawn at three quarters of its square, centred. It still takes a whole square, as the
 rules say, and still snaps and measures as one square. Tiny stays at half a square.
