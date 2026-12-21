@@ -786,7 +786,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | 7.2 | ✅ **Notifications** | In-app notification list and optional email: session reminders, schedule changes, new handouts, mentions in chat, "your turn", new members. See the details below |
 | 7.3 | ✅ **Party loot & inventory** | Shared treasure and items, who carries what, split coins. See the details below |
 | 7.4 | ✅ **XP & milestones** | Award XP or milestone levels to the party or one player, with history. See the details below |
-| 7.5 | **Player journals** | Each player's own notes between sessions: private, or shared with the table |
+| 7.5 | ✅ **Player journals** | Each player's own notes between sessions: private, or shared with the table. See the details below |
 | 7.6 | **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template |
 | 7.7 | **"Since last session"** | A feed of what changed (new quests, NPCs met, loot) to read before playing |
 | 7.8 | **Export & backup** | Export a campaign as JSON (and import it back), and print or PDF parts of it (session log, NPCs, sheets) |
@@ -890,6 +890,20 @@ Built on `feature/xp-milestones`. The Advancement panel on the campaign page, un
 - **Data (V34):** `campaign.advancement`, `player_character.xp`, `advancement_award`, `advancement_share`.
 - **Tests:** over HTTP, who may do what, milestones, each and split XP, taking back with a deleted character and a refused one, limits; on the page, the split, preview and history texts.
 
+### 7.5 Player journals: details
+
+Built on `feature/player-journals`. The Journals panel on the campaign page, under Advancement.
+
+- **Everyone writes:** players and GMs alike. An entry has a title, text and, if wanted, the session it is about (only sessions the writer can see).
+- **Private means private:** nobody but the author learns of a private entry, GMs included. For anyone else it reads as not found, and changing it sends no event.
+- **Shared** entries are read by the whole table. Sharing and making private again are one tick box; only the author changes or deletes an entry.
+- **Reading:** newest first, filtered by All, Mine or The table's; long entries fold. A hidden session's name isn't shown to players, even on a GM's shared entry.
+- **Up to date:** JOURNAL_CHANGED, only when a shared entry was written, changed, deleted or made private.
+- **Members and sessions:** someone who leaves keeps their entries; shared ones stay readable under their name. Deleting a session only removes the link; deleting the account deletes the entries.
+- **Not part of it:** formatting (summaries are plain text too), comments, search, notifications, and entries at the live table. 7.7 "Since last session" can list shared entries.
+- **Data (V35):** `journal_entry`.
+- **Tests:** over HTTP, who reads and changes what (GMs included), sessions the writer may and may not link, validation, which changes tell the table; on the page, the filters, folding and ordering.
+
 ## Phase 8: Accounts & community
 
 | # | Feature | Notes |
@@ -975,7 +989,8 @@ Built on `feature/xp-milestones`. The Advancement panel on the campaign page, un
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
-    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`. Next: **7.5 player journals**, then the rest of Phase 7.
+    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`.
+    Next: **7.6 campaign lifecycle**, then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features
