@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.seanfulton.MythKeeper.auth.dto.LoginRequest;
+import com.seanfulton.MythKeeper.auth.service.LoginThrottle;
 import com.seanfulton.MythKeeper.auth.service.AuthService;
 import com.seanfulton.MythKeeper.auth.service.JwtService;
 import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
@@ -39,6 +40,8 @@ class AuthServiceTest {
 
     @Mock
     private RefreshTokenService refreshTokens;
+    @Mock
+    private LoginThrottle throttle;
 
     private AuthService service;
 
@@ -47,7 +50,7 @@ class AuthServiceTest {
         when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
         lenient().when(passwordEncoder.matches(anyString(), anyString()))
                 .thenAnswer(call -> "right".equals(call.getArgument(0)));
-        service = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokens);
+        service = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokens, throttle);
     }
 
     @Test
@@ -72,7 +75,7 @@ class AuthServiceTest {
 
     private String message(String username, String password) {
         return assertThrows(UnauthorizedException.class,
-                () -> service.login(new LoginRequest(username, password))).getMessage();
+                () -> service.login(new LoginRequest(username, password), "127.0.0.1")).getMessage();
     }
 
     private static User user(boolean enabled) {

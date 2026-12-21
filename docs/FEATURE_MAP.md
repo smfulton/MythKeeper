@@ -992,14 +992,14 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 | X.4 | Testcontainers for integration tests (removes the dependency on a hand-run local DB) | High |
 | X.5 | 🟡 Vitest is set up with tests for the tabletop's pure logic. Still to do: Testing Library and tests on AuthContext and the forms | High: the tabletop is the first large frontend feature |
 | X.6 | Dockerfiles for backend and frontend; compose runs the full stack | Medium |
-| X.7 | 🟡 Refresh tokens in an httpOnly cookie, rotated, with reuse detection; silent renewal in the app and the live connection. Still to do: login rate limiting, case-insensitive usernames | High |
+| X.7 | 🟡 Refresh tokens in an httpOnly cookie, rotated, with reuse detection; silent renewal in the app and the live connection. Sign-in throttling is done (on `feature/login-throttling`): 5 wrong passwords per username or 30 per address in 15 minutes. Still to do: case-insensitive usernames | High |
 | X.8 | Data fetching: adopt TanStack Query once there are more screens (caching, invalidation) | Low |
 | X.9 | Shared UI kit: use `ui/Button`, `ui/Input` and `ui/Card` consistently (many inline-styled inputs today) | Medium |
 | X.10 | End-to-end browser tests (Playwright) for sign-in, campaign, live session and tabletop flows | Medium |
 | X.11 | Object storage (S3-compatible) for images, image thumbnails and compression, per-campaign storage quotas | Medium (after M2 of 4.7) |
 | X.12 | 🟡 Email service (transactional email for 8.1, 8.2, 7.2): plain text over SMTP, off until configured (7.2). Still to do: choose a provider and try it, HTML emails, bounces | Medium |
 | X.13 | Observability: structured logs, metrics, error tracking for backend and frontend, health dashboard | Medium |
-| X.14 | Deployment: HTTPS, domain, production profile, database backups and a tested restore | High before real users |
+| X.14 | Deployment (behind a proxy, set `server.forward-headers-strategy` so sign-in throttling sees the real address, and only then): HTTPS, domain, production profile, database backups and a tested restore | High before real users |
 | X.15 | Rate limiting on chat, rolls, pings and uploads | Medium |
 | X.16 | WebSocket scaling: a broker relay (for example RabbitMQ) so more than one backend server can run | Low until needed |
 | X.17 | Accessibility pass (keyboard, contrast, screen readers) and a phone/tablet pass across all pages | Medium |
@@ -1055,7 +1055,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
-    Done: ✅ **8.1 password reset**, on `feature/password-reset`. X.14 deployment waits for a choice of host and domain.
+    Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`. X.14 deployment waits for a choice of host and domain.
 
 ## Conventions for new features
 

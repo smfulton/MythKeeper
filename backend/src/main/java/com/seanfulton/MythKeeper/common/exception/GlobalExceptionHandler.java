@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.common.exception;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -33,7 +34,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<ApiError> handleTooManyRequests(TooManyRequestsException exception) {
-        return error(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage());
+        ResponseEntity<ApiError> response = error(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage());
+        if (exception.getRetryAfterSeconds() == null) {
+            return response;
+        }
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(exception.getRetryAfterSeconds()))
+                .body(response.getBody());
     }
 
     @ExceptionHandler(UnauthorizedException.class)
