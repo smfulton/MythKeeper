@@ -32,6 +32,8 @@ public class AuthService {
 
     private final RefreshTokenService refreshTokens;
 
+    private final LoginThrottle throttle;
+
     /** Checked when the username is unknown, so that answer takes as long as a wrong password. */
     private final String dummyHash;
 
@@ -39,12 +41,14 @@ public class AuthService {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            RefreshTokenService refreshTokens
+            RefreshTokenService refreshTokens,
+            LoginThrottle throttle
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokens = refreshTokens;
+        this.throttle = throttle;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -74,14 +78,18 @@ public class AuthService {
     }
 
     @Transactional
-    public SignedIn login(LoginRequest request) {
+    /** {@code address}: where the request came from, for the throttle. */
+    public SignedIn login(LoginRequest request, String address) {
+        throttle.check(request.username(), address);
         User user = userRepository.findByUsername(request.username()).orElse(null);
         boolean passwordMatches = passwordEncoder.matches(
                 request.password(), user == null ? dummyHash : user.getPasswordHash());
 
         if (user == null || !passwordMatches) {
+            throttle.failed(request.username(), address);
             throw new UnauthorizedException("Invalid username or password");
         }
+        throttle.succeeded(request.username());
         // Only after the password: otherwise anyone could find out that the account exists.
         if (!user.isEnabled()) {
             throw new UnauthorizedException("Account is disabled");

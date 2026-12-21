@@ -25,6 +25,7 @@ import com.seanfulton.MythKeeper.user.dto.UserResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @Tag(name = "Auth", description = "Register and log in. Log in, then paste the token into Authorize.")
@@ -57,8 +58,8 @@ public class AuthController {
 
     @Operation(summary = "Sign in: an access token in the body (expiresIn seconds) and a refresh token in the httpOnly mk_refresh cookie")
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return respond(authService.login(request));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return respond(authService.login(request, http.getRemoteAddr()));
     }
 
     @Operation(summary = "A new access token for the mk_refresh cookie, which is rotated. 401 when the sign-in has expired or was revoked")
