@@ -27,6 +27,8 @@ import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignRepository;
 import com.seanfulton.MythKeeper.campaign.safety.entity.SafetyTopic;
 import com.seanfulton.MythKeeper.campaign.safety.repository.SafetyTopicRepository;
+import com.seanfulton.MythKeeper.campaign.sessionzero.SessionZeroRepository;
+import com.seanfulton.MythKeeper.campaign.sessionzero.SessionZeroService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
@@ -63,6 +65,10 @@ public class CampaignLifecycleService {
     private final QuestRepository quests;
 
     private final SafetyTopicRepository safetyTopics;
+
+    private final SessionZeroRepository sessionZeros;
+
+    private final SessionZeroService sessionZero;
 
     private final LootCurrencyRepository currencies;
 
@@ -189,6 +195,8 @@ public class CampaignLifecycleService {
             made.setText(topic.getText());
             safetyTopics.save(made);
         }
+        sessionZeros.findById(source.getId())
+                .ifPresent(zero -> sessionZero.copy(zero.getTone(), zero.getHouseRules(), zero.getExpectations(), copy, user));
 
         for (LootCurrency currency : currencies.findByCampaignOrderByIdAsc(source)) {
             LootCurrency made = new LootCurrency();

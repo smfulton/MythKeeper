@@ -23,6 +23,7 @@ export interface CampaignLive {
     lootVersion: number;
     /** Changes when the shared journal entries should load again. */
     journalVersion: number;
+    sessionZeroVersion: number;
     /** GMs: a tap of the X-card that they haven't closed yet. */
     xCard: string | null;
     closeXCard: () => void;
@@ -42,6 +43,7 @@ export function useCampaignLive(campaignId: string, enabled: boolean): CampaignL
     const [scheduleVersion, setScheduleVersion] = useState(0);
     const [lootVersion, setLootVersion] = useState(0);
     const [journalVersion, setJournalVersion] = useState(0);
+    const [sessionZeroVersion, setSessionZeroVersion] = useState(0);
     const [xCard, setXCard] = useState<string | null>(null);
 
     useEffect(() => {
@@ -89,6 +91,8 @@ export function useCampaignLive(campaignId: string, enabled: boolean): CampaignL
             setLootVersion(version => version + 1);
         } else if (event.type === "JOURNAL_CHANGED") {
             setJournalVersion(version => version + 1);
+        } else if (event.type === "SESSION_ZERO_CHANGED") {
+            setSessionZeroVersion(version => version + 1);
         } else if (event.type === "X_CARD" && event.tapId) {
             setXCard(event.tapId);
         } else if (event.type === "MESSAGE" && event.message) {
@@ -103,5 +107,5 @@ export function useCampaignLive(campaignId: string, enabled: boolean): CampaignL
     // Also on the first connect: something may have happened between loading the page and listening.
     useLiveSocket(campaignId, handleEvent, reload, enabled);
 
-    return { session, messages, entriesVersion, chatVersion, handoutsVersion, safetyVersion, scheduleVersion, lootVersion, journalVersion, xCard, closeXCard: () => setXCard(null) };
+    return { session, messages, entriesVersion, chatVersion, handoutsVersion, safetyVersion, scheduleVersion, lootVersion, journalVersion, sessionZeroVersion, xCard, closeXCard: () => setXCard(null) };
 }

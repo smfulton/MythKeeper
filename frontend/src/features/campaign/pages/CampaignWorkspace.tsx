@@ -24,6 +24,7 @@ import CampaignLifecycle from "../components/CampaignLifecycle";
 import SinceLastSession from "../recent/components/SinceLastSession";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
+import CampaignSessionZero from "../sessionzero/components/CampaignSessionZero";
 import CampaignSchedule from "../schedule/components/CampaignSchedule";
 import XCardNotice from "../safety/components/XCardNotice";
 import CampaignQuests from "../quests/components/CampaignQuests";
@@ -452,6 +453,12 @@ export default function CampaignWorkspace() {
                 </div>
 
                 <div className="space-y-6">
+                    <CampaignSessionZero
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        readOnly={campaign.status !== "ACTIVE"}
+                        refreshKey={live.sessionZeroVersion + memberVersion}
+                    />
                     <CampaignSafety campaignId={campaign.id} canManage={canManage} refreshKey={live.safetyVersion} />
                     <CampaignMembers
                         campaignId={campaign.id}

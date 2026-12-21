@@ -42,7 +42,8 @@ public record CampaignBackup(
         @Size(max = 1000, message = "Too many sessions") List<@NotNull @Valid Session> sessions,
         @Size(max = 500, message = "Too many characters") List<@NotNull @Valid Hero> characters,
         @Size(max = 200, message = "Too many lines and veils") List<@NotNull @Valid Topic> safety,
-        @Size(max = 10, message = "Too many currencies") List<@NotNull @Size(min = 1, max = 30) String> currencies
+        @Size(max = 10, message = "Too many currencies") List<@NotNull @Size(min = 1, max = 30) String> currencies,
+        @Valid Agreement sessionZero
 ) {
 
     public static final String FORMAT = "mythkeeper-campaign";
@@ -114,6 +115,9 @@ public record CampaignBackup(
             @Size(max = 40) String template,
             Map<String, Object> sheet
     ) {}
+
+    /** Session zero, without anyone's answers. Missing in files from before it. */
+    public record Agreement(@Size(max = 20000) String tone, @Size(max = 20000) String houseRules, @Size(max = 20000) String expectations) {}
 
     public record Topic(@NotNull SafetyKind kind, @NotBlank @Size(max = 200) String text) {}
 }
