@@ -152,6 +152,37 @@ export function groupHp(tokens: MapTokenResponse[]): { hp: number; maxHp: number
     return counted.reduce((sum, token) => ({ hp: sum.hp + Math.max(0, token.hp!), maxHp: sum.maxHp + token.maxHp! }), { hp: 0, maxHp: 0 });
 }
 
+export type EnemySort = "number" | "name" | "hp" | "initiative";
+
+/** Enemies in the panel's order: by number, name, lowest HP first (those without at the end) or initiative. */
+export function sortEnemies(enemies: MapTokenResponse[], sort: EnemySort): MapTokenResponse[] {
+    const byNumber = (a: MapTokenResponse, b: MapTokenResponse) => a.number - b.number;
+    const list = [...enemies];
+    switch (sort) {
+        case "name":
+            return list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || byNumber(a, b));
+        case "hp":
+            return list.sort((a, b) => (a.hp ?? Infinity) - (b.hp ?? Infinity) || byNumber(a, b));
+        case "initiative":
+            return list.sort((a, b) => (b.initiative ?? -Infinity) - (a.initiative ?? -Infinity) || byNumber(a, b));
+        default:
+            return list.sort(byNumber);
+    }
+}
+
+/** The panel's search: code, name, the name players see, group, conditions, or bloodied, down, hidden. */
+export function matchesSearch(token: MapTokenResponse, query: string): boolean {
+    const wanted = query.trim().toLowerCase();
+    if (!wanted) {
+        return true;
+    }
+    const words = [
+        token.code, token.name, token.playerName, token.groupName, ...token.conditions,
+        token.health === "BLOODIED" ? "bloodied" : null, token.health === "DOWN" ? "down" : null, token.hidden ? "hidden" : null
+    ];
+    return words.some(word => word != null && word.toLowerCase().includes(wanted));
+}
+
 /** A steady colour per person, so a table can tell whose ping is whose. */
 export const PING_COLORS = ["#f59e0b", "#22c55e", "#3b82f6", "#ec4899", "#a855f7", "#14b8a6", "#f97316", "#eab308"];
 

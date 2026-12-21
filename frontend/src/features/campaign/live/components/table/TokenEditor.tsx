@@ -199,6 +199,32 @@ export default function TokenEditor({ token, sheet, sheetKeeps, isGm, isOwn, pic
                 </div>
             )}
 
+            {isGm && token.kind === "ENEMY" && (
+                <form
+                    onSubmit={event => {
+                        event.preventDefault();
+                        const value = new FormData(event.currentTarget).get("playerName")?.toString().trim() ?? "";
+                        if (value !== (token.playerName ?? "")) {
+                            onUpdate({ playerName: value });
+                        }
+                    }}
+                    className="flex items-center gap-1"
+                >
+                    <label className="flex min-w-0 flex-1 items-center gap-1 text-zinc-500" title="Players see this name in place of yours. Empty: yours">
+                        Players see
+                        <input
+                            key={token.playerName ?? ""}
+                            name="playerName"
+                            defaultValue={token.playerName ?? ""}
+                            maxLength={100}
+                            placeholder={token.name}
+                            className={`${sizeInput} min-w-0 flex-1`}
+                        />
+                    </label>
+                    <button type="submit" className={small}>Save</button>
+                </form>
+            )}
+
             {isGm && (
                 <div className="flex flex-wrap items-center gap-1">
                     <button type="button" onClick={() => onUpdate({ hidden: !token.hidden })} className={`${small} flex items-center gap-1`}>

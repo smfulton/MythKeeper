@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.map.token.service;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -19,9 +21,7 @@ final class TurnOrder {
 
     private static final Comparator<MapToken> ORDER = Comparator
             .comparing(MapToken::getInitiative, Comparator.reverseOrder())
-            .thenComparing(MapToken::getKind)
-            .thenComparing(token -> token.getGroup() == null ? Long.MAX_VALUE : token.getGroup().getId())
-            .thenComparing(MapToken::getNumber);
+            .thenComparing(MapToken::getKind);
 
     /** "Poisoned (3)": three more rounds. */
     private static final Pattern TIMED = Pattern.compile("(.*\\S)\\s*\\((\\d{1,3})\\)");
@@ -29,7 +29,17 @@ final class TurnOrder {
     private TurnOrder() {}
 
     static List<MapToken> of(Collection<MapToken> tokens) {
-        return tokens.stream().filter(token -> token.getInitiative() != null).sorted(ORDER).toList();
+        List<MapToken> rolled = tokens.stream().filter(token -> token.getInitiative() != null).toList();
+        // A group's tokens stay together, ranked by its lowest number: the page can work that out too.
+        Map<Long, Integer> first = new HashMap<>();
+        for (MapToken token : rolled) {
+            if (token.getGroup() != null) {
+                first.merge(token.getGroup().getId(), token.getNumber(), Math::min);
+            }
+        }
+        Comparator<MapToken> byGroup = Comparator.comparing(
+                token -> token.getGroup() == null ? Integer.MAX_VALUE : first.get(token.getGroup().getId()));
+        return rolled.stream().sorted(ORDER.thenComparing(byGroup).thenComparing(MapToken::getNumber)).toList();
     }
 
     /** Moves to the next turn; after the last one the next round begins. */

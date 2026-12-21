@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Dices, EyeOff, SkipBack, SkipForward, Swords
 
 import { TOKEN_COLORS, type CombatResponse, type MapTokenResponse } from "../../../maps/tokens/token";
 import { useStoredFlag } from "../../utils/storage";
-import { turnOrder } from "../../utils/initiative";
+import { sameTurn, turnOrder, turns } from "../../utils/initiative";
 
 interface Props {
     tokens: MapTokenResponse[];
@@ -26,7 +26,7 @@ const primary = "flex items-center gap-1 rounded bg-indigo-600 px-2 py-0.5 text-
 const input = "rounded border border-zinc-300 bg-white px-1 py-0.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
 /** The GM's editable score; saved on Enter or when leaving the field, empty takes the token out. */
-function Score({ token, onSave }: { token: MapTokenResponse; onSave: (initiative: number | null) => void }) {
+function Score({ token, label, onSave }: { token: MapTokenResponse; label?: string; onSave: (initiative: number | null) => void }) {
     const [value, setValue] = useState(token.initiative?.toString() ?? "");
 
     function save() {
@@ -45,7 +45,7 @@ function Score({ token, onSave }: { token: MapTokenResponse; onSave: (initiative
             onClick={e => e.stopPropagation()}
             onBlur={save}
             onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()}
-            aria-label={`Initiative of ${token.name}`}
+            aria-label={label ?? `Initiative of ${token.name}`}
             className={`${input} w-10 text-center`}
         />
     );
@@ -66,6 +66,45 @@ export default function InitiativePanel(props: Props) {
     const waitingFoes = waiting.filter(token => token.kind !== "PC");
     const canRoll = isGm ? waiting.length > 0 : mine.length > 0;
 
+    function renderToken(token: MapTokenResponse) {
+        const isActing = running && token.id === combat.turnTokenId;
+        const colors = TOKEN_COLORS[token.kind];
+        return (
+            <li
+                key={token.id}
+                aria-current={isActing ? "true" : undefined}
+                className={`flex items-center gap-2 rounded px-1 py-0.5 text-sm ${isActing
+                    ? "bg-amber-100 ring-1 ring-amber-400 dark:bg-amber-950/60 dark:ring-amber-700"
+                    : "hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}
+            >
+                {isGm
+                    ? <Score key={`${token.id}-${token.initiative}`} token={token} onSave={value => onSetScore(token.id, value)} />
+                    : <span className="w-8 shrink-0 text-center text-xs tabular-nums text-zinc-500">{token.initiative}</span>}
+                <button type="button" onClick={() => onPick(token.id)} title="Show on the map" className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+                    <span
+                        className="shrink-0 rounded-full px-1.5 text-[11px] font-bold"
+                        style={{ background: token.health === "DOWN" ? "#52525b" : colors.fill, color: colors.text }}
+                    >
+                        {token.code}
+                    </span>
+                    <span className={`truncate text-zinc-900 dark:text-zinc-100 ${token.health === "DOWN" ? "line-through opacity-60" : ""}`}>{token.name}</span>
+                    {token.hidden && <EyeOff size={12} className="shrink-0 text-zinc-500" aria-label="Hidden from players" />}
+                </button>
+                {isGm && (
+                    <button
+                        type="button"
+                        onClick={() => onSetScore(token.id, null)}
+                        aria-label={`Take ${token.name} out of the order`}
+                        title="Take out of the order"
+                        className="rounded p-0.5 text-zinc-400 hover:text-red-600"
+                    >
+                        <X size={12} />
+                    </button>
+                )}
+            </li>
+        );
+    }
+
     return (
         <section aria-label="Initiative">
             <button
@@ -84,47 +123,55 @@ export default function InitiativePanel(props: Props) {
                 <div className="mb-2 space-y-1.5 px-2">
                     {running && (
                         <p className={`text-xs ${myTurn ? "font-semibold text-indigo-600 dark:text-indigo-400" : "text-zinc-500"}`} role="status">
-                            {myTurn ? "Your turn!" : acting ? `${acting.name}'s turn` : "The GM is acting…"}
+                            {myTurn ? "Your turn!" : acting ? `${acting.groupId != null && order.some(token => token !== acting && sameTurn(token, acting)) ? acting.groupName : acting.name}'s turn` : "The GM is acting…"}
                         </p>
                     )}
 
                     {order.length > 0 && (
                         <ol className="space-y-0.5">
-                            {order.map(token => {
-                                const isActing = running && token.id === combat.turnTokenId;
-                                const colors = TOKEN_COLORS[token.kind];
+                            {turns(order).map(run => {
+                                if (run.length === 1) {
+                                    return renderToken(run[0]);
+                                }
+                                const first = run[0];
+                                const isActing = running && run.some(token => token.id === combat.turnTokenId);
+                                const alive = run.filter(token => token.health !== "DOWN").length;
+                                const name = first.groupName ?? first.name;
                                 return (
                                     <li
-                                        key={token.id}
+                                        key={`group-${first.id}`}
                                         aria-current={isActing ? "true" : undefined}
                                         className={`flex items-center gap-2 rounded px-1 py-0.5 text-sm ${isActing
                                             ? "bg-amber-100 ring-1 ring-amber-400 dark:bg-amber-950/60 dark:ring-amber-700"
                                             : "hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}
                                     >
-                                        {isGm
-                                            ? <Score key={`${token.id}-${token.initiative}`} token={token} onSave={value => onSetScore(token.id, value)} />
-                                            : <span className="w-8 shrink-0 text-center text-xs tabular-nums text-zinc-500">{token.initiative}</span>}
-                                        <button type="button" onClick={() => onPick(token.id)} title="Show on the map" className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+                                        <Score
+                                            key={`${first.id}-${first.initiative}`}
+                                            token={first}
+                                            label={`Initiative of the group ${name}`}
+                                            onSave={value => run.forEach(token => onSetScore(token.id, value))}
+                                        />
+                                        <button type="button" onClick={() => onPick(first.id)} title="Show on the map: they act together" className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
                                             <span
                                                 className="shrink-0 rounded-full px-1.5 text-[11px] font-bold"
-                                                style={{ background: token.health === "DOWN" ? "#52525b" : colors.fill, color: colors.text }}
+                                                style={{ background: alive === 0 ? "#52525b" : TOKEN_COLORS.ENEMY.fill, color: TOKEN_COLORS.ENEMY.text }}
                                             >
-                                                {token.code}
+                                                ×{run.length}
                                             </span>
-                                            <span className={`truncate text-zinc-900 dark:text-zinc-100 ${token.health === "DOWN" ? "line-through opacity-60" : ""}`}>{token.name}</span>
-                                            {token.hidden && <EyeOff size={12} className="shrink-0 text-zinc-500" aria-label="Hidden from players" />}
+                                            <span className={`truncate text-zinc-900 dark:text-zinc-100 ${alive === 0 ? "line-through opacity-60" : ""}`}>
+                                                {name} <span className="text-zinc-500">({alive}/{run.length})</span>
+                                            </span>
+                                            {run.every(token => token.hidden) && <EyeOff size={12} className="shrink-0 text-zinc-500" aria-label="Hidden from players" />}
                                         </button>
-                                        {isGm && (
-                                            <button
-                                                type="button"
-                                                onClick={() => onSetScore(token.id, null)}
-                                                aria-label={`Take ${token.name} out of the order`}
-                                                title="Take out of the order"
-                                                className="rounded p-0.5 text-zinc-400 hover:text-red-600"
-                                            >
-                                                <X size={12} />
-                                            </button>
-                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => run.forEach(token => onSetScore(token.id, null))}
+                                            aria-label={`Take the group ${name} out of the order`}
+                                            title="Take out of the order"
+                                            className="rounded p-0.5 text-zinc-400 hover:text-red-600"
+                                        >
+                                            <X size={12} />
+                                        </button>
                                     </li>
                                 );
                             })}

@@ -14,8 +14,8 @@ import TableHandouts from "../../handouts/components/TableHandouts";
 import { useMapImage } from "../../maps/hooks/useMapImage";
 import { fillMapFog, getMaps, paintMapFog, setMapFog, setMapGrid } from "../../maps/services/mapApi";
 import type { CampaignMapResponse, MapFog, MapGrid } from "../../maps/types/map";
-import { TOKEN_DRAG_TYPE, type CombatResponse, type MapTokenResponse, type PlateMode, type TokenDragData, type TokenMove, type UpdateTokenGroupRequest, type UpdateTokenRequest } from "../../maps/tokens/token";
-import { addTokens, getTokens, groupTokens, moveTokens, removeToken, restoreToken, ungroupTokens, updateToken, updateTokenGroup } from "../../maps/tokens/tokenApi";
+import { TOKEN_DRAG_TYPE, type CombatResponse, type MapTokenResponse, type BulkTokenRequest, type PlateMode, type TokenDragData, type TokenMove, type UpdateTokenGroupRequest, type UpdateTokenRequest } from "../../maps/tokens/token";
+import { addTokens, bulkTokens, getTokens, groupTokens, moveTokens, removeToken, restoreToken, ungroupTokens, updateToken, updateTokenGroup } from "../../maps/tokens/tokenApi";
 import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startCombat } from "../../maps/tokens/combatApi";
 import { getNpcs } from "../../npcs/services/npcApi";
 import type { NpcResponse } from "../../npcs/types/npc";
@@ -40,6 +40,8 @@ import FogPaintLayer from "../components/table/FogPaintLayer";
 import FogPanel, { type FogTool } from "../components/table/FogPanel";
 import TablePanel from "../components/table/TablePanel";
 import TokenLayer from "../components/table/TokenLayer";
+import SelectionBar from "../components/table/SelectionBar";
+import type { EnemyAdd } from "../components/table/TablePanel";
 import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
 import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareMeasure, shareView, showMap, startLiveSession } from "../services/liveApi";
 import { stored, useStoredFlag } from "../utils/storage";
@@ -48,6 +50,7 @@ import { campaignPath, sheetPath } from "../../utils/campaignPaths";
 import { squaresOf, type CreatureSize } from "../../types/creatureSize";
 import { newerFog } from "../utils/fog";
 import { gridFromBox, snapCentre, snapResized, type MapPoint } from "../utils/grid";
+import { sameTurn } from "../utils/initiative";
 import { mergeMessages as merge, nextTokenId, nudge, nudgeOnGrid, placeTokens, toggleSelection, tokensInBox, upsertTokens as upsert } from "../utils/tabletop";
 import type {
     LiveEvent,
@@ -66,10 +69,11 @@ function isTyping(target: EventTarget | null): boolean {
         && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 }
 
-/** What Ctrl+Z puts back: tokens' earlier places, or removed tokens. */
+/** What Ctrl+Z puts back: tokens' earlier places, removed tokens, or HP and conditions changed together. */
 type UndoStep =
     | { kind: "move"; mapId: string; before: TokenMove[] }
-    | { kind: "remove"; mapId: string; tokens: MapTokenResponse[] };
+    | { kind: "remove"; mapId: string; tokens: MapTokenResponse[] }
+    | { kind: "change"; mapId: string; before: MapTokenResponse[] };
 
 const UNDO_LIMIT = 20;
 
@@ -143,6 +147,8 @@ export default function LiveSessionPage() {
     const [tokenReload, setTokenReload] = useState(0);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [pulse, setPulse] = useState<{ id: string; key: number } | null>(null);
+    /** The tokens of the panel row under the mouse. */
+    const [hovered, setHovered] = useState<Set<string>>(new Set());
     const [plates, setPlates] = useState<PlateMode>(() => stored<PlateMode>(PLATES_KEY, "hover", ["always", "hover", "never"]));
     useEffect(() => {
         localStorage.setItem(PLATES_KEY, plates);
@@ -289,7 +295,11 @@ export default function LiveSessionPage() {
     const activeTool = grid && !draft && !fogOpen ? tool : null;
     const visiblePings = pings.filter(p => p.mapId === viewedId);
     const visibleSelection = new Set((tokens ?? []).filter(token => selected.has(token.id)).map(token => token.id));
-    const selectedEnemies = (tokens ?? []).filter(token => visibleSelection.has(token.id) && token.kind === "ENEMY");
+    const selectedTokens = (tokens ?? []).filter(token => visibleSelection.has(token.id));
+    const selectedEnemies = selectedTokens.filter(token => token.kind === "ENEMY");
+    // Whose turn it is: a token, or a group of enemies acting together.
+    const actingToken = campaign?.initiativeEnabled ? (tokens ?? []).find(token => token.id === combat?.turnTokenId) : undefined;
+    const actingIds = new Set(actingToken ? (tokens ?? []).filter(token => token === actingToken || sameTurn(actingToken, token)).map(token => token.id) : []);
 
     function applyTokens(mapId: string, change: (tokens: MapTokenResponse[]) => MapTokenResponse[]) {
         setTokenState(current => current && current.mapId === mapId ? { mapId, tokens: change(current.tokens) } : current);
@@ -579,7 +589,7 @@ export default function LiveSessionPage() {
         }
     }
 
-    async function handleAddEnemies(name: string, count: number, maxHp: number | null, hidden: boolean, size: CreatureSize): Promise<string | null> {
+    async function handleAddEnemies({ name, count, maxHp, hpDice, playerName, hidden, size }: EnemyAdd): Promise<string | null> {
         if (viewedId == null) {
             return "Pick a map first.";
         }
@@ -587,13 +597,37 @@ export default function LiveSessionPage() {
         const point = onGrid(viewer.current?.screenCenter() ?? { fx: 0.5, fy: 0.5 }, size);
         try {
             const added = await addTokens(campaignId, mapId, {
-                kind: "ENEMY", name, count, x: point.fx, y: point.fy, maxHp: maxHp ?? undefined, hidden, creatureSize: size
+                kind: "ENEMY", name, count, x: point.fx, y: point.fy, maxHp: maxHp ?? undefined, hidden, creatureSize: size,
+                hpDice: hpDice ?? undefined, playerName: playerName ?? undefined
             });
             applyTokens(mapId, list => upsert(list, added));
             setSelected(new Set(added.map(token => token.id)));
             return null;
         } catch (err) {
             return getErrorMessage(err, "Could not add the enemies.");
+        }
+    }
+
+    /** GM: damage, healing or conditions for many; Ctrl+Z puts their HP and conditions back. Returns a note. */
+    async function handleBulk(request: BulkTokenRequest): Promise<string> {
+        if (viewedId == null || !tokens) {
+            return "";
+        }
+        const mapId = viewedId;
+        const before = new Map(tokens.map(token => [token.id, token]));
+        setActionError("");
+        try {
+            const saved = await bulkTokens(campaignId, mapId, request);
+            applyTokens(mapId, list => upsert(list, saved));
+            if (saved.length > 0) {
+                pushUndo({ kind: "change", mapId, before: saved.map(token => before.get(token.id)!).filter(Boolean) });
+            }
+            const left = request.tokenIds.length - saved.length;
+            return `Changed ${saved.length}.` + (left > 0
+                ? ` ${left} left as they were: ${request.damage || request.heal ? "no HP of their own, HP on a sheet, or nothing to change" : "conditions on a sheet, or nothing to change"}.`
+                : "") + " Ctrl+Z undoes.";
+        } catch (err) {
+            return getErrorMessage(err, "Could not change them.");
         }
     }
 
@@ -744,6 +778,13 @@ export default function LiveSessionPage() {
             if (step.kind === "move") {
                 const saved = await moveTokens(campaignId, step.mapId, step.before);
                 applyTokens(step.mapId, list => placeTokens(list, saved));
+            } else if (step.kind === "change") {
+                for (const token of step.before) {
+                    const back = await updateToken(campaignId, step.mapId, token.id, {
+                        ...(token.hp != null ? { hp: token.hp } : {}), conditions: token.conditions
+                    });
+                    applyTokens(step.mapId, list => upsert(list, [back]));
+                }
             } else {
                 for (const token of step.tokens) {
                     const back = await restoreToken(campaignId, step.mapId, token);
@@ -1174,6 +1215,8 @@ export default function LiveSessionPage() {
                         onGroupChange={(groupId, request) => void handleGroupChange(groupId, request)}
                         onUngroup={groupId => void handleUngroup([groupId])}
                         onSelectMany={ids => setSelected(new Set(ids))}
+                        onRemoveMany={ids => void handleRemove(ids)}
+                        onHover={ids => setHovered(new Set(ids))}
                     />
                 </div>
 
@@ -1232,6 +1275,17 @@ export default function LiveSessionPage() {
                         />
                     )}
 
+                    {isGm && selectedTokens.length > 1 && (
+                        <SelectionBar
+                            // A fresh bar (saves unmarked) for another selection.
+                            key={[...visibleSelection].sort().join()}
+                            tokens={selectedTokens}
+                            onApply={handleBulk}
+                            onGroup={selectedEnemies.length > 1 ? () => void handleGroup(selectedEnemies.map(token => token.id)) : undefined}
+                            onClear={() => setSelected(new Set())}
+                        />
+                    )}
+
                     {viewNotice && (
                         <div className="pointer-events-none absolute left-1/2 top-10 z-10 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-1 text-xs font-medium text-white shadow" role="status">
                             {viewNotice}
@@ -1274,7 +1328,8 @@ export default function LiveSessionPage() {
                                     onMoveEnd={moves => void handleMoveEnd(moves)}
                                     pulse={pulse}
                                     grid={grid}
-                                    actingId={campaign.initiativeEnabled ? combat?.turnTokenId ?? null : null}
+                                    acting={actingIds}
+                                    highlighted={hovered}
                                     plates={plates}
                                 />
                                 {grid && (

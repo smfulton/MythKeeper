@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BedDouble, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Eye, EyeOff, Lock, LockOpen, MapPinPlus, Pencil, Plus, Shield, Skull, Ungroup, User, Users } from "lucide-react";
+import { BedDouble, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Eye, EyeOff, Lock, LockOpen, MapPinPlus, Pencil, Plus, Search, Shield, Skull, Trash2, Ungroup, User, Users } from "lucide-react";
 
 import MemberControls, { MemberNumbers } from "../../../characters/sheet/components/MemberControls";
 import PartyRest from "../../../characters/sheet/components/PartyRest";
@@ -7,13 +7,13 @@ import type { PartyMember } from "../../../characters/sheet/types/party";
 import type { SheetPlayAction } from "../../../characters/sheet/types/sheet";
 import { conditionText, partyRests } from "../../../characters/sheet/utils/party";
 import type { PlayerCharacterResponse } from "../../../characters/types/character";
-import { TOKEN_COLORS, TOKEN_DRAG_TYPE, type MapTokenResponse, type TokenDragData, type TokenKind, type UpdateTokenGroupRequest, type UpdateTokenRequest } from "../../../maps/tokens/token";
+import { GROUP_COLORS, TOKEN_COLORS, TOKEN_DRAG_TYPE, type GroupColor, type MapTokenResponse, type TokenDragData, type TokenKind, type UpdateTokenGroupRequest, type UpdateTokenRequest } from "../../../maps/tokens/token";
 import type { NpcResponse } from "../../../npcs/types/npc";
 import CreatureSizeSelect from "../../../components/CreatureSizeSelect";
 import type { CreatureSize } from "../../../types/creatureSize";
 import { tokenPicture } from "../../../pictures/pictureApi";
-import { useStoredFlag } from "../../utils/storage";
-import { aliveCount, enemiesLike, enemyEntries, groupHp } from "../../utils/tabletop";
+import { stored, useStoredFlag } from "../../utils/storage";
+import { aliveCount, enemiesLike, enemyEntries, groupHp, matchesSearch, sortEnemies, type EnemySort } from "../../utils/tabletop";
 import TokenEditor from "./TokenEditor";
 
 /** Saves a picture for a token, or takes it away with null; an enemy's also for the others given. */
@@ -43,12 +43,16 @@ interface Props {
     onPick: (tokenId: string) => void;
     /** GM: place a character or NPC in the middle of the screen. */
     onPlace: (data: TokenDragData) => void;
-    onAddEnemies: (name: string, count: number, maxHp: number | null, hidden: boolean, size: CreatureSize) => Promise<string | null>;
+    onAddEnemies: (enemies: EnemyAdd) => Promise<string | null>;
     /** GM: renames a group, or hides or locks all of it. */
     onGroupChange: (groupId: string, request: UpdateTokenGroupRequest) => void;
     onUngroup: (groupId: string) => void;
     /** Selects these tokens on the map. */
     onSelectMany: (tokenIds: string[]) => void;
+    /** GM: takes these off the map (Ctrl+Z puts them back). */
+    onRemoveMany: (tokenIds: string[]) => void;
+    /** The tokens of the row under the mouse, to point them out on the map; [] when none. */
+    onHover: (tokenIds: string[]) => void;
     onUpdate: (tokenId: string, request: UpdateTokenRequest) => void;
     onPicture: PictureChange;
     onRemove: (tokenId: string) => void;
@@ -72,7 +76,23 @@ interface EnemyGroupProps {
     onSelect: () => void;
     onChange: (request: UpdateTokenGroupRequest) => void;
     onUngroup: () => void;
+    onHover: (tokenIds: string[]) => void;
     children: ReactNode;
+}
+
+const SORT_KEY = "mk.live.enemySort";
+const ENEMY_SORTS: [EnemySort, string][] = [["number", "By number"], ["name", "By name"], ["hp", "Lowest HP"], ["initiative", "Initiative"]];
+
+export interface EnemyAdd {
+    name: string;
+    count: number;
+    maxHp: number | null;
+    /** "2d8+2": rolled for each, in place of maxHp. */
+    hpDice: string | null;
+    /** What players see, or null for the name. */
+    playerName: string | null;
+    hidden: boolean;
+    size: CreatureSize;
 }
 
 const iconButton = "rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100";
@@ -81,9 +101,12 @@ const iconButton = "rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zin
  * The GM's group of enemies as one row: how many are still up, their HP added up, and an eye and a lock
  * for all of them. Clicking it selects them all on the map. Opens to list them; open or closed is remembered.
  */
-function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup, children }: EnemyGroupProps) {
+function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup, onHover, children }: EnemyGroupProps) {
     const [open, setOpen] = useStoredFlag(`mk.live.enemyGroup.${id}`, false);
     const [renaming, setRenaming] = useState<string | null>(null);
+    const [settings, setSettings] = useState(false);
+    const color = tokens[0]?.groupColor ?? null;
+    const shownAs = tokens[0]?.playerName?.replace(/\s+\d+$/, "") ?? "";
     const alive = aliveCount(tokens);
     const hp = groupHp(tokens);
     const allHidden = tokens.every(token => token.hidden);
@@ -101,6 +124,8 @@ function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup,
         <li>
             <div
                 onClick={onSelect}
+                onMouseEnter={() => onHover(tokens.map(token => token.id))}
+                onMouseLeave={() => onHover([])}
                 title="Select them all on the map"
                 className={`flex cursor-pointer items-center gap-1.5 rounded px-2 py-1.5 text-sm
                     ${selected ? "bg-indigo-50 ring-1 ring-indigo-300 dark:bg-indigo-950/50 dark:ring-indigo-800" : "hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}
@@ -114,6 +139,7 @@ function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup,
                 >
                     {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
+                {color && <span className="size-2.5 shrink-0 rounded-full" style={{ background: GROUP_COLORS[color] }} aria-hidden />}
                 <div className="min-w-0 flex-1">
                     {renaming != null ? (
                         <input
@@ -167,9 +193,10 @@ function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup,
                 </button>
                 <button
                     type="button"
-                    onClick={event => { event.stopPropagation(); setRenaming(name); }}
-                    aria-label={`Rename the group ${name}`}
-                    title="Rename"
+                    onClick={event => { event.stopPropagation(); setSettings(value => !value); }}
+                    aria-expanded={settings}
+                    aria-label={`Change the group ${name}`}
+                    title="Name, colour, what players see"
                     className={iconButton}
                 >
                     <Pencil size={14} />
@@ -184,6 +211,53 @@ function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup,
                     <Ungroup size={14} />
                 </button>
             </div>
+            {settings && (
+                <div className="mx-2 mb-1 space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50 p-2 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+                    <button type="button" onClick={() => setRenaming(name)} className="flex items-center gap-1 text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
+                        <Pencil size={12} /> Rename the group
+                    </button>
+                    <form
+                        onSubmit={event => {
+                            event.preventDefault();
+                            const value = new FormData(event.currentTarget).get("playerName")?.toString().trim() ?? "";
+                            onChange({ playerName: value });
+                        }}
+                        className="flex items-center gap-1"
+                    >
+                        <label className="flex min-w-0 flex-1 items-center gap-1 text-zinc-500" title="Players see this name, numbered, in place of yours. Empty: yours">
+                            Players see
+                            <input
+                                key={shownAs}
+                                name="playerName"
+                                defaultValue={shownAs}
+                                maxLength={96}
+                                placeholder={name}
+                                className="min-w-0 flex-1 rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                            />
+                        </label>
+                        <button type="submit" className="rounded border border-zinc-300 px-1.5 py-0.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">Save</button>
+                    </form>
+                    <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Colour on the map">
+                        <span className="text-zinc-500">Colour</span>
+                        {(Object.keys(GROUP_COLORS) as GroupColor[]).map(key => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="radio"
+                                aria-checked={color === key}
+                                aria-label={key}
+                                title={key}
+                                onClick={() => onChange({ color: key })}
+                                className={`size-4 rounded-full ${color === key ? "ring-2 ring-zinc-900 ring-offset-1 dark:ring-zinc-100" : ""}`}
+                                style={{ background: GROUP_COLORS[key] }}
+                            />
+                        ))}
+                        <button type="button" role="radio" aria-checked={color == null} onClick={() => onChange({ color: "" })} className="rounded px-1 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+                            none
+                        </button>
+                    </div>
+                </div>
+            )}
             {open && <ul className="ml-3 space-y-0.5 border-l border-zinc-200 pl-1 dark:border-zinc-800">{children}</ul>}
         </li>
     );
@@ -270,9 +344,10 @@ interface RowProps {
     onUpdate: (tokenId: string, request: UpdateTokenRequest) => void;
     onPicture: PictureChange;
     onRemove: (tokenId: string) => void;
+    onHover?: (tokenIds: string[]) => void;
 }
 
-function Row({ campaignId, kind, name, detail, token, alike = [], member, sheet, onToggle, badge, isGm, isOwn, selected, placeable, onPick, onPlace, onUpdate, onPicture, onRemove }: RowProps) {
+function Row({ campaignId, kind, name, detail, token, alike = [], member, sheet, onToggle, badge, isGm, isOwn, selected, placeable, onPick, onPlace, onUpdate, onPicture, onRemove, onHover }: RowProps) {
     const { conditions: onSheet } = member ?? {};
     const conditions = onSheet ? onSheet.rows.map(row => conditionText(onSheet, row)) : token?.conditions ?? [];
     return (
@@ -286,6 +361,8 @@ function Row({ campaignId, kind, name, detail, token, alike = [], member, sheet,
                     }
                 }}
                 onClick={() => token ? onPick(token.id) : onToggle?.()}
+                onMouseEnter={() => token && onHover?.([token.id])}
+                onMouseLeave={() => token && onHover?.([])}
                 className={`flex items-center gap-2 rounded px-2 py-1.5 text-sm
                     ${token || onToggle ? "cursor-pointer" : ""} ${placeable ? "cursor-grab" : ""}
                     ${selected ? "bg-indigo-50 ring-1 ring-indigo-300 dark:bg-indigo-950/50 dark:ring-indigo-800" : "hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}
@@ -356,6 +433,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
     const [name, setName] = useState("");
     const [count, setCount] = useState("1");
     const [maxHp, setMaxHp] = useState("");
+    const [playerName, setPlayerName] = useState("");
     const [hidden, setHidden] = useState(false);
     const [size, setSize] = useState<CreatureSize>("MEDIUM");
     const [error, setError] = useState("");
@@ -380,7 +458,12 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
     async function submit(event: React.FormEvent) {
         event.preventDefault();
         setBusy(true);
-        const problem = await onAdd(name, Number(count) || 1, maxHp.trim() === "" ? null : Number(maxHp), hidden, size);
+        const hp = maxHp.trim();
+        const dice = /d/i.test(hp);
+        const problem = await onAdd({
+            name, count: Number(count) || 1, maxHp: hp === "" || dice ? null : Number(hp), hpDice: dice ? hp : null,
+            playerName: playerName.trim() || null, hidden, size
+        });
         setBusy(false);
         if (problem) {
             setError(problem);
@@ -396,8 +479,17 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
                 <input value={name} onChange={e => setName(e.target.value)} placeholder="Goblin" maxLength={95} aria-label="Enemy name" className={`${input} w-full`} autoFocus />
                 <div className="flex items-center gap-1 text-xs text-zinc-500">
                     ×<input value={count} onChange={e => setCount(e.target.value)} inputMode="numeric" aria-label="How many (up to 50)" title="Up to 50; more than one makes a group" className={`${input} w-10`} />
-                    HP<input value={maxHp} onChange={e => setMaxHp(e.target.value)} inputMode="numeric" placeholder="max" aria-label="Max HP" className={`${input} w-14`} />
+                    HP<input value={maxHp} onChange={e => setMaxHp(e.target.value)} placeholder="7 or 2d6" aria-label="Max HP, or dice to roll for each" title="A number, or dice like 2d6 rolled for each" className={`${input} w-16`} />
                 </div>
+                <input
+                    value={playerName}
+                    onChange={e => setPlayerName(e.target.value)}
+                    placeholder="Players see (optional)"
+                    maxLength={95}
+                    aria-label="Name players see"
+                    title="Players see this name, numbered, in place of yours"
+                    className={`${input} w-full`}
+                />
                 <div className="flex items-center gap-2 text-xs text-zinc-500">
                     <label className="flex items-center gap-1">
                         Size <CreatureSizeSelect value={size} onChange={setSize} className={input} />
@@ -425,12 +517,14 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
  * of them and for a player their own, also without a token. Collapses to a thin strip.
  */
 export default function TablePanel(props: Props) {
-    const { campaignId, characters, party, playing, onPlay, sheetLink, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onPicture, onRemove, onGroupChange, onUngroup, onSelectMany } = props;
+    const { campaignId, characters, party, playing, onPlay, sheetLink, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onPicture, onRemove, onGroupChange, onUngroup, onSelectMany, onRemoveMany, onHover } = props;
     /** The character without a token whose controls are open. */
     const [openId, setOpenId] = useState<string | null>(null);
     const rests = useMemo(() => partyRests(party), [party]);
     const [restLabel, setRestLabel] = useState<string | null>(null);
     const rest = isGm ? rests.find(({ label }) => label === restLabel) : undefined;
+    const [search, setSearch] = useState("");
+    const [sort, setSort] = useState<EnemySort>(() => stored<EnemySort>(SORT_KEY, "number", ENEMY_SORTS.map(([value]) => value)));
 
     if (collapsed) {
         return (
@@ -461,7 +555,10 @@ export default function TablePanel(props: Props) {
     const extraNpcTokens = onMap.filter(t => t.kind === "NPC" && t.npcId != null && !npcIds.has(t.npcId));
     const canPlace = isGm && tokens != null;
     const npcDetail = (npc: NpcResponse) => [npc.title, npc.locationName].filter(Boolean).join(" · ") || null;
-    const shared = { campaignId, isGm, onPick, onPlace, onUpdate, onPicture, onRemove };
+    const shared = { campaignId, isGm, onPick, onPlace, onUpdate, onPicture, onRemove, onHover };
+    const fallen = enemies.filter(token => token.health === "DOWN");
+    const sortedEnemies = sortEnemies(enemies, sort);
+    const found = search.trim() ? sortedEnemies.filter(token => matchesSearch(token, search)) : null;
 
     return (
         <aside
@@ -567,7 +664,52 @@ export default function TablePanel(props: Props) {
                     ) : enemies.length === 0 && !isGm ? (
                         <Empty>No enemies in sight.</Empty>
                     ) : null}
-                    {enemyEntries(enemies).map(entry => entry.kind === "token" ? (
+                    {enemies.length > 1 && (
+                        <li className="flex items-center gap-1 px-2 pb-1">
+                            <label className="flex min-w-0 flex-1 items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 dark:border-zinc-700 dark:bg-zinc-900">
+                                <Search size={12} className="shrink-0 text-zinc-400" aria-hidden />
+                                <input
+                                    value={search}
+                                    onChange={event => setSearch(event.target.value)}
+                                    onKeyDown={event => event.key === "Escape" && setSearch("")}
+                                    placeholder="Find (name, E12, bloodied)"
+                                    aria-label="Find an enemy"
+                                    className="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-zinc-900 outline-none dark:text-zinc-100"
+                                />
+                            </label>
+                            <select
+                                value={sort}
+                                onChange={event => {
+                                    const value = event.target.value as EnemySort;
+                                    setSort(value);
+                                    localStorage.setItem(SORT_KEY, value);
+                                }}
+                                aria-label="Sort enemies"
+                                className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            >
+                                {ENEMY_SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                        </li>
+                    )}
+                    {isGm && fallen.length > 0 && !found && (
+                        <li className="px-2 pb-1">
+                            <button
+                                type="button"
+                                onClick={() => onRemoveMany(fallen.map(token => token.id))}
+                                onMouseEnter={() => onHover(fallen.map(token => token.id))}
+                                onMouseLeave={() => onHover([])}
+                                title="Take every enemy at 0 HP off the map (Ctrl+Z puts them back)"
+                                className="flex items-center gap-1 rounded border border-zinc-300 px-1.5 py-0.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                            >
+                                <Trash2 size={12} /> Clear the fallen ({fallen.length})
+                            </button>
+                        </li>
+                    )}
+                    {found && found.length === 0 && <Empty>No enemy matches.</Empty>}
+                    {found?.map(token => (
+                        <Row key={token.id} {...shared} kind="ENEMY" name={token.name} token={token} alike={enemiesLike(token, enemies)} isOwn={false} selected={selected.has(token.id)} />
+                    ))}
+                    {!found && enemyEntries(sortedEnemies).map(entry => entry.kind === "token" ? (
                         <Row key={entry.token.id} {...shared} kind="ENEMY" name={entry.token.name} token={entry.token} alike={enemiesLike(entry.token, enemies)} isOwn={false} selected={selected.has(entry.token.id)} />
                     ) : (
                         <EnemyGroup
@@ -579,6 +721,7 @@ export default function TablePanel(props: Props) {
                             onSelect={() => onSelectMany(entry.tokens.map(token => token.id))}
                             onChange={request => onGroupChange(entry.id, request)}
                             onUngroup={() => onUngroup(entry.id)}
+                            onHover={onHover}
                         >
                             {entry.tokens.map(token => (
                                 <Row key={token.id} {...shared} kind="ENEMY" name={token.name} token={token} alike={entry.tokens.filter(other => other.id !== token.id)} isOwn={false} selected={selected.has(token.id)} />

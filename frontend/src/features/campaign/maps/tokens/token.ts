@@ -39,6 +39,10 @@ export interface MapTokenResponse {
     /** GM only: the enemy group it is in; null when none. */
     groupId: string | null;
     groupName: string | null;
+    /** Everyone: the group's colour on the map, or null. */
+    groupColor: GroupColor | null;
+    /** GM only: the name players see, when it isn't this one. */
+    playerName: string | null;
     version: number;
 }
 
@@ -64,6 +68,10 @@ export interface AddTokensRequest {
     hidden?: boolean;
     /** Enemies; characters and NPCs bring their own. */
     creatureSize?: CreatureSize;
+    /** Enemies: max HP rolled for each, like "2d8+2". */
+    hpDice?: string;
+    /** Enemies: the name players see, numbered like the name. */
+    playerName?: string;
 }
 
 /** When the names under the tokens show; each person picks. */
@@ -74,6 +82,29 @@ export interface UpdateTokenGroupRequest {
     /** For every token in the group. */
     hidden?: boolean;
     locked?: boolean;
+    /** "" for none. */
+    color?: GroupColor | "";
+    /** "Shadow" makes Darkling 3 "Shadow 3" for players; "" shows them the GM's names. */
+    playerName?: string;
+}
+
+/** Colours a group can be marked with, as the server names them. */
+export const GROUP_COLORS = {
+    amber: "#f59e0b", cyan: "#06b6d4", lime: "#84cc16", violet: "#8b5cf6",
+    pink: "#ec4899", orange: "#f97316", teal: "#14b8a6", blue: "#3b82f6"
+} as const;
+
+export type GroupColor = keyof typeof GROUP_COLORS;
+
+/** The GM's change to many tokens at once. */
+export interface BulkTokenRequest {
+    tokenIds: string[];
+    damage?: number;
+    heal?: number;
+    /** Those who saved: half the damage. */
+    halfIds?: string[];
+    addConditions?: string[];
+    removeConditions?: string[];
 }
 
 export interface TokenMove {
@@ -97,6 +128,8 @@ export interface UpdateTokenRequest {
     conditions?: string[];
     initiative?: number;
     clearInitiative?: boolean;
+    /** Enemies: the name players see; "" shows them the GM's. */
+    playerName?: string;
 }
 
 /** Suggestions only: any name can be typed, so nothing is tied to one game system. */

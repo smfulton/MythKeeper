@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import { TOKEN_COLORS, type MapTokenResponse, type PlateMode, type TokenMove } from "../../../maps/tokens/token";
+import { GROUP_COLORS, TOKEN_COLORS, type MapTokenResponse, type PlateMode, type TokenMove } from "../../../maps/tokens/token";
 import type { MapGrid } from "../../../maps/types/map";
 import { sizeLabel } from "../../../types/creatureSize";
 import { gridSquares, snapCentre } from "../../utils/grid";
@@ -24,8 +24,10 @@ interface Props {
     pulse: { id: string; key: number } | null;
     /** Sets the tokens' size, and where they land when it snaps. */
     grid: MapGrid | null;
-    /** The token whose turn it is. */
-    actingId: string | null;
+    /** Those whose turn it is: a token, or a group acting together. */
+    acting: Set<string>;
+    /** Tokens to point out: those of the panel row under the mouse. */
+    highlighted: Set<string>;
     /** When names show under the tokens. */
     plates: PlateMode;
 }
@@ -69,7 +71,7 @@ function describe(token: MapTokenResponse): string {
  * tokens move together); a press without a drag selects (Shift adds to the selection). The new
  * place shows at once and is saved on drop.
  */
-export default function TokenLayer({ campaignId, tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, actingId, plates }: Props) {
+export default function TokenLayer({ campaignId, tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, acting, highlighted, plates }: Props) {
     const drag = useRef<{ startX: number; startY: number; ids: string[]; moved: boolean; additive: boolean; tokenId: string } | null>(null);
     const [offset, setOffset] = useState<{ ids: Set<string>; dx: number; dy: number } | null>(null);
 
@@ -152,7 +154,9 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
                 const top = token.y * height + (moving ? offset!.dy : 0);
                 const colors = TOKEN_COLORS[token.kind];
                 const isSelected = selected.has(token.id);
-                const isActing = token.id === actingId;
+                const isActing = acting.has(token.id);
+                const groupColor = token.groupColor ? GROUP_COLORS[token.groupColor] : null;
+                const isHighlighted = highlighted.has(token.id);
                 const down = token.health === "DOWN";
                 const movable = canMove(token);
 
@@ -182,8 +186,10 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
                             border: `${Math.max(2, diameter * 0.07)}px ${token.hidden ? "dashed" : "solid"} ${
                                 token.health === "BLOODIED" ? "#7f1d1d" : colors.ring}`,
                             opacity: token.hidden ? 0.55 : 1,
-                            outline: isSelected ? `${Math.max(2, 3 / scale)}px solid #a5b4fc` : undefined,
-                            outlineOffset: Math.max(1, 2 / scale),
+                            outline: isSelected || isHighlighted ? `${Math.max(2, 3 / scale)}px solid ${isHighlighted ? "#fde047" : "#a5b4fc"}` : undefined,
+                            // A group's colour: a ring outside the border, like a painted base.
+                            boxShadow: groupColor ? `0 0 0 ${Math.max(2, diameter * 0.09)}px ${groupColor}` : undefined,
+                            outlineOffset: Math.max(1, 2 / scale) + (groupColor ? Math.max(2, diameter * 0.09) : 0),
                             touchAction: "none"
                         }}
                     >
