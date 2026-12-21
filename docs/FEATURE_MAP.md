@@ -785,7 +785,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | 7.1 | ✅ **Scheduling** | Next session date and time (time zones), availability polls, RSVP, calendar export (`.ics`), shown on the dashboard. See the details below |
 | 7.2 | ✅ **Notifications** | In-app notification list and optional email: session reminders, schedule changes, new handouts, mentions in chat, "your turn", new members. See the details below |
 | 7.3 | ✅ **Party loot & inventory** | Shared treasure and items, who carries what, split coins. See the details below |
-| 7.4 | **XP & milestones** | Award XP or milestone levels to the party or one player, with history |
+| 7.4 | ✅ **XP & milestones** | Award XP or milestone levels to the party or one player, with history. See the details below |
 | 7.5 | **Player journals** | Each player's own notes between sessions: private, or shared with the table |
 | 7.6 | **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template |
 | 7.7 | **"Since last session"** | A feed of what changed (new quests, NPCs met, loot) to read before playing |
@@ -874,6 +874,22 @@ Built on `feature/party-loot`. The Party Loot panel on the campaign page, and th
 - **Tests:** over HTTP, who may do what, every way to a treasure, splits that add up, deleting and leaving, limits; with two connections at once, taking, spending, splitting and giving to a character that is being deleted;
   on the page, the share, the places offered and the money texts.
 
+### 7.4 XP and milestones: details
+
+Built on `feature/xp-milestones`. The Advancement panel on the campaign page, under Party Loot.
+
+- **XP or milestones:** a GM chooses per campaign; milestones is the default. With milestones only levels are awarded and XP isn't shown; with XP both are.
+- **Awards:** a GM picks characters (it starts with those someone plays, or all while nobody plays any), XP or levels, how much and, if they like, why. XP goes to each, or is split evenly and what doesn't divide is dropped; the form shows it first.
+  At most 10 levels at once and level 30 at most; if one character would go over, nobody gets it.
+- **XP doesn't level up by itself:** systems differ. For 5th Edition sheets the panel says how much the next level needs, or that it is reached; the GM then awards the level.
+- **History:** every member sees each award, who gave it, when, and who got how much (the newest 200). A deleted character's name stays in it. Award texts are also said in the live chat.
+- **Taking back:** a GM can take an award back from the characters still there, and it leaves the history. If a character no longer has that much (the GM lowered the level by hand), it is refused.
+- **At the same time:** an award locks the GM's membership, then its characters in id order; taking back locks the award first. Character edits lock only the character.
+- **Up to date:** CHARACTERS_CHANGED; the panel and the characters load again. The character's own response now has `xp`.
+- **Not part of it:** a notification for an award, per-player journals of it, awards at the live table, and XP tables for other systems (with their presets, 5.7).
+- **Data (V34):** `campaign.advancement`, `player_character.xp`, `advancement_award`, `advancement_share`.
+- **Tests:** over HTTP, who may do what, milestones, each and split XP, taking back with a deleted character and a refused one, limits; on the page, the split, preview and history texts.
+
 ## Phase 8: Accounts & community
 
 | # | Feature | Notes |
@@ -959,7 +975,7 @@ Built on `feature/party-loot`. The Party Loot panel on the campaign page, and th
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
-    **7.3 party loot**, on `feature/party-loot`. Next: **7.4 XP and milestones**, then the rest of Phase 7.
+    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`. Next: **7.5 player journals**, then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features

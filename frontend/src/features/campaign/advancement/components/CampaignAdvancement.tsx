@@ -162,15 +162,17 @@ interface FormProps {
     onSubmit: (kind: AwardKind, amount: number, split: boolean, reason: string, characterIds: string[]) => Promise<boolean>;
 }
 
-/** Starts with the characters someone plays. */
+/** Starts with the characters someone plays, or all of them while nobody plays any. */
 function AwardForm({ data, busy, onClose, onSubmit }: FormProps) {
     const xpMode = data.mode === "XP";
     const [kind, setKind] = useState<AwardKind>(xpMode ? "XP" : "LEVEL");
     const [amount, setAmount] = useState(xpMode ? "" : "1");
     const [split, setSplit] = useState(false);
     const [reason, setReason] = useState("");
-    const [chosen, setChosen] = useState<string[]>(
-        () => data.characters.filter(character => character.playedBy !== null).map(character => character.id));
+    const [chosen, setChosen] = useState<string[]>(() => {
+        const played = data.characters.filter(character => character.playedBy !== null);
+        return (played.length > 0 ? played : data.characters).map(character => character.id);
+    });
 
     const who = data.characters.filter(character => chosen.includes(character.id));
     const value = wholeNumber(amount);

@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-19 · branch `feature/party-loot`_
+_Last reviewed: 2026-12-20 · branch `feature/xp-milestones`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -37,12 +37,13 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Safety tools (lines and veils everyone reads and may add to; an X-card on the live page that tells the GMs only "someone tapped it") | ✅ Working (the live page's **X** and shield buttons and the campaign's Lines and veils panel) |
 | Schedule (planned sessions in each reader's own time zone, who is coming, polls for a date, a calendar file) | ✅ Working (the campaign's Schedule panel, and Next Sessions on the dashboard) |
 | Party loot (a shared stash, what each character carries of it, money in the campaign's own kinds, splitting it, treasure the GMs prepare in secret, a log) | ✅ Working (the campaign's Party Loot panel, and the gem button at the live table) |
+| XP and milestones (each campaign advances by XP or by milestones; GMs award XP, each or split, or levels, with a reason; everyone sees the history; an award can be taken back) | ✅ Working (the campaign's Advancement panel) |
 | Notifications (session reminders, schedule changes, handouts, mentions, your turn, new members; each person chooses which, and by email if the server has a mail server and they confirmed their address) | ✅ Working (the bell on every page, and Settings). Email was only tried with a fake mail server |
 | Creature sizes (Tiny to Gargantuan on characters, NPCs and enemies; their tokens start with it; the GM resizes a token and puts it back) | ✅ Working |
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 639 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 215 frontend unit tests (Vitest) for the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 645 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 220 frontend unit tests (Vitest) for XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -73,6 +74,7 @@ com.seanfulton.MythKeeper
 │   └── handout/     Handouts and who was shown them
 │   └── safety/      Lines, veils and the X-card (who did it is never passed in, stored or logged)
 │   ├── loot/        The party's stash, what characters carry of it, currencies, prepared treasures and the log
+│   ├── advancement/ XP, milestone levels and the history of awards
 │   └── schedule/    Planned sessions, answers, polls for a date and the .ics file
 └── common/      SecurityConfig, CorsConfig, HealthController, exceptions + GlobalExceptionHandler
     └── mail/        Mailer: plain-text email over SMTP; off until configured
@@ -121,6 +123,8 @@ the action rules:
 | Change the stash, split its money | ✅ | ✅ | ✅ |
 | Take from or add to what a character carries | ✅ any | ✅ any | ✅ own only; may give to any character someone plays |
 | Name currencies; prepare, see and give out treasure; GM notes on items | ✅ | ✅ | ❌ (a treasure and what is in it read as 404) |
+| See every character's level and XP, and the awards | ✅ | ✅ | ✅ |
+| Choose XP or milestones; award XP or levels; take an award back | ✅ | ✅ | ❌ |
 | Edit a character or its sheet | ✅ any | ✅ any | ✅ own only |
 | See a character's whole sheet | ✅ any | ✅ any | ✅ own and unclaimed ones; of others only the profile and the fields the template marks public |
 | See hit points in numbers on a character's token, and its line in the party view | ✅ any | ✅ any | ✅ own only; of others "bloodied" or "down", and conditions the sheet makes public, on visible tokens of the shown map |
@@ -300,6 +304,10 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST, PUT, DELETE | `/campaigns/{id}/loot/currencies[/{cid}]` | OWNER/DM; `{name}`. At most 10; deleting one that somebody has → 409 |
 | POST, PUT, DELETE | `/campaigns/{id}/loot/treasures[/{tid}]` | OWNER/DM; `{name}`. At most 50; deleting one deletes what is in it |
 | POST | `/campaigns/{id}/loot/treasures/{tid}/give-out` | OWNER/DM. All of it goes to the stash and the treasure is gone. Empty → 409 |
+| GET | `/campaigns/{id}/advancement` | Member. `{mode: XP|MILESTONES, gm, characters: [{id, name, playedBy, mine, level, xp, nextLevelAt}], awards: [{id, kind: XP|LEVEL, reason, by, at, shares: [{characterId, name, amount}]}]}`. `nextLevelAt` only for 5th Edition sheets; `characterId` null once deleted. Awards: the newest 200. **Every request below answers with this, 200** |
+| PUT | `/campaigns/{id}/advancement/mode` | OWNER/DM; `{mode}` |
+| POST | `/campaigns/{id}/advancement/awards` | OWNER/DM; `{kind, amount, split, reason?, characters: [{characterId}]}`. XP only in XP mode, and only XP splits (what doesn't divide is dropped) → else 400; at most 10 levels at once; over level 30 → 409, and nobody gets it |
+| DELETE | `/campaigns/{id}/advancement/awards/{aid}` | OWNER/DM. Takes it back from the characters still there and forgets it. Would go below level 1 or 0 XP → 409 |
 | POST | `/campaigns/{id}/live/x-card` | Any member → **204**, always the same; no session running → 409. Sends X_CARD to the GMs. No rate limit on purpose |
 | DELETE | `/campaigns/{id}/live/x-card/{tapId}` | OWNER/DM → **204**: seen, not shown again on the next load. A newer tap stays |
 | GET | `/campaigns/{id}/live` | Member. `{session, messages, xCardTap}` (`xCardTap`: the last X-card tap no GM has closed; always null for players): the running live session (or null) and the latest 200 messages **this user may read**, oldest first |
@@ -394,6 +402,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 | V29 | `handout`, `handout_reader` | handout: public_id, campaign_id, title, body, image_id ⚷ (public, new with every picture), image_key, image_type, image_bytes, shown_to_all_at (set while everyone has it), created_at. handout_reader: a chosen player, shown_at; cascades with the handout and with the campaign membership |
 | V30 | `safety_topic`, `live_session` | safety_topic: public_id, campaign_id, kind (LINE / VEIL), text; one of each kind and text. Deliberately no author and no time. + live_session.x_card_tap: a random id for the last tap of the X-card that no GM closed yet |
 | V33 | `party_loot`, `loot_currency`, `loot_treasure`, `loot_item`, `loot_money`, `loot_log` | party_loot: one row per campaign, locked by every change. loot_currency and loot_treasure: public_id, campaign_id, name. loot_item (public_id, name, quantity, notes, gm_notes) and loot_money (currency_id, amount; one row per currency and holder): character_id or treasure_id, or neither for the stash. loot_log: finished text, created_at; the newest 100 per campaign |
+| V34 | `advancement_award`, `advancement_share`; `campaign.advancement`, `player_character.xp` | advancement: XP or MILESTONES (the default). xp: never below 0. advancement_award: public_id, campaign_id, kind, reason, awarded_by (the name then), created_at. advancement_share: award_id, character_id (set null when deleted), character_name, amount |
 | V32 | `notification`, `notification_preference`, `email_code`, `app_user`, `scheduled_session` | notification: public_id, campaign_id and user_id (cascades with the membership), kind, created_at, read_at, what it points at (all cascade; no text, except title and start of a cancelled session), email_due_at, emailed_at, email_attempts. notification_preference: only what differs from the default. email_code: hash, expiry, tries and how many were sent. + app_user.time_zone, email_confirmed_at; scheduled_session.remind_at (NULL = done) |
 | V31 | `scheduled_session`, `scheduled_session_answer`, `schedule_poll`, `schedule_poll_option`, `schedule_poll_vote` | scheduled_session: public_id, campaign_id, title, starts_at and ends_at (TIMESTAMPTZ), place, notes, revision (for the calendar file). schedule_poll: the same with duration_minutes, and its dates in schedule_poll_option. Answers and votes: YES / MAYBE / NO, one per member; they cascade with the campaign membership |
 | V21 | `player_character`, `npc`, `map_token` | + creature_size on each (MEDIUM); map_token.size is now DOUBLE PRECISION and must fit the name (Tiny 0.5, Gargantuan 4 to 6); map_token.normal_size (enemies only). Old tokens kept their squares: 1 Medium, 2 Large, 3 Huge, 4 to 6 Gargantuan |
