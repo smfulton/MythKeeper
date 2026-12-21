@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-20 · branch `feature/session-zero`_
+_Last reviewed: 2026-12-20 · branch `feature/password-reset`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -28,6 +28,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | My Characters page (`/characters`, across all my campaigns, edit/delete in place) | ✅ Working |
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
+| Forgot password: a single-use link by email (30 minutes) sets a new one and signs out every device; the same answer whether or not the address has an account | ✅ Working ("Forgot your password?" on the login page; needs email set up) |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
 | What's new since the last session (new and changed sessions, quests, NPCs, places; handouts given; loot; awards; others' shared journal entries) | ✅ Working (under the search on the campaign page) |
 | Export a campaign as a JSON file and import it as a new campaign; print or save as PDF the session log, quests, NPCs and places | ✅ Working (Export and Print on the campaign page, Import on the campaigns page) |
@@ -48,7 +49,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 667 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, what's new since the last session, campaign export and import, session zero, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 237 frontend unit tests (Vitest) for session zero, campaign files and printing, what's new, campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 671 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, what's new since the last session, campaign export and import, session zero, password reset, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 239 frontend unit tests (Vitest) for reset links, session zero, campaign files and printing, what's new, campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -200,6 +201,8 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | POST | `/auth/register` | `{username, email, password(≥8), displayName}` → **201** `UserResponse` |
 | POST | `/auth/login` | `{username, password}` → `{token, user, expiresIn}`. The access token lasts 15 minutes; a 30-day refresh token comes as the httpOnly `mk_refresh` cookie (path `/api/v1`) |
 | POST | `/auth/refresh` | Uses the cookie → a new `{token, user, expiresIn}`, and rotates the cookie. 401 when the sign-in has expired or was revoked. Reusing a rotated token after 30 s signs that sign-in out (theft); within 30 s it just returns a token (two tabs) |
+| POST | `/auth/password-reset` | `{email}` → **202** whether or not the address (any case) has an account; the link is emailed afterwards, at most one a minute and five a day per account. 409 when this server doesn't send email |
+| POST | `/auth/password-reset/confirm` | `{token, newPassword(≥8)}` → **204**: the link's token works once, for 30 minutes. Signs out every device and confirms the email address. 400 when the link no longer works |
 | POST | `/auth/logout` | Revokes the cookie's sign-in and clears the cookie → **204** |
 | GET | `/users/me` | Current user |
 | PUT | `/users/me` | `{displayName, timeZone?}` → the updated user. `timeZone`: an IANA name for times in emails; left out stays, `""` clears. The username can't be changed |

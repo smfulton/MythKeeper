@@ -12,6 +12,7 @@ export default function Login() {
 
     const navigate = useNavigate();
     const { state } = useLocation();
+    const notice = (state as { notice?: string } | null)?.notice;
 
 
     const [username, setUsername] =
@@ -80,6 +81,12 @@ export default function Login() {
             "
         >
 
+            {notice && !error && (
+                <p role="status" className="rounded-lg bg-emerald-50 p-3 text-center text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    {notice}
+                </p>
+            )}
+
             <Input
                 placeholder="Username"
                 value={username}
@@ -97,6 +104,12 @@ export default function Login() {
                 }
             />
 
+
+            <div className="-mt-2 text-right text-sm">
+                <Link to="/forgot-password" className="text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                    Forgot your password?
+                </Link>
+            </div>
 
             <button
                 type="submit"

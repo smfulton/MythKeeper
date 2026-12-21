@@ -959,7 +959,7 @@ Built on `feature/session-zero`. The Session zero panel above the lines and veil
 
 | # | Feature | Notes |
 |---|---|---|
-| 8.1 | **Password reset by email** | Needs an email service (X.12). Signed, short-lived reset links |
+| 8.1 | ✅ **Password reset by email** | Needs an email service (X.12). Signed, short-lived reset links. See the details below |
 | 8.2 | 🟡 **Email verification & change email** | Verify on sign-up and on change; required before sending invites by email. Done in 7.2: confirming the address with a code, before the first notification email |
 | 8.3 | 🟡 **Sign out everywhere & sessions** | A password change now signs out other devices (X.7). Still to do: a list of signed-in devices and a "sign out everywhere" button |
 | 8.4 | **Sign in with Google / Discord** | OAuth on top of username and password |
@@ -969,6 +969,18 @@ Built on `feature/session-zero`. The Session zero panel above the lines and veil
 | 8.8 | **Invite by email or link** | Besides codes; a join link that works after sign-up |
 | 8.9 | **Onboarding** | A first-run guide: create or join a campaign, make a character, try `/roll` |
 | 8.10 | 💡 Looking for group | Public campaign listings players can apply to |
+
+### 8.1 Password reset: details
+
+Built on `feature/password-reset`. "Forgot your password?" on the login page.
+
+- **Asking:** the person types their email address. The answer is always "if it belongs to an account, a link is on its way", and the email is sent afterwards on the notification queue, so neither the answer nor its timing tells whether an address has an account. Addresses match in any case.
+- **The link:** `/reset-password#token=…`, random, 32 bytes. Only its SHA-256 hash is stored. It works once, for 30 minutes, and a newer link replaces it. In the fragment, the token never reaches a server log; the page takes it out of the address bar.
+- **Limits:** at most one link a minute and five a day per account, silently, so nobody's inbox can be filled from here. Disabled accounts get none.
+- **Setting the password:** at least 8 characters, typed twice. Every device is signed out, this one too, and the address counts as confirmed (the link reached it).
+- **Without email:** a server with no mail set up says so on the page; passwords can then only be changed while signed in.
+- **Not part of it:** resetting by username, security questions, and a general rate limit per IP address (X.15).
+- **Tests:** over HTTP, a link that works once and signs out everywhere, unknown addresses, replaced and expired links, the daily limit, and no email; on the page, reading the link and checking the new password.
 
 ## Phase X: Platform (ongoing)
 
@@ -1041,8 +1053,9 @@ Built on `feature/session-zero`. The Session zero panel above the lines and veil
     **4.13 safety tools**, on `feature/safety-tools`.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
-    Phase 7 is done but for 7.10 campaign templates, an idea. Next: the launch list below (22), or 7.10 if wanted.
+    Phase 7 is done but for 7.10 campaign templates, an idea.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
+    Done: ✅ **8.1 password reset**, on `feature/password-reset`. X.14 deployment waits for a choice of host and domain.
 
 ## Conventions for new features
 

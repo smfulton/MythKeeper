@@ -7,12 +7,16 @@ import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.auth.dto.PasswordResetRequests.ForgotPasswordRequest;
+import com.seanfulton.MythKeeper.auth.dto.PasswordResetRequests.ResetPasswordRequest;
 import com.seanfulton.MythKeeper.auth.dto.AuthResponse;
 import com.seanfulton.MythKeeper.auth.dto.LoginRequest;
 import com.seanfulton.MythKeeper.auth.dto.RegisterRequest;
 import com.seanfulton.MythKeeper.auth.security.RefreshCookies;
+import com.seanfulton.MythKeeper.auth.service.PasswordResetService;
 import com.seanfulton.MythKeeper.auth.service.AuthService;
 import com.seanfulton.MythKeeper.auth.service.AuthService.SignedIn;
 import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
@@ -36,10 +40,14 @@ public class AuthController {
 
     private final RefreshTokenService refreshTokens;
 
-    public AuthController(AuthService authService, RefreshCookies cookies, RefreshTokenService refreshTokens) {
+    private final PasswordResetService passwordReset;
+
+    public AuthController(AuthService authService, RefreshCookies cookies, RefreshTokenService refreshTokens,
+            PasswordResetService passwordReset) {
         this.authService = authService;
         this.cookies = cookies;
         this.refreshTokens = refreshTokens;
+        this.passwordReset = passwordReset;
     }
 
     @PostMapping("/register")
@@ -66,6 +74,22 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookies.clear().toString())
                 .build();
+    }
+
+    @Operation(summary = "Forgot my password: emails a link to set a new one to the account with this address, if there is one. "
+            + "The answer (202) is the same either way; 409 when this server doesn't send email")
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void requestPasswordReset(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordReset.requestLink(request.email());
+    }
+
+    @Operation(summary = "Set a new password with the token from the emailed link (once, within 30 minutes). "
+            + "Signs out every device; 400 when the link no longer works")
+    @PostMapping("/password-reset/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordReset.reset(request.token(), request.newPassword());
     }
 
     private ResponseEntity<AuthResponse> respond(SignedIn signedIn) {

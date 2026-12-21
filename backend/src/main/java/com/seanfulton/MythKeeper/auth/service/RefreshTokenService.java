@@ -114,6 +114,12 @@ public class RefreshTokenService {
                 .ifPresent(token -> repository.revokeFamily(token.getFamilyId(), clock.instant()));
     }
 
+    /** Signs the user out everywhere. */
+    @Transactional
+    public void revokeAll(User user) {
+        repository.revokeAllForUser(user, null, clock.instant());
+    }
+
     /** Signs the user out everywhere else, keeping the sign-in this token (if any) belongs to. */
     @Transactional
     public void revokeOthers(User user, String currentRaw) {
