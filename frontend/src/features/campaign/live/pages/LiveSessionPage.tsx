@@ -20,6 +20,7 @@ import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startComb
 import { getNpcs } from "../../npcs/services/npcApi";
 import type { NpcResponse } from "../../npcs/types/npc";
 import { setCharacterPicture, setEnemyPicture, setNpcPicture } from "../../pictures/pictureApi";
+import TableLoot from "../../loot/components/TableLoot";
 import TableSafety from "../../safety/components/TableSafety";
 import XCardNotice from "../../safety/components/XCardNotice";
 import { getCampaign } from "../../services/campaignService";
@@ -148,6 +149,7 @@ export default function LiveSessionPage() {
     const [handoutsVersion, setHandoutsVersion] = useState(0);
     const [openHandout, setOpenHandout] = useState<string | null>(null);
     const [safetyVersion, setSafetyVersion] = useState(0);
+    const [lootVersion, setLootVersion] = useState(0);
     /** GMs: a tap of the X-card that they haven't closed yet. */
     const [xCard, setXCard] = useState<string | null>(null);
 
@@ -332,6 +334,11 @@ export default function LiveSessionPage() {
             }
         } else if (event.type === "SAFETY_CHANGED") {
             setSafetyVersion(version => version + 1);
+        } else if (event.type === "LOOT_CHANGED") {
+            // What only GMs may notice comes on the personal queue, which carries every campaign.
+            if (event.campaignId === campaignId) {
+                setLootVersion(version => version + 1);
+            }
         } else if (event.type === "SCHEDULE_CHANGED") {
             // The schedule is on the campaign page only.
             return;
@@ -871,6 +878,10 @@ export default function LiveSessionPage() {
         />
     );
 
+    const loot = (
+        <TableLoot campaignId={campaignId} canManage={isGm} version={`${lootVersion}-${characterReload}-${reloadKey}`} className={toolButton} />
+    );
+
     const safety = (
         <TableSafety campaignId={campaignId} canManage={isGm} version={safetyVersion + reloadKey} live={!!session} className={toolButton} />
     );
@@ -889,7 +900,7 @@ export default function LiveSessionPage() {
                     <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-zinc-500" role="status">
                         <span className={`h-2 w-2 rounded-full ${status.dot}`} /> {status.label}
                     </p>
-                    <div className="mt-4 flex justify-center gap-2">{safety}{handouts}</div>
+                    <div className="mt-4 flex justify-center gap-2">{safety}{loot}{handouts}</div>
                 </section>
             </div>
         );
@@ -945,6 +956,7 @@ export default function LiveSessionPage() {
                         />
                     )}
                     {safety}
+                    {loot}
                     {handouts}
                     {viewedMap && (
                         <div className="flex gap-1">

@@ -784,7 +784,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 |---|---|---|
 | 7.1 | ✅ **Scheduling** | Next session date and time (time zones), availability polls, RSVP, calendar export (`.ics`), shown on the dashboard. See the details below |
 | 7.2 | ✅ **Notifications** | In-app notification list and optional email: session reminders, schedule changes, new handouts, mentions in chat, "your turn", new members. See the details below |
-| 7.3 | **Party loot & inventory** | Shared treasure and items, who carries what, split coins |
+| 7.3 | ✅ **Party loot & inventory** | Shared treasure and items, who carries what, split coins. See the details below |
 | 7.4 | **XP & milestones** | Award XP or milestone levels to the party or one player, with history |
 | 7.5 | **Player journals** | Each player's own notes between sessions: private, or shared with the table |
 | 7.6 | **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template |
@@ -850,6 +850,29 @@ Built on `feature/notifications`, with the email service (X.12). The bell at the
 - **Data (V32):** `notification`, `notification_preference`, `email_code`, `time_zone` and `email_confirmed_at` on `app_user`, `remind_at` on `scheduled_session`.
 - **Tests:** over HTTP with a clock that can be set and a fake mail server: who hears of what and who doesn't, every way above in which access ends, reminders when a session moves, and the email rules; on the page, the texts,
   links and what the live page counts as read.
+
+### 7.3 Party loot: details
+
+Built on `feature/party-loot`. The Party Loot panel on the campaign page, and the gem button at the live table.
+
+- **Three places:** the party's stash, what each character carries of the loot, and treasures the GMs prepare. Items have a number, notes everyone reads and notes for GMs only ("cursed").
+- **Any game system:** a campaign starts without money. GMs name the kinds it has (gold, credits; up to 10). There are no rates between them, so nothing is ever converted.
+- **Character sheets are separate.** A sheet's items and coins are the character's own business, seen only by their player and the GMs, and differ per template. The loot is what the table shares and everyone sees.
+  Nothing is copied or written from one to the other, and the page says so. Someone who wants a thing on their sheet writes it there and marks it as used up here.
+- **Who may do what:** every member sees the stash and what each character carries. Players add to, take from and change the stash and their own characters, and may give to any character someone plays.
+  Nobody but a GM takes from another's character, or gives to one that nobody plays (no player could get it back). GMs do everything.
+- **Treasures** don't exist for players: not found, not in the list, the log or the search, and a change in one sends an event to the GMs only. The limit on items counts them apart, as a shared one would tell how many there are.
+  Giving one out moves everything to the stash and tells the table what was found, never the treasure's name. Single things can be moved out of it, and back.
+- **At the same time:** every change locks the campaign's loot (`party_loot`) and then reads. Changes are differences and name who had the thing, so the second of two who take the same sword, or spend the same
+  coins, is refused (404 or 409) and sees how it is now.
+- **Splitting:** each currency on its own, the same whole number for everyone chosen, and what doesn't divide stays in the stash. The form shows it before it happens.
+- **Characters and members:** released, reassigned or left by their player, a character keeps what they carry. Deleting a character puts it back in the stash, also when that goes over a limit. Deleting the campaign deletes its loot.
+- **The log** holds the last 100 changes as text, as anyone may change the stash. A split and a found treasure are also said in the live chat.
+- **Up to date:** LOOT_CHANGED carries nothing; the page loads the loot again, also when the characters change.
+- **Not part of it:** values and weights, exchange rates, pictures, undo, a notification for found loot, and loot in the search. Unique items with a history are 3.6; 7.7 can use the log.
+- **Data (V33):** `party_loot`, `loot_currency`, `loot_treasure`, `loot_item`, `loot_money`, `loot_log`.
+- **Tests:** over HTTP, who may do what, every way to a treasure, splits that add up, deleting and leaving, limits; with two connections at once, taking, spending, splitting and giving to a character that is being deleted;
+  on the page, the share, the places offered and the money texts.
 
 ## Phase 8: Accounts & community
 
@@ -935,8 +958,8 @@ Built on `feature/notifications`, with the email service (X.12). The bell at the
 20. ✅ **4.14 chat log and recap**, on `feature/session-chat-log`, and **4.9 fog of war**, on `feature/fog-of-war`, and
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
-21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`.
-    Next: **7.3 party loot and inventory**, then the rest of Phase 7.
+21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
+    **7.3 party loot**, on `feature/party-loot`. Next: **7.4 XP and milestones**, then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features

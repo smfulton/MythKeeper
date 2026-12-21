@@ -17,6 +17,7 @@ import CampaignSessions from "../sessions/components/CampaignSessions";
 import CampaignNpcs from "../npcs/components/CampaignNpcs";
 import CampaignLocations from "../locations/components/CampaignLocations";
 import CampaignHandouts from "../handouts/components/CampaignHandouts";
+import CampaignLoot from "../loot/components/CampaignLoot";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
 import CampaignSchedule from "../schedule/components/CampaignSchedule";
@@ -210,7 +211,7 @@ export default function CampaignWorkspace() {
         }
 
         const confirmed = window.confirm(
-            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions, schedule, quests, NPCs and locations and cannot be undone.`
+            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions, schedule, loot, quests, NPCs and locations and cannot be undone.`
         );
 
         if (!confirmed) {
@@ -386,6 +387,11 @@ export default function CampaignWorkspace() {
                         canManage={canManage}
                         myUsername={user?.username ?? ""}
                         refreshKey={memberVersion}
+                    />
+                    <CampaignLoot
+                        campaignId={campaign.id}
+                        canManage={canManage}
+                        version={`${live.lootVersion}-${memberVersion}`}
                     />
                     <CampaignSessions
                         campaignId={campaign.id}

@@ -18,6 +18,7 @@ import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
  * only to the players who have it, or just lost it, and HANDOUTS_CHANGED to the GMs.
  * SAFETY_CHANGED carries nothing: the page loads the lines and veils again.
  * SCHEDULE_CHANGED carries nothing: the page loads the planned sessions and polls again.
+ * LOOT_CHANGED carries nothing: the page loads the loot again. It goes only to the GMs when nothing changed for the players.
  * X_CARD goes only to the GMs and carries a random id for this tap: nothing may say who tapped, or when.
  * PING, VIEW and MEASURE carry a signal (a point on a map, not stored).
  * Table events go to /topic/campaigns/{id}/live, everything else to each allowed user's /user/queue/live.
@@ -93,6 +94,8 @@ public record LiveEvent(
         SAFETY_CHANGED,
         /** A session was planned, changed or cancelled, a poll changed, or someone answered. */
         SCHEDULE_CHANGED,
+        /** The loot changed, as this reader may see it. */
+        LOOT_CHANGED,
         /** Someone tapped the X-card (to the GMs only). */
         X_CARD,
         PING,

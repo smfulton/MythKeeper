@@ -28,6 +28,7 @@ import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
+import com.seanfulton.MythKeeper.campaign.loot.service.LootService;
 import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignRepository;
@@ -67,6 +68,8 @@ public class PlayerCharacterService {
     private final TokenImageService images;
 
     private final LiveSessionService liveSessionService;
+
+    private final LootService loot;
 
     private final CampaignMemberRepository memberRepository;
 
@@ -197,6 +200,7 @@ public class PlayerCharacterService {
                     ? "Only a GM can delete a character you didn't make. You can release it instead."
                     : "Only a GM, or the player who made and plays this character, can delete it");
         }
+        loot.returnToStash(character);
         tokenService.characterDeleted(character);
         repository.delete(character);
         images.delete(character.getImage());
