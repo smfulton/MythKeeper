@@ -788,7 +788,7 @@ engine comes first. When it resumes, it should be system-agnostic like the sheet
 | 7.4 | ✅ **XP & milestones** | Award XP or milestone levels to the party or one player, with history. See the details below |
 | 7.5 | ✅ **Player journals** | Each player's own notes between sessions: private, or shared with the table. See the details below |
 | 7.6 | ✅ **Campaign lifecycle** | Archive or complete a campaign (read-only), transfer ownership, duplicate a campaign as a template. See the details below |
-| 7.7 | **"Since last session"** | A feed of what changed (new quests, NPCs met, loot) to read before playing |
+| 7.7 | ✅ **"Since last session"** | A feed of what changed (new quests, NPCs met, loot) to read before playing. See the details below |
 | 7.8 | **Export & backup** | Export a campaign as JSON (and import it back), and print or PDF parts of it (session log, NPCs, sheets) |
 | 7.9 | **Session zero** | House rules, tone, safety settings (4.13) and expectations in one page the players accept |
 | 7.10 | 💡 Campaign templates | Start from a template (one-shot, sandbox, published-style adventure skeleton) |
@@ -920,6 +920,18 @@ Built on `feature/campaign-lifecycle`. The buttons under the campaign's name; th
 - **Data (V36):** `campaign.status`, `campaign.status_changed_at`.
 - **Tests:** over HTTP, what is refused and still allowed when read-only, who may change the status, live sessions, joining, handing over (also while archived), what a duplicate holds; on the page, the grouping.
 
+### 7.7 "Since last session": details
+
+Built on `feature/since-last-session`. The What's new panel under the search on the campaign page.
+
+- **Since when:** the end of the campaign's last live session, named and linked when the reader may see its log entry; without one, the last 14 days. The panel also offers the last 7 or 30 days.
+- **What:** session log entries, quests, NPCs and places made or changed (marked new or changed); handouts a GM showed the reader; the loot log; XP and level awards; journal entries others shared.
+  Grouped by kind, newest first, the first 8 and then all (at most 100). Sessions, quests, NPCs and places open like search results.
+- **As the reader may see it:** GM_ONLY items only for GMs; GMs don't get handouts (they made them) and nobody gets their own journal entries.
+- **Nothing is stored:** one SQL query over what the features keep, like the search. Older tables keep local times; the query reads them in the server's zone.
+- **Not part of it:** what each member has already read (a per-person "since my last visit"), characters and maps, deleted things, and a notification or email digest.
+- **Tests:** over HTTP, what players and GMs see since an ended session, hidden sessions, handouts, loot, awards and journals, the 14-day default, a chosen time and its limits; on the page, the ranges, grouping and wording.
+
 ## Phase 8: Accounts & community
 
 | # | Feature | Notes |
@@ -1005,8 +1017,8 @@ Built on `feature/campaign-lifecycle`. The buttons under the campaign's name; th
     **4.11 token images**, on `feature/token-images`, and **4.12 handouts**, on `feature/handouts`, and
     **4.13 safety tools**, on `feature/safety-tools`.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
-    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`.
-    Next: **7.7 "Since last session"**, then the rest of Phase 7.
+    **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`.
+    Next: **7.8 export & backup**, then the rest of Phase 7.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
 
 ## Conventions for new features

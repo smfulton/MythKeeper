@@ -1,6 +1,6 @@
 # MythKeeper: Current State
 
-_Last reviewed: 2026-12-20 · branch `feature/campaign-lifecycle`_
+_Last reviewed: 2026-12-20 · branch `feature/since-last-session`_
 
 This document describes what MythKeeper **actually does today**, how it is built, and which
 known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
@@ -29,6 +29,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
+| What's new since the last session (new and changed sessions, quests, NPCs, places; handouts given; loot; awards; others' shared journal entries) | ✅ Working (under the search on the campaign page) |
 | Live session (`/c/{id}/{name}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
 | Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0), 2 (map uploads: a GM-only Maps panel in the campaign) and 3 (the tabletop screen: party panel, shared map with pan and zoom, chat dock) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Party view (the live page's left panel: defense, hit points, summary and conditions of every character for the GM, of their own for a player, from the sheets of any system; damage, healing, conditions and a rest for the whole party) and tokens that show their character's sheet | ✅ Working |
@@ -45,7 +46,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 657 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 225 frontend unit tests (Vitest) for campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 661 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, what's new since the last session, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 229 frontend unit tests (Vitest) for what's new, campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -218,6 +219,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | PUT | `/campaigns/{id}/status` | OWNER; `{status: ACTIVE|COMPLETED|ARCHIVED}`. During a live session → 409. Campaign responses carry `status` and `statusChangedAt` |
 | POST | `/campaigns/{id}/transfer` | OWNER; `{username}` of another member → they are OWNER, the caller DM. Not a member → 404 |
 | POST | `/campaigns/{id}/duplicate` | OWNER/DM; `{name?}` → **201**, a new ACTIVE campaign of the caller's with the settings, locations, NPCs (no pictures), quests (all ACTIVE), lines and veils and currencies |
+| GET | `/campaigns/{id}/since-last-session` | Member; `?since=` (ISO-8601, within a year) optional. `{since, lastSession: {id, number, title}?, changes: [{kind: SESSION|QUEST|NPC|LOCATION|HANDOUT|LOOT|AWARD|JOURNAL, id?, title, detail?, isNew, at}], more}`, newest first, at most 100. Default since: the end of the last live session, else 14 days ago. What the reader may see only; handouts only those shown to a player; journal entries others shared |
 | (any change) | `/campaigns/{id}/**` | While COMPLETED or ARCHIVED: **409** for members (`ReadOnlyCampaignGuard`), except status, transfer, duplicate, deleting the campaign and leaving it. Joining by invite → 409 too |
 | GET | `/campaigns/{id}/members` | Member only |
 | PATCH | `/campaigns/{id}/members/{username}` | OWNER; `{role: DM\|PLAYER}`; the owner's role is fixed |
