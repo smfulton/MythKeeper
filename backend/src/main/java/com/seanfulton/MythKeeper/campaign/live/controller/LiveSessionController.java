@@ -29,6 +29,8 @@ import com.seanfulton.MythKeeper.campaign.live.service.LiveSignalService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -123,6 +125,7 @@ public class LiveSessionController {
 
     @Operation(summary = "Post chat or a command: /roll, /gmroll, /selfroll, /w, /me, /note (private), /pubnote, /dmnote (OWNER/DM)")
     @PostMapping("/messages")
+    @RateLimited({Limit.CHAT, Limit.CHAT_STEADY})
     @ResponseStatus(HttpStatus.CREATED)
     public LiveMessageResponse post(
             @PathVariable @PublicId(Campaign.class) Long campaignId,

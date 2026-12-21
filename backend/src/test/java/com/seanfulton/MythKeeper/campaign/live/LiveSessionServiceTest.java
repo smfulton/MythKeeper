@@ -14,6 +14,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -25,8 +26,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.context.ApplicationEventPublisher;
 
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimits;
 import com.seanfulton.MythKeeper.campaign.character.entity.PlayerCharacter;
 import com.seanfulton.MythKeeper.campaign.character.repository.PlayerCharacterRepository;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
@@ -115,7 +118,7 @@ class LiveSessionServiceTest {
         });
         service = new LiveSessionService(sessionRepository, messageRepository, gameSessionRepository,
                 memberRepository, characterRepository, npcRepository, mapRepository, maxRoller, JsonMapper.builder().build(), events, entityManager,
-                mock(XCardService.class));
+                mock(XCardService.class), new RateLimits(new StandardEnvironment(), Clock.systemUTC()));
 
         gm = user(1L, "gwen");
         dm = user(2L, "dorian");

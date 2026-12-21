@@ -35,6 +35,8 @@ import com.seanfulton.MythKeeper.campaign.map.service.CampaignMapService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -64,6 +66,7 @@ public class CampaignMapController {
 
     @Operation(summary = "Upload a map: a PNG, JPEG or WebP image, at most 15 MB and 8192 × 8192 (OWNER/DM)")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RateLimited(Limit.UPLOAD)
     @ResponseStatus(HttpStatus.CREATED)
     public CampaignMapResponse upload(
             @PathVariable @PublicId(Campaign.class) Long campaignId,

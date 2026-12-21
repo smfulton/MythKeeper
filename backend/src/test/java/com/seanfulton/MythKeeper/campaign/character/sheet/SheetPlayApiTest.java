@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Play tracking over HTTP and against PostgreSQL, on the 5th Edition sheet. Each test's data is rolled
  * back. No live session is running unless a test starts one.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.rate-limits.chat=0") // one test rolls 30 times in a row
 @AutoConfigureMockMvc
 @Transactional
 class SheetPlayApiTest {

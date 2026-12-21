@@ -8,6 +8,8 @@ import com.seanfulton.MythKeeper.campaign.dto.CampaignResponse;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignStatus;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -60,6 +62,7 @@ public class CampaignLifecycleController {
 
     @Operation(summary = "Start a new campaign of mine from this one's settings and prepared world (OWNER/DM)")
     @PostMapping("/duplicate")
+    @RateLimited(Limit.HEAVY)
     @ResponseStatus(HttpStatus.CREATED)
     public CampaignResponse duplicate(
             @PathVariable @PublicId(Campaign.class) Long campaignId,

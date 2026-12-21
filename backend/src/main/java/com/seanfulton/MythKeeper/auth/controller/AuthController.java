@@ -21,6 +21,8 @@ import com.seanfulton.MythKeeper.auth.service.PasswordResetService;
 import com.seanfulton.MythKeeper.auth.service.AuthService;
 import com.seanfulton.MythKeeper.auth.service.AuthService.SignedIn;
 import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,6 +55,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @RateLimited(Limit.REGISTER)
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
@@ -85,6 +88,7 @@ public class AuthController {
     @Operation(summary = "Forgot my password: emails a link to set a new one to the account with this address, if there is one. "
             + "The answer (202) is the same either way; 409 when this server doesn't send email")
     @PostMapping("/password-reset")
+    @RateLimited(Limit.PASSWORD_RESET)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void requestPasswordReset(@Valid @RequestBody ForgotPasswordRequest request) {
         passwordReset.requestLink(request.email());

@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.seanfulton.MythKeeper.auth.security.RefreshCookies;
 import com.seanfulton.MythKeeper.campaign.character.dto.PlayerCharacterResponse;
 import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterService;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.dto.ChangePasswordRequest;
 import com.seanfulton.MythKeeper.user.dto.UpdateProfileRequest;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
@@ -58,6 +60,7 @@ public class UserController {
 
     @Operation(summary = "Change my password (needs the current one; a wrong one is 400). Signs out every other device")
     @PutMapping("/me/password")
+    @RateLimited(Limit.PASSWORD)
     public ResponseEntity<Void> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
             @CookieValue(name = RefreshCookies.NAME, required = false) String refreshToken,

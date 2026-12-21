@@ -35,6 +35,8 @@ import com.seanfulton.MythKeeper.campaign.image.TokenImage;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -230,6 +232,7 @@ public class PlayerCharacterController {
 
     @Operation(summary = "Set the picture: PNG, JPEG or WebP, at most 2 MB and 1024 x 1024 (its player or OWNER/DM)")
     @PutMapping(value = "/{characterId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RateLimited(Limit.UPLOAD)
     public PlayerCharacterResponse setImage(
             @PathVariable @PublicId(Campaign.class) Long campaignId,
             @PathVariable @PublicId(PlayerCharacter.class) Long characterId,

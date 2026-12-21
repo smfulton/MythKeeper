@@ -20,6 +20,8 @@ import com.seanfulton.MythKeeper.campaign.dto.CampaignResponse;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -43,6 +45,7 @@ public class CampaignBackupController {
     @Operation(summary = "The campaign as a file: settings, locations, NPCs, quests, session log, characters and sheets, "
             + "lines and veils, currencies. GM notes included (OWNER/DM). No members, uploads, loot, schedule or journals")
     @GetMapping("/{campaignId}/export")
+    @RateLimited(Limit.HEAVY)
     public ResponseEntity<CampaignBackup> export(@PathVariable @PublicId(Campaign.class) Long campaignId, Authentication authentication) {
         User user = userService.getUserEntityByUsername(authentication.getName());
         CampaignBackup backup = service.export(campaignService.getAccess(campaignId, user));
@@ -54,6 +57,7 @@ public class CampaignBackupController {
 
     @Operation(summary = "A new campaign of mine from an exported file. Its characters are nobody's until claimed")
     @PostMapping("/import")
+    @RateLimited(Limit.HEAVY)
     @ResponseStatus(HttpStatus.CREATED)
     public CampaignResponse importBackup(@Valid @RequestBody CampaignBackup backup, Authentication authentication) {
         return service.importBackup(backup, userService.getUserEntityByUsername(authentication.getName()));

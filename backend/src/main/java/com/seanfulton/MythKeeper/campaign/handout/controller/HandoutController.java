@@ -19,6 +19,8 @@ import com.seanfulton.MythKeeper.campaign.image.ImageFile;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -50,6 +52,7 @@ public class HandoutController {
 
     @Operation(summary = "Add a handout: a text, a picture (PNG, JPEG or WebP) or both; nobody is shown it yet (OWNER/DM)")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RateLimited(Limit.UPLOAD)
     @ResponseStatus(HttpStatus.CREATED)
     public HandoutResponse create(
             @PathVariable @PublicId(Campaign.class) Long campaignId,
@@ -86,6 +89,7 @@ public class HandoutController {
 
     @Operation(summary = "Change the title and text; a file replaces the picture, removeImage takes it away (OWNER/DM)")
     @PutMapping(path = "/{handoutId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RateLimited(Limit.UPLOAD)
     public HandoutResponse update(
             @PathVariable @PublicId(Campaign.class) Long campaignId,
             @PathVariable @PublicId(Handout.class) Long handoutId,
@@ -111,6 +115,7 @@ public class HandoutController {
 
     @Operation(summary = "Open it again on the live page of everyone who has it (OWNER/DM)")
     @PostMapping("/{handoutId}/show-again")
+    @RateLimited(Limit.NOTIFY)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void showAgain(
             @PathVariable @PublicId(Campaign.class) Long campaignId,

@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.notification.dto.ConfirmEmailRequest;
 import com.seanfulton.MythKeeper.user.dto.ChangeEmailRequest;
 import com.seanfulton.MythKeeper.user.dto.EmailStatusResponse;
@@ -37,6 +39,7 @@ public class EmailController {
     @Operation(summary = "Change my email address: sends a code to the new one, which takes over once confirmed. "
             + "Wrong password 400; taken, or no mail server, 409; once a minute and 5 a day, 429")
     @PostMapping
+    @RateLimited(Limit.PASSWORD)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public EmailStatusResponse change(@Valid @RequestBody ChangeEmailRequest request, Authentication authentication) {
         emails.requestChange(authentication.getName(), request.password(), request.newEmail());

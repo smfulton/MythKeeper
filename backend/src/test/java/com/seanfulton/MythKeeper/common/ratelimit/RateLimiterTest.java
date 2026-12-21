@@ -1,13 +1,12 @@
-package com.seanfulton.MythKeeper.campaign.live;
+package com.seanfulton.MythKeeper.common.ratelimit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Test;
-
-import com.seanfulton.MythKeeper.campaign.live.service.RateLimiter;
 
 class RateLimiterTest {
 
@@ -42,5 +41,16 @@ class RateLimiterTest {
         }
         now.set(1_000);
         assertTrue(limiter.tryAcquire("a"));
+    }
+
+    @Test
+    void acquire_saysHowLongToWait() {
+        AtomicLong now = new AtomicLong(0);
+        RateLimiter limiter = new RateLimiter(2, 1_000, now::get);
+        assertEquals(0, limiter.acquire("a"));
+        now.set(400);
+        assertEquals(0, limiter.acquire("a"));
+        now.set(700);
+        assertEquals(300, limiter.acquire("a"), "until the first one leaves the window");
     }
 }

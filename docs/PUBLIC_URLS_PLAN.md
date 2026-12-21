@@ -1,6 +1,6 @@
 # MythKeeper: Public URLs & Anti-Enumeration Plan
 
-_Feature X.21 in [FEATURE_MAP.md](FEATURE_MAP.md). Written 2026-12-15. Status: ✅ built 2026-12-18 on `feature/public-ids`. E3 to E5 wait for X.12 and X.15._
+_Feature X.21 in [FEATURE_MAP.md](FEATURE_MAP.md). Written 2026-12-15. Status: ✅ built 2026-12-18 on `feature/public-ids`. X.15 added the limits of E4 (not on refresh or 404s) and on invite codes (E5; codes have 50 bits, but an expired one still says so). E3 waits for X.12._
 
 ## Why
 

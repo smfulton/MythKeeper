@@ -35,6 +35,8 @@ import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -155,6 +157,7 @@ public class MapTokenController {
 
     @Operation(summary = "Give enemies one picture together: PNG, JPEG or WebP, at most 2 MB and 1024 x 1024 (OWNER/DM)")
     @PutMapping(value = "/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RateLimited(Limit.UPLOAD)
     public List<MapTokenResponse> setImage(
             @PathVariable @PublicId(Campaign.class) Long campaignId,
             @PathVariable @PublicId(CampaignMap.class) Long mapId,

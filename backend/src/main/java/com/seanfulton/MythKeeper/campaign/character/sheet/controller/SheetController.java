@@ -28,6 +28,8 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.publicid.PublicId;
+import com.seanfulton.MythKeeper.common.ratelimit.Limit;
+import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.entity.User;
 import com.seanfulton.MythKeeper.user.service.UserService;
 
@@ -77,6 +79,7 @@ public class SheetController {
             description = "The server works out the dice from the saved sheet. 409 when no live session is running, "
                     + "or the sheet isn't the one on the page any more")
     @PostMapping("/rolls")
+    @RateLimited({Limit.CHAT, Limit.CHAT_STEADY})
     @ResponseStatus(HttpStatus.CREATED)
     public SheetRollResponse roll(
             @PathVariable @PublicId(Campaign.class) Long campaignId,

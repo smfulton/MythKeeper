@@ -126,6 +126,11 @@ api.interceptors.response.use(
     async error => {
         const config = error.config as RetriableConfig | undefined;
 
+        // A file was asked for, so the error came as one too: read it, or its message would be lost.
+        if (error.response?.data instanceof Blob && error.response.data.type.includes("json")) {
+            error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null);
+        }
+
         if (error.response?.status !== 401 || !config || isAuthCall(config.url)) {
             return Promise.reject(error);
         }
