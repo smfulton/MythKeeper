@@ -13,6 +13,7 @@ import Login from "./features/auth/pages/Login";
 import Register from "./features/auth/pages/Register";
 import Dashboard from "./features/users/pages/Dashboard";
 import CampaignDashboard from "./features/campaign/pages/CampaignDashboard";
+import CampaignPrintPage from "./features/campaign/backup/pages/CampaignPrintPage";
 import CampaignWorkspace from "./features/campaign/pages/CampaignWorkspace";
 import LiveSessionPage from "./features/campaign/live/pages/LiveSessionPage";
 import CharacterSheetPage from "./features/campaign/characters/sheet/pages/CharacterSheetPage";
@@ -36,6 +37,8 @@ export default function App() {
 
                         {/* Protected */}
                         <Route element={<ProtectedRoute />}>
+                            {/* Printed without the app around it. */}
+                            <Route path="/c/:campaignId/:slug/print" element={<CampaignPrintPage />} />
                             <Route element={<AppLayout />}>
                                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                                 <Route path="/dashboard" element={<Dashboard />} />
