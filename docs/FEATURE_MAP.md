@@ -160,7 +160,7 @@ that changed. `POST …/tokens` takes `hpDice` and `playerName`; `PATCH …/toke
 `playerName`; `PATCH …/token-groups/{id}` takes `color` and `playerName`. Tokens carry `groupColor` (everyone) and
 `playerName` (GM only); players get the players' name as `name`.
 
-**Left for later:** saving a group as an encounter (with 6.2); damage and conditions for characters whose sheet keeps
+**Left for later:** saving a group as an encounter (with 6.3); damage and conditions for characters whose sheet keeps
 them, from the same bar.
 
 **Size:** M, one branch: `feature/token-groups`.
@@ -354,6 +354,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 | 5.9 | **Level-up & history** | A change log of the sheet; level-up steps defined by the template where the system has levels |
 | 5.10 | 💡 Sheet sharing, print & export | Read-only share link, print or PDF (with 7.8), export and import templates as JSON |
 | 5.11 | Sheet beside the map | A character's sheet open next to the map on the live page, in a narrow layout (left over from 5.3 and 5.5) |
+| 5.12 | ✅ **Import from a PDF** | A filled character sheet PDF (the official layout, as D&D Beyond exports it) fills the 5th Edition sheet, read in the browser. On `feature/pdf-import` |
 
 ### 5.0 Claimable characters: details
 
@@ -833,6 +834,29 @@ open licence (for example the 5e SRD under CC BY 4.0, the rules of Pathfinder 2e
 Blades in the Dark, Fate and Dungeon World under CC BY 3.0), that licence and its attribution line are recorded with the
 preset. An open licence for rules doesn't include the game's name. Call of Cthulhu's fan policy excludes virtual tabletops and
 Daggerheart's licence allows only listed ones; see [rights per system](systems/README.md#rights-in-one-table). Get proper legal advice before MythKeeper is offered as a public service.
+
+
+### 5.12 Import from a PDF: details
+
+**What it reads.** The fillable sheet in the official layout, the way D&D Beyond exports it (Character → Export to
+PDF). Its boxes are named (`CharacterName`, `CLASS  LEVEL`, `STR`, `spellName12`…), so values are read, not guessed
+from the page. D&D Beyond's file has no form index, so the boxes are read from each page; it writes text in
+Windows-1252 or as hex UTF-16 broken over lines, and both are decoded. The PDF is read in the browser with pdf-lib
+(loaded only when used) and never uploaded. A scan or a flattened sheet has no boxes: the player is told so.
+
+**Where.** "Import PDF" on a sheet the player can edit, and "Fill from a character sheet PDF" in Add Character, which
+fills the form (name, race, class, level, size, the 5th Edition sheet) and then the new character's sheet.
+
+**What goes where.** The preview lists parts, each ticked by default: class, level, subclass (from the "… Subclass"
+feature) and background; ability scores; save and skill proficiency (P, E, H marks), with a bonus every save shares;
+AC, initiative, speed, max HP, hit dice and inspiration; senses, resistances, languages and training; attacks; casting
+ability, slots and any DC or attack bonus beyond the usual; spells by level (ritual from "[R]", concentration from the
+duration); features split at their "*" entries with uses per rest; items, attuned items and coins; looks, personality
+and backstory. AC and initiative are worked back from the PDF's totals (armor = AC − Dex modifier, uncapped), so the
+sheet shows the same numbers. Lists are replaced; current HP, slots and hit dice already on the sheet stay.
+
+**Not in the PDF.** Current HP, death saves and XP for milestone characters. The 2024 official sheet and other
+layouts need a sample each before they can be mapped.
 
 ## Phase 6: Compendium & encounters ⏸ on hold
 

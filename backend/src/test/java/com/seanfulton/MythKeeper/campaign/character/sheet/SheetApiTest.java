@@ -152,6 +152,16 @@ class SheetApiTest {
     }
 
     @Test
+    void theLevel_isSavedOverWhatThePageShowed() throws Exception {
+        int level = hero.getLevel();
+        mvc.perform(as(player, patch(url()).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"templateId\": \"" + template.getPublicId() + "\", \"templateVersion\": 1, \"values\": {\"level\": 9},"
+                        + " \"shown\": {\"level\": " + level + "}}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.values.level").value(9));
+    }
+
+    @Test
     void oneWrongValue_savesNothing() throws Exception {
         String before = hero.getSheetValues();
         for (String values : new String[] {"{\"str\": 12, \"dex\": 99}", "{\"str\": 12, \"nothing\": 1}",

@@ -6,6 +6,8 @@ import { getCampaignMembers } from "../../services/campaignService";
 import type { CampaignMemberResponse } from "../../types/campaign";
 import CharacterCard from "./CharacterCard";
 import CharacterForm from "./CharacterForm";
+import { importIntoSheet } from "../sheet/services/pdfImport";
+import type { SheetImport } from "../sheet/utils/dndBeyondPdf";
 import CharacterGmControls from "./CharacterGmControls";
 import CharacterSettingsForm from "./CharacterSettingsForm";
 import {
@@ -91,9 +93,16 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
         };
     }, [campaignId, canManage, reloadKey, refreshKey]);
 
-    async function handleCreate(request: PlayerCharacterRequest) {
-        await createCharacter(campaignId, request);
+    async function handleCreate(request: PlayerCharacterRequest, pdf?: SheetImport) {
+        const created = await createCharacter(campaignId, request);
         setOpen(null);
+        if (pdf) {
+            try {
+                await importIntoSheet(campaignId, created.id, pdf);
+            } catch (err) {
+                setError(getErrorMessage(err, `${created.name} was added, but the PDF couldn't fill the sheet: open it and use Import PDF.`));
+            }
+        }
         load();
     }
 

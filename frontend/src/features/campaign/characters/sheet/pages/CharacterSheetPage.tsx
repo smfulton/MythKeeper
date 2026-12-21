@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, BedDouble, Pencil, Replace } from "lucide-react";
+import { ArrowLeft, BedDouble, FileUp, Pencil, Replace } from "lucide-react";
 
 import { getErrorMessage } from "../../../../../api/client";
 import { usePageTitle } from "../../../../../contexts/PageTitleContext";
@@ -10,6 +10,7 @@ import type { Edge } from "../../../live/components/dice/trayCommand";
 import { SHOW_ADVANTAGE_KEY, useRollMode, useStoredFlag } from "../../../live/utils/storage";
 import { itemPath, livePath } from "../../../utils/campaignPaths";
 import ChangeTemplateForm from "../components/ChangeTemplateForm";
+import PdfImportForm from "../components/PdfImportForm";
 import FieldRoll from "../components/FieldRoll";
 import RestForm from "../components/RestForm";
 import SheetFieldInput from "../components/SheetFieldInput";
@@ -40,6 +41,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
     const [draft, setDraft] = useState<SheetValues | null>(null);
     const [saving, setSaving] = useState(false);
     const [changingTemplate, setChangingTemplate] = useState(false);
+    const [importing, setImporting] = useState(false);
 
     /** Whether a live session is running, to roll into; null until that is known. */
     const [live, setLive] = useState<boolean | null>(null);
@@ -237,7 +239,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                         {[sheet.summary, `${sheet.template.name} sheet`].filter(Boolean).join(" · ")}
                     </p>
                 </div>
-                {sheet.editable && !editing && !changingTemplate && (
+                {sheet.editable && !editing && !changingTemplate && !importing && (
                     <div className="flex flex-wrap gap-2">
                         {definition.rests?.map(({ key, label }) => (
                             <button
@@ -251,6 +253,18 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                 {label}
                             </button>
                         ))}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setResting(null);
+                                setImporting(true);
+                            }}
+                            title="Fill this sheet from a character sheet PDF, such as D&D Beyond's"
+                            className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        >
+                            <FileUp size={16} />
+                            Import PDF
+                        </button>
                         <button
                             type="button"
                             onClick={() => {
@@ -279,6 +293,17 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                     </div>
                 )}
             </div>
+
+            {importing && (
+                <PdfImportForm
+                    sheet={sheet}
+                    onImported={imported => {
+                        show(imported);
+                        setImporting(false);
+                    }}
+                    onCancel={() => setImporting(false)}
+                />
+            )}
 
             {changingTemplate && (
                 <ChangeTemplateForm

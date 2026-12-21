@@ -157,7 +157,8 @@ public class SheetTemplateService {
         return switch (field) {
             case RACE -> character.getRace();
             case CLASS -> character.getClassName();
-            case LEVEL -> character.getLevel();
+            // A long, as the sheet's checked numbers are: what a page last showed must compare equal to it.
+            case LEVEL -> (long) character.getLevel();
             case DESCRIPTION -> character.getDescription();
         };
     }
