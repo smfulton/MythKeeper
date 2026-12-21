@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import { Shield } from "lucide-react";
 import ThemeToggle from "../ThemeToggle";
+import LegalLinks from "../../features/legal/components/LegalLinks";
 
 
 export default function AuthLayout() {
@@ -131,6 +132,8 @@ export default function AuthLayout() {
 
                 <Outlet />
 
+
+                <LegalLinks className="mt-8 justify-center" />
 
             </div>
 

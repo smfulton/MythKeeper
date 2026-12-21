@@ -21,6 +21,7 @@ import LiveSessionPage from "./features/campaign/live/pages/LiveSessionPage";
 import CharacterSheetPage from "./features/campaign/characters/sheet/pages/CharacterSheetPage";
 import MyCharacters from "./features/characters/pages/MyCharacters";
 import Settings from "./features/users/pages/Settings";
+import LegalPage from "./features/legal/pages/LegalPage";
 
 export default function App() {
     return (
@@ -37,6 +38,9 @@ export default function App() {
                                 <Route path="/forgot-password" element={<ForgotPassword />} />
                             </Route>
                         </Route>
+
+                        {/* Read signed in or not, also before signing up. */}
+                        <Route path="/legal" element={<LegalPage />} />
 
                         {/* Opened from an email, signed in or not. */}
                         <Route element={<AuthLayout />}>

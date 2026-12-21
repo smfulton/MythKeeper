@@ -1097,7 +1097,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 | X.15 | Rate limiting on chat, rolls, pings and uploads | Medium |
 | X.16 | WebSocket scaling: a broker relay (for example RabbitMQ) so more than one backend server can run | Low until needed |
 | X.17 | Accessibility pass (keyboard, contrast, screen readers) and a phone/tablet pass across all pages | Medium |
-| X.18 | Legal pages: terms, privacy policy, cookie notice, SRD attribution (6.1) | High before real users |
+| X.18 | ✅ Legal pages: terms, privacy policy, cookie notice, credits (SRD attribution goes there with 6.1). On `feature/legal-pages`: one public page, `/legal`, linked from sign-in, sign-up and the sidebar; who runs the site, a contact and the governing law come from `APP_LEGAL_*`. Only a strictly necessary cookie, so no consent banner. Not legal advice: have the text checked before opening to the public | High before real users |
 | X.19 | Admin tools: find and disable a user, handle abuse reports, see storage use | Low |
 | X.21 | ✅ **Public IDs & anti-enumeration**: random 12-character IDs in every URL, API path, topic and image link instead of database numbers; readable campaign links (`/c/k3x9QvT2mbZp/curse-of-the-hollow-king`); 404 for "not yours" as well as "missing"; login timing, Swagger off in prod, security headers. See [PUBLIC_URLS_PLAN.md](PUBLIC_URLS_PLAN.md) | High before real users |
 | X.20 | 💡 Translations (i18n) and an installable app (PWA) | Low |

@@ -12,6 +12,7 @@ import {
 
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import LegalLinks from "../../features/legal/components/LegalLinks";
 
 
 interface MenuItem {
@@ -255,6 +256,12 @@ export default function Sidebar() {
                     >
                         MythKeeper v0.1
                     </p>
+
+                )}
+
+                {!collapsed && (
+
+                    <LegalLinks className="mt-1" />
 
                 )}
 

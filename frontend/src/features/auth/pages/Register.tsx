@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../../../api/client";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Input from "../../../components/ui/Input";
 import Button from "../../../components/ui/Button";
 import axios from "axios";
@@ -131,6 +131,13 @@ export default function Register() {
                 }
             />
 
+
+            <p className="text-xs text-zinc-500">
+                By creating an account you agree to the{" "}
+                <Link to="/legal#terms" className="text-indigo-600 hover:underline dark:text-indigo-400">terms of use</Link>
+                {" "}and accept the{" "}
+                <Link to="/legal#privacy" className="text-indigo-600 hover:underline dark:text-indigo-400">privacy policy</Link>.
+            </p>
 
             <Button
                 type="submit"
