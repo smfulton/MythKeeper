@@ -35,3 +35,13 @@ export async function register(request: RegisterRequest): Promise<UserResponse> 
 export async function logout(): Promise<void> {
     await api.post("/v1/auth/logout");
 }
+
+/** Emails a link to set a new password, if the address has an account. The answer is the same either way. */
+export async function requestPasswordReset(email: string): Promise<void> {
+    await api.post("/v1/auth/password-reset", { email: email.trim() });
+}
+
+/** Sets a new password with the token from the emailed link; every device is signed out. */
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+    await api.post("/v1/auth/password-reset/confirm", { token, newPassword });
+}

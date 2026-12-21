@@ -9,6 +9,8 @@ import NotFound from "./components/NotFound";
 import AppLayout from "./components/layout/AppLayout";
 import AuthLayout from "./components/layout/AuthLayout";
 
+import ForgotPassword from "./features/auth/pages/ForgotPassword";
+import ResetPassword from "./features/auth/pages/ResetPassword";
 import Login from "./features/auth/pages/Login";
 import Register from "./features/auth/pages/Register";
 import Dashboard from "./features/users/pages/Dashboard";
@@ -32,7 +34,13 @@ export default function App() {
                             <Route element={<AuthLayout />}>
                                 <Route path="/login" element={<Login />} />
                                 <Route path="/register" element={<Register />} />
+                                <Route path="/forgot-password" element={<ForgotPassword />} />
                             </Route>
+                        </Route>
+
+                        {/* Opened from an email, signed in or not. */}
+                        <Route element={<AuthLayout />}>
+                            <Route path="/reset-password" element={<ResetPassword />} />
                         </Route>
 
                         {/* Protected */}
