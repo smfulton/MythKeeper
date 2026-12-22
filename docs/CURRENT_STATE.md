@@ -27,6 +27,8 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Dashboard (live counts: campaigns, my characters, visible sessions, visible active quests) | ✅ Working |
 | My Characters page (`/characters`, across all my campaigns, edit/delete in place) | ✅ Working |
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
+| On phones the menu slides over the page, from a button in the header; tablets start with the narrow menu | ✅ Working |
+| While the server doesn't answer (it restarts with every update), a page that is loading says so, keeps trying and stays signed in; only a definite no from the server signs out | ✅ Working |
 | Settings (`/settings`: change display name and password, light/dark theme) | ✅ Working |
 | Recently deleted: a deleted NPC, quest, location or session log entry is kept 30 days; a GM brings it back with its old link, and what pointed at it points at it again (a quest's giver, what was placed in a location, sub-locations, journal entries). Not kept: an NPC's map tokens, its picture after a day, a session's chat log | ✅ Working (panel under Members, GMs only) |
 | Sign-in throttling: after 5 wrong passwords for a username in 15 minutes it can't sign in (even with the right one) until they age out; 30 from one address stop that address. 429 with Retry-After | ✅ Working (the message shows on the login page) |

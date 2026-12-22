@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import LoadingScreen from "./ui/LoadingScreen";
+import Restoring from "./Restoring";
 
 
 export default function ProtectedRoute() {
@@ -17,7 +17,7 @@ export default function ProtectedRoute() {
 if (loading) {
 
     return (
-        <LoadingScreen />
+        <Restoring />
     );
 
 }

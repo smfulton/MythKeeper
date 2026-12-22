@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import LoadingScreen from "./ui/LoadingScreen";
+import Restoring from "./Restoring";
 
 /** Wraps login/register: signed-in users are sent to the page they came for, or the dashboard. */
 export default function PublicRoute() {
@@ -8,7 +8,7 @@ export default function PublicRoute() {
     const { state } = useLocation();
 
     if (loading) {
-        return <LoadingScreen />;
+        return <Restoring />;
     }
 
     if (user) {

@@ -1,3 +1,4 @@
+import { useCallback, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
@@ -6,6 +7,15 @@ import { PageTitleProvider } from "../../contexts/PageTitleContext";
 
 export default function AppLayout() {
     const { pathname } = useLocation();
+
+    // Phones only: the menu slides over the page. Wider screens always show it.
+    const [menuOpen, setMenuOpen] = useState(false);
+    const menuButton = useRef<HTMLButtonElement>(null);
+
+    const closeMenu = useCallback(() => {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+    }, []);
 
     return (
         <PageTitleProvider>
@@ -23,11 +33,11 @@ export default function AppLayout() {
                 "
             >
 
-            <Sidebar />
+            <Sidebar open={menuOpen} onClose={closeMenu} />
 
             <div className="flex min-w-0 flex-1 flex-col">
 
-                <Header />
+                <Header menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
 
                 <main className="flex-1 overflow-y-auto p-6">
 

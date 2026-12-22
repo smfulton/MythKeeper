@@ -1,4 +1,11 @@
-export default function LoadingScreen() {
+import type { ReactNode } from "react";
+
+interface Props {
+    text?: string;
+    children?: ReactNode;
+}
+
+export default function LoadingScreen({ text = "Loading MythKeeper...", children }: Props) {
 
     return (
 
@@ -47,6 +54,7 @@ export default function LoadingScreen() {
 
 
                 <p
+                    role="status"
                     className="
                         text-sm
 
@@ -55,8 +63,10 @@ export default function LoadingScreen() {
                         dark:text-zinc-400
                     "
                 >
-                    Loading MythKeeper...
+                    {text}
                 </p>
+
+                {children}
 
             </div>
 
