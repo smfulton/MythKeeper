@@ -37,6 +37,17 @@ public class User {
     @Column(name = "email_confirmed_at")
     private Instant emailConfirmedAt;
 
+    /** How their dice look; all three null until they choose (see DiceSkin). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dice_style", length = 20)
+    private DiceStyle diceStyle;
+
+    @Column(name = "dice_color", length = 7)
+    private String diceColor;
+
+    @Column(name = "dice_numbers", length = 7)
+    private String diceNumbers;
+
     @Column(nullable = false)
     private boolean enabled = true;
 

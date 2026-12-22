@@ -71,6 +71,9 @@ class MapTokenServiceTest {
     @Mock private PlayerCharacterRepository characterRepository;
     @Mock private NpcRepository npcRepository;
     @Mock private CampaignMemberRepository memberRepository;
+
+    @Mock
+    private com.seanfulton.MythKeeper.campaign.screen.repository.TableScreenRepository screens;
     @Mock private LiveSessionService liveSessionService;
     @Mock private SheetTemplateService sheetTemplates;
     @Mock private TokenImageService images;
@@ -92,7 +95,7 @@ class MapTokenServiceTest {
     @BeforeEach
     void setUp() {
         service = new MapTokenService(tokenRepository, groupRepository, mapRepository, characterRepository, npcRepository,
-                memberRepository, liveSessionService, sheetTemplates, images, entityManager, events);
+                memberRepository, screens, liveSessionService, sheetTemplates, images, entityManager, events);
 
         gm = user(1L, "gwen");
         pip = user(3L, "pip");

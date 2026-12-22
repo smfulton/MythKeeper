@@ -1,5 +1,7 @@
 package com.seanfulton.MythKeeper.user.service;
 
+import java.util.Locale;
+
 import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -9,6 +11,7 @@ import com.seanfulton.MythKeeper.auth.service.PasswordPolicy;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.dto.ChangePasswordRequest;
+import com.seanfulton.MythKeeper.user.dto.DiceSkin;
 import com.seanfulton.MythKeeper.user.dto.UpdateProfileRequest;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -51,6 +54,15 @@ public class UserService {
         return toResponse(userRepository.save(user));
     }
 
+    @Transactional
+    public UserResponse changeDice(String username, DiceSkin dice) {
+        User user = getUserEntityByUsername(username);
+        user.setDiceStyle(dice.style());
+        user.setDiceColor(dice.color().toLowerCase(Locale.ROOT));
+        user.setDiceNumbers(dice.numbers().toLowerCase(Locale.ROOT));
+        return toResponse(userRepository.save(user));
+    }
+
     /**
      * Requires the current password. A wrong one is a 400, not a 401: the caller is signed in,
      * and the frontend treats any 401 as an expired session and logs out.
@@ -79,7 +91,8 @@ public class UserService {
         return new UserResponse(
                 user.getUsername(),
                 user.getDisplayName(),
-                user.getTimeZone()
+                user.getTimeZone(),
+                DiceSkin.of(user)
         );
     }
 }

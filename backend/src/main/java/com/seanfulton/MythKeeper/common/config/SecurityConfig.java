@@ -73,6 +73,9 @@ public class SecurityConfig {
                                 "/api/v1/legal",
                                 // Errors of the web app, also of its sign-in page
                                 "/api/v1/client-errors",
+                                // The table on a TV, for whoever has its link: ScreenController checks the code
+                                "/api/v1/screen",
+                                "/api/v1/screen/**",
                                 "/actuator/health",
                                 "/error",
                                 // WebSocket handshake; the STOMP CONNECT frame carries the JWT (see LiveStompInterceptor)

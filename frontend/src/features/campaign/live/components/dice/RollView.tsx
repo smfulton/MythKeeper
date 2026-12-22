@@ -2,7 +2,8 @@ import DieGlyph from "./DieGlyph";
 import { d20Highlight } from "./highlight";
 import type { DiceRoll, RollTerm } from "../../types/live";
 
-function Term({ term, first }: { term: RollTerm; first: boolean }) {
+/** One part of a roll: its dice drawn, or a modifier. {@code size}: of a die, in pixels. */
+export function Term({ term, first, size }: { term: RollTerm; first: boolean; size?: number }) {
     const sign = term.sign < 0 ? "−" : first ? "" : "+";
     if (term.type === "number") {
         return (
@@ -19,6 +20,7 @@ function Term({ term, first }: { term: RollTerm; first: boolean }) {
                     key={index}
                     sides={term.sides ?? 0}
                     value={die.value}
+                    size={size}
                     kept={die.kept}
                     highlight={term.sides === 20 && die.kept ? (die.value === 20 ? "crit" : die.value === 1 ? "fumble" : null) : null}
                 />

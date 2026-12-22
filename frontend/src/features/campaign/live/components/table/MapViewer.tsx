@@ -37,6 +37,8 @@ interface Props {
     onLongPress?: (fx: number, fy: number) => void;
     /** The drag-and-drop type to accept for onDropData. */
     dropType?: string;
+    /** Without the zoom in the corner. */
+    bare?: boolean;
     ref?: Ref<MapViewerHandle>;
 }
 
@@ -62,7 +64,7 @@ const GLIDE_MS = 450;
  * and fit to the screen. Built on pointer events and a CSS transform, so it works with a
  * mouse, a pen and touch, and scales to big images without redrawing.
  */
-export default function MapViewer({ image, width, height, name, overlay, onBackgroundClick, onBoxSelect, onDropData, onLongPress, dropType, ref }: Props) {
+export default function MapViewer({ image, width, height, name, overlay, onBackgroundClick, onBoxSelect, onDropData, onLongPress, dropType, bare, ref }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
     const viewRef = useRef(view);
@@ -412,9 +414,11 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
                 </div>
             )}
 
-            <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white">
-                {Math.round(view.scale * 100)}%
-            </div>
+            {!bare && (
+                <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white">
+                    {Math.round(view.scale * 100)}%
+                </div>
+            )}
         </div>
     );
 }

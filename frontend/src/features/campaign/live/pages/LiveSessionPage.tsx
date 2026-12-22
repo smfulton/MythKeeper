@@ -20,10 +20,13 @@ import { addTokens, bulkTokens, getTokens, groupTokens, moveTokens, removeToken,
 import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startCombat } from "../../maps/tokens/combatApi";
 import { getNpcs } from "../../npcs/services/npcApi";
 import type { NpcResponse } from "../../npcs/types/npc";
-import { setCharacterPicture, setEnemyPicture, setNpcPicture } from "../../pictures/pictureApi";
+import { setCharacterPicture, setEnemyPicture, setNpcPicture, tokenPicture } from "../../pictures/pictureApi";
 import TableLoot from "../../loot/components/TableLoot";
 import TableSafety from "../../safety/components/TableSafety";
 import XCardNotice from "../../safety/components/XCardNotice";
+import TableScreenButton from "../../screen/components/TableScreenButton";
+import { useTableScreen } from "../../screen/hooks/useTableScreen";
+import { showOnScreen } from "../../screen/services/tableScreenApi";
 import { getCampaign } from "../../services/campaignService";
 import { canManageCampaign, type CampaignResponse } from "../../types/campaign";
 
@@ -181,6 +184,7 @@ export default function LiveSessionPage() {
     const [openHandout, setOpenHandout] = useState<string | null>(null);
     const [safetyVersion, setSafetyVersion] = useState(0);
     const [lootVersion, setLootVersion] = useState(0);
+    const [screenVersion, setScreenVersion] = useState(0);
     /** GMs: a tap of the X-card that they haven't closed yet. */
     const [xCard, setXCard] = useState<string | null>(null);
 
@@ -261,6 +265,7 @@ export default function LiveSessionPage() {
     }, [campaignId, characterReload]);
 
     const isGm = campaign ? canManageCampaign(campaign.role) : false;
+    const tableScreen = useTableScreen(campaignId, isGm, screenVersion + reloadKey);
     const session = state?.session ?? null;
     const messages = state?.messages ?? [];
     const lastId = messages.length > 0 ? messages[messages.length - 1].id : null;
@@ -375,6 +380,10 @@ export default function LiveSessionPage() {
             // What only GMs may notice comes on the personal queue, which carries every campaign.
             if (event.campaignId === campaignId) {
                 setLootVersion(version => version + 1);
+            }
+        } else if (event.type === "SCREEN_CHANGED") {
+            if (event.campaignId === campaignId) {
+                setScreenVersion(version => version + 1);
             }
         } else if (event.type === "SCHEDULE_CHANGED") {
             // The schedule is on the campaign page only.
@@ -1024,6 +1033,10 @@ export default function LiveSessionPage() {
             openId={openHandout}
             onOpen={setOpenHandout}
             className={toolButton}
+            onScreen={isGm && tableScreen.screen?.code ? {
+                id: tableScreen.screen.handoutId,
+                show: async id => tableScreen.setScreen(await showOnScreen(campaignId, id))
+            } : undefined}
         />
     );
 
@@ -1119,6 +1132,7 @@ export default function LiveSessionPage() {
                     {safety}
                     {loot}
                     {handouts}
+                    {isGm && <TableScreenButton campaignId={campaignId} control={tableScreen} className={toolButton} />}
                     {viewedMap && (
                         <div className="flex gap-1">
                             {isGm && (
@@ -1371,7 +1385,7 @@ export default function LiveSessionPage() {
                                     <GridLayer grid={grid} width={viewedMap.width} height={viewedMap.height} scale={scale} />
                                 )}
                                 <TokenLayer
-                                    campaignId={campaignId}
+                                    pictureOf={token => tokenPicture(campaignId, token)}
                                     tokens={tokens}
                                     width={viewedMap.width}
                                     height={viewedMap.height}

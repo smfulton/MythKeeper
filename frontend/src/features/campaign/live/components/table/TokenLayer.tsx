@@ -2,12 +2,14 @@ import { useRef, useState } from "react";
 
 import { GROUP_COLORS, TOKEN_COLORS, type MapTokenResponse, type PlateMode, type TokenMove } from "../../../maps/tokens/token";
 import type { MapGrid } from "../../../maps/types/map";
+import type { Picture } from "../../../pictures/picture";
 import { sizeLabel } from "../../../types/creatureSize";
 import { gridSquares, snapCentre } from "../../utils/grid";
 import TokenFace from "./TokenFace";
 
 interface Props {
-    campaignId: string;
+    /** Where a token's picture is, for whoever looks at this map. */
+    pictureOf: (token: MapTokenResponse) => Picture | null;
     tokens: MapTokenResponse[];
     /** The map's size in pixels. */
     width: number;
@@ -70,7 +72,7 @@ function describe(token: MapTokenResponse): string {
  * tokens move together); a press without a drag selects (Shift adds to the selection). The new
  * place shows at once and is saved on drop.
  */
-export default function TokenLayer({ campaignId, tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, acting, highlighted, plates }: Props) {
+export default function TokenLayer({ pictureOf, tokens, width, height, scale, selected, canMove, onSelect, onMoveEnd, pulse, grid, acting, highlighted, plates }: Props) {
     const drag = useRef<{ startX: number; startY: number; ids: string[]; moved: boolean; additive: boolean; tokenId: string } | null>(null);
     const [offset, setOffset] = useState<{ ids: Set<string>; dx: number; dy: number } | null>(null);
 
@@ -207,7 +209,7 @@ export default function TokenLayer({ campaignId, tokens, width, height, scale, s
                                 aria-hidden
                             />
                         )}
-                        <TokenFace campaignId={campaignId} token={token} diameter={diameter} scale={scale} named={named} />
+                        <TokenFace picture={pictureOf(token)} token={token} diameter={diameter} scale={scale} named={named} />
 
                         {token.health === "BLOODIED" && (
                             <span

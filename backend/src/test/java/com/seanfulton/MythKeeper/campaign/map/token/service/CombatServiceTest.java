@@ -80,7 +80,7 @@ class CombatServiceTest {
             }
         };
         tokenService = new MapTokenService(tokens, mock(com.seanfulton.MythKeeper.campaign.map.token.repository.TokenGroupRepository.class), maps, mock(PlayerCharacterRepository.class), mock(NpcRepository.class),
-                members, live, sheets, mock(TokenImageService.class), mock(EntityManager.class), events);
+                members, mock(com.seanfulton.MythKeeper.campaign.screen.repository.TableScreenRepository.class), live, sheets, mock(TokenImageService.class), mock(EntityManager.class), events);
         service = new CombatService(tokens, maps, live, tokenService, new DiceRoller(), sheets, mock(SheetPlayService.class));
 
         gm = user(1L, "gwen");

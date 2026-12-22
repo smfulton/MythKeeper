@@ -18,12 +18,43 @@ export function useLiveSocket(
     onConnect: () => void,
     enabled = true
 ): LiveConnection {
+    return useSocket(signedIn, `/topic/campaigns/${campaignId}/live`, onEvent, onConnect, enabled);
+}
+
+/**
+ * The same for a table screen, which has a queue of its own and no sign-in. `authorization` must not change per
+ * render. `onLost` runs whenever the connection closes or can't be made.
+ */
+export function useScreenSocket(
+    authorization: () => Promise<string>,
+    onEvent: (event: LiveEvent) => void,
+    onConnect: () => void,
+    onLost: () => void,
+    enabled: boolean
+): LiveConnection {
+    return useSocket(authorization, null, onEvent, onConnect, enabled, onLost);
+}
+
+/**
+ * A token good for at least another minute, renewed if needed: the server only checks it on CONNECT,
+ * so an open connection outlives it, but every reconnect needs a live one.
+ */
+const signedIn = async () => `Bearer ${(await getFreshToken()) ?? ""}`;
+
+function useSocket(
+    authorization: () => Promise<string>,
+    topic: string | null,
+    onEvent: (event: LiveEvent) => void,
+    onConnect: () => void,
+    enabled: boolean,
+    onLost?: () => void
+): LiveConnection {
     const [connection, setConnection] = useState<LiveConnection>("connecting");
 
     // Keep the newest callbacks without reconnecting when they change.
-    const handlers = useRef({ onEvent, onConnect });
+    const handlers = useRef({ onEvent, onConnect, onLost });
     useEffect(() => {
-        handlers.current = { onEvent, onConnect };
+        handlers.current = { onEvent, onConnect, onLost };
     });
 
     useEffect(() => {
@@ -34,18 +65,21 @@ export function useLiveSocket(
             brokerURL: WS_URL,
             reconnectDelay: 3000,
             beforeConnect: async () => {
-                // A token good for at least another minute, renewed if needed: the server only checks
-                // it on CONNECT, so an open connection outlives it, but every reconnect needs a live one.
-                client.connectHeaders = { Authorization: `Bearer ${(await getFreshToken()) ?? ""}` };
+                client.connectHeaders = { Authorization: await authorization() };
             },
             onConnect: () => {
                 const deliver = (body: string) => handlers.current.onEvent(JSON.parse(body) as LiveEvent);
-                client.subscribe(`/topic/campaigns/${campaignId}/live`, frame => deliver(frame.body));
+                if (topic) {
+                    client.subscribe(topic, frame => deliver(frame.body));
+                }
                 client.subscribe("/user/queue/live", frame => deliver(frame.body));
                 setConnection("connected");
                 handlers.current.onConnect();
             },
-            onWebSocketClose: () => setConnection("disconnected"),
+            onWebSocketClose: () => {
+                setConnection("disconnected");
+                handlers.current.onLost?.();
+            },
             onStompError: () => setConnection("disconnected")
         });
 
@@ -53,7 +87,7 @@ export function useLiveSocket(
         return () => {
             void client.deactivate();
         };
-    }, [campaignId, enabled]);
+    }, [authorization, topic, enabled]);
 
     return connection;
 }

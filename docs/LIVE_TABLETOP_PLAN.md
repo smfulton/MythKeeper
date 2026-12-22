@@ -63,6 +63,8 @@ Legend: ⬜ planned · 🔨 in progress · ✅ done
 
 ---
 
+The same table can also be watched on a TV or projector: see 4.21 in the [feature map](FEATURE_MAP.md).
+
 ## 2. Who can do what
 
 | Action | GM (OWNER / DM) | Player |
