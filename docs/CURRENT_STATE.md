@@ -516,7 +516,9 @@ to 3 aren't needed. H2 isn't possible: the migrations use PL/pgSQL, JSONB and pa
    your Postgres.** The compose file uses password `password`.
 3. `cd backend && ./mvnw spring-boot:run` → http://localhost:8080/api/health
 4. `cd frontend && npm install && npm run dev` → http://localhost:5173
-   (set `VITE_API_URL` in `frontend/.env.local` to point the UI at another API).
+   (set `VITE_API_URL` in `frontend/.env.local` to point the UI at another API). It also prints a link and QR code
+   for phones on the same Wi-Fi: the dev server passes `/api` and `/ws` on to the backend (`frontend/vite.config.ts`).
+   This is only in the dev server, never in a build.
 5. Uploaded maps and token pictures go to `backend/uploads/` (gitignored; `app.storage.dir` changes it).
 6. Tests: `./mvnw test`. They run on a fresh built-in PostgreSQL, never on your own database; CI
    uses its own Postgres service (`SPRING_PROFILES_ACTIVE=ci`).
