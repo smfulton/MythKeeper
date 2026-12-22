@@ -1082,7 +1082,7 @@ Built on `feature/session-zero`. The Session zero panel above the lines and veil
 | 8.6 | **Profile** | Avatar (3.2), pronouns. The time zone is done (7.2) |
 | 8.7 | ✅ **Delete my account & download my data** | Settings → Your data and account. **Download:** a ZIP with `my-data.json` (profile, devices, characters, journals, answers, own chat messages) and each owned campaign as an importable file; no uploads yet. **Delete:** asks for the password. Owned campaigns others play in must be handed over or deleted first; those nobody else is in go too, after being listed. The `app_user` row is really deleted: private things cascade, authorship becomes null ("Deleted user"), characters stay unclaimed. Names in log lines are replaced in the campaigns they were still in, unless someone there has the same name. **A new table that points at `app_user` must choose CASCADE or SET NULL, and new personal data belongs in `AccountExportService`** |
 | 8.8 | ✅ **Invite by link** | On `feature/join-links`. An invite code as a link (`/join#CODE`) and a QR code. The page says who invites to what, signed in or not, and nothing else about the campaign; signing in or up leads back to it (a new account is signed in at once). The code is after the `#` and sent in a request body, so no log has it. The table screen can show a QR code too (4.21): its invite is for a player and lasts at most a day. **Left:** sending invites by email, which needs a mail server (X.12) |
-| 8.9 | ✅ **Onboarding** | On `feature/first-steps`. A checklist on the dashboard of new accounts, a GM's or a player's. It ticks itself off from what exists (`FirstStepsService`), can be skipped, and goes away once finished; Settings brings it back. Empty pages of a campaign say what belongs there, with one button. **Idea, not decided:** a sample campaign to look around in |
+| 8.9 | ✅ **Onboarding** | On `feature/first-steps`. A checklist on the dashboard of new accounts, a GM's or a player's. It ticks itself off from what exists (`FirstStepsService`), can be skipped, and goes away once finished; Settings brings it back. Empty pages of a campaign say what belongs there, with one button. ✅ **Sample campaign**, on `feature/sample-campaign`: "The Drowned Bell", with 3 maps, 5 heroes, a story and a guided tour in its last session; from the dashboard or the Campaigns page. It doesn't tick off first steps |
 | 8.10 | 💡 Looking for group | Public campaign listings players can apply to |
 
 ### 8.1 Password reset: details
@@ -1169,7 +1169,8 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
-    Since then: ✅ **8.9 first steps**, on `feature/first-steps`.
+    Since then: ✅ **sample campaign**, on `feature/sample-campaign`.
+    Before that: ✅ **8.9 first steps**, on `feature/first-steps`.
     Before that: ✅ **8.8 join links**, on `feature/join-links`.
     Before that: ✅ **4.21 table screen**, on `feature/table-screen`.
     Before that: ✅ **5.11 sheet beside the map**, on `feature/sheet-beside-map`.

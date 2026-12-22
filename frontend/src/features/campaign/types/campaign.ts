@@ -16,6 +16,8 @@ export interface CampaignResponse {
     status: CampaignStatus;
     /** When it was last completed, archived or opened again. */
     statusChangedAt: string | null;
+    /** The ready-made one to look around in. */
+    sample: boolean;
     createdAt: string;
     updatedAt: string;
 }

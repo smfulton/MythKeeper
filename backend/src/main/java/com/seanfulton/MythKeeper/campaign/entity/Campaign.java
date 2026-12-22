@@ -67,6 +67,10 @@ public class Campaign extends PublicEntity {
     @Column(name = "initiative_enabled", nullable = false)
     private boolean initiativeEnabled = true;
 
+    /** The ready-made one to look around in (see SampleCampaignService). A copy of it is a normal campaign. */
+    @Column(nullable = false)
+    private boolean sample;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
