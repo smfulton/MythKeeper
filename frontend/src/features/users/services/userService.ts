@@ -1,4 +1,5 @@
 import { api } from "../../../api/client";
+import type { DiceSkin } from "../../dice/skin";
 import type { NextSession, PollToAnswer } from "../../campaign/schedule/types/schedule";
 
 import type { PlayerCharacterResponse } from "../../campaign/characters/types/character";
@@ -8,6 +9,8 @@ export interface UserResponse {
     displayName: string;
     /** For emails, which can't ask the browser. Null if it isn't known. */
     timeZone: string | null;
+    /** Null while they have the dice everyone starts with. */
+    dice: DiceSkin | null;
 }
 
 /** Dashboard counts. Sessions and quests count only what this user is allowed to see. */

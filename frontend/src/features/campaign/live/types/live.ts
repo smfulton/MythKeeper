@@ -1,3 +1,4 @@
+import type { DiceSkin } from "../../../dice/skin";
 import type { MapFog, MapGrid } from "../../maps/types/map";
 import type { CombatResponse, MapTokenResponse } from "../../maps/tokens/token";
 
@@ -106,6 +107,8 @@ export interface LiveMessageResponse {
     rollBreakdown: string | null;
     /** Every die of every roll; null for older messages and plain chat. */
     rollDetail: RollDetail | null;
+    /** How the author's dice look; null for the usual ones. */
+    dice: DiceSkin | null;
     createdAt: string;
 }
 

@@ -1,4 +1,5 @@
-import type { DiceRoll } from "../../live/types/live";
+import type { DiceRoll } from "../campaign/live/types/live";
+import { DEFAULT_SKIN, type DiceSkin } from "./skin";
 import { apply, cross, multiply, solidDice, turn, unit, type Matrix, type SolidDie, type Vec } from "./solids";
 
 /** With more dice than this only the numbers show. */
@@ -37,6 +38,14 @@ export interface DiceThrow {
     /** Throws at the same time get a place each. */
     place: number;
     dice: ThrownDie[];
+    skin: DiceSkin;
+}
+
+interface Look {
+    skin?: DiceSkin | null;
+    /** All next to each other. */
+    oneRow?: boolean;
+    random?: () => number;
 }
 
 const Z: Vec = [0, 0, 1];
@@ -48,7 +57,7 @@ function lyingWith(top: Vec, up: Vec, askew: number): Matrix {
 }
 
 /** The dice of all rolls of a message in one throw; null when they are too many to look at. */
-export function throwDice(key: string, rolls: DiceRoll[], place: number, startedAt: number, random: () => number = Math.random): DiceThrow | null {
+export function throwDice(key: string, rolls: DiceRoll[], place: number, startedAt: number, look: Look = {}): DiceThrow | null {
     const found = rolls.flatMap(roll => roll.terms.flatMap(term => (term.dice ?? []).flatMap(die =>
         solidDice(term.sides ?? 0, die.value).map(solid => ({
             ...solid,
@@ -58,13 +67,15 @@ export function throwDice(key: string, rolls: DiceRoll[], place: number, started
     if (found.length === 0 || found.length > MAX_THROWN) {
         return null;
     }
+    const { skin, oneRow = false, random = Math.random } = look;
     const between = (from: number, to: number) => from + random() * (to - from);
     // From one side, a little up or down: they all come out of the same hand.
     const heading = (random() < 0.5 ? 0 : Math.PI) + between(-0.45, 0.45);
-    const columns = Math.ceil(Math.sqrt(found.length * 1.7));
+    const columns = oneRow ? found.length : Math.ceil(Math.sqrt(found.length * 1.7));
     const rows = Math.ceil(found.length / columns);
     return {
         key, startedAt, place,
+        skin: skin ?? DEFAULT_SKIN,
         dice: found.map((die, index): ThrownDie => {
             const row = Math.floor(index / columns);
             const inRow = row === rows - 1 ? found.length - row * columns : columns;

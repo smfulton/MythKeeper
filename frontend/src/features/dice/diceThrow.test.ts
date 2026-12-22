@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { DiceRoll } from "../../live/types/live";
+import type { DiceRoll } from "../campaign/live/types/live";
 import { dieAt, MAX_THROWN, THROW_MS, throwDice } from "./diceThrow";
 import { apply, cross, dot, solidDice, type Matrix, type Vec } from "./solids";
 

@@ -110,6 +110,8 @@ For a group in one room: the GM opens `/screen#CODE` on a TV, a tablet or a seco
 - **Dice roll over the map** before their result shows: real shapes (a d100 is two d10s, a d2 a coin), drawn by the page itself without a 3D library.
   The server decides the roll; the page works out a tumble that ends on it. Dropped dice fade, a natural 20 or 1 lights up. More than 20 dice, a fourth
   throw at the same time, and devices set to less motion show only the result.
+- **Everyone has their own dice.** In Settings: twelve ready-made ones, or a style (solid, marble, metal, gem, galaxy, ember), a color and a number color.
+  A roll carries the look its author has now. The patterns are painted by the browser, so there are no pictures to load or license.
 - **The GM's switches:** curtain (only the campaign's name), initiative, dice, follow the turn. A handout can cover the map, whether or not players have it.
 - **It looks after itself:** reconnects, keeps the TV awake where the browser can, hides the pointer.
 

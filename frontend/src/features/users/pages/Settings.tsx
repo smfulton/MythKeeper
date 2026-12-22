@@ -4,6 +4,7 @@ import { Moon, Sun } from "lucide-react";
 import { getErrorMessage } from "../../../api/client";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useTheme } from "../../../theme/ThemeProvider";
+import DiceSection from "../../dice/DiceSection";
 import NotificationSettingsSection from "../../notifications/components/NotificationSettingsSection";
 import AccountSection from "../components/AccountSection";
 import DevicesSection from "../components/DevicesSection";
@@ -261,6 +262,7 @@ export default function Settings() {
                     getCurrentUser().then(updateUser).catch(error => console.warn("Could not load the profile again", error));
                 }}
             />
+            <DiceSection panelClass={panelClass} />
             <NotificationSettingsSection key={emailVersion} panelClass={panelClass} />
             <PasswordSection />
             <DevicesSection panelClass={panelClass} />

@@ -207,6 +207,27 @@ class TableScreenApiTest {
     }
 
     @Test
+    void aRoll_comesWithTheDiceOfWhoRolled() throws Exception {
+        newLink();
+        goLive();
+        String dice = "/api/v1/users/me/dice";
+        mvc.perform(as(player, get("/api/v1/users/me"))).andExpect(jsonPath("$.dice").value(nullValue()));
+        for (String wrong : List.of("{'style': 'SOLID', 'color': 'red', 'numbers': '#ffffff'}", "{'style': 'SOLID', 'color': '#ffffff'}",
+                "{'style': 'CHEESE', 'color': '#ffffff', 'numbers': '#ffffff'}", "{'style': 'SOLID', 'color': '#ffffff;', 'numbers': '#ffffff'}")) {
+            send(player, put(dice), wrong).andExpect(status().isBadRequest());
+        }
+        send(player, put(dice), "{'style': 'EMBER', 'color': '#FF8800', 'numbers': '#ffffff'}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.dice.style").value("EMBER")).andExpect(jsonPath("$.dice.color").value("#ff8800"));
+
+        say("/roll 1d20");
+        say("No dice here");
+        List<LiveEvent> messages = events.stream(LiveDelivery.class).map(LiveDelivery::event).filter(event -> event.type() == Type.MESSAGE).toList();
+        assertTrue(messages.stream().filter(event -> event.message().rollDetail() != null)
+                .allMatch(event -> event.message().dice().color().equals("#ff8800") && event.message().withoutUsernames().dice() != null));
+        assertTrue(messages.stream().anyMatch(event -> event.message().rollDetail() == null && event.message().dice() == null));
+    }
+
+    @Test
     void theXCard_isNeverSent() {
         assertEquals(Optional.empty(), ScreenView.of(LiveEvent.xCard("campaign", "tap")));
     }

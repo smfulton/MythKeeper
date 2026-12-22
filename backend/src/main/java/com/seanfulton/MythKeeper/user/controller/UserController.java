@@ -17,6 +17,7 @@ import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterServi
 import com.seanfulton.MythKeeper.common.ratelimit.Limit;
 import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.dto.ChangePasswordRequest;
+import com.seanfulton.MythKeeper.user.dto.DiceSkin;
 import com.seanfulton.MythKeeper.user.dto.UpdateProfileRequest;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
 import com.seanfulton.MythKeeper.user.dto.UserSummaryResponse;
@@ -56,6 +57,12 @@ public class UserController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(userService.updateProfile(authentication.getName(), request));
+    }
+
+    @Operation(summary = "Choose how my dice look on a table screen")
+    @PutMapping("/me/dice")
+    public ResponseEntity<UserResponse> changeDice(@Valid @RequestBody DiceSkin request, Authentication authentication) {
+        return ResponseEntity.ok(userService.changeDice(authentication.getName(), request));
     }
 
     @Operation(summary = "Change my password (needs the current one; a wrong one is 400). Signs out every other device")

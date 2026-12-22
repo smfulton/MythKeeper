@@ -63,6 +63,7 @@ import com.seanfulton.MythKeeper.dice.DiceRoll;
 import com.seanfulton.MythKeeper.dice.DiceRoller;
 import com.seanfulton.MythKeeper.common.ratelimit.Limit;
 import com.seanfulton.MythKeeper.common.ratelimit.RateLimits;
+import com.seanfulton.MythKeeper.user.dto.DiceSkin;
 import com.seanfulton.MythKeeper.user.entity.User;
 
 import jakarta.persistence.EntityManager;
@@ -721,6 +722,7 @@ public class LiveSessionService {
                 message.getRollTotal(),
                 message.getRollBreakdown(),
                 detail,
+                detail == null || author == null ? null : DiceSkin.of(author),
                 message.getCreatedAt()
         );
     }

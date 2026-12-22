@@ -15,14 +15,14 @@ import { placeTokens, upsertTokens } from "../../live/utils/tabletop";
 import type { MapTokenResponse } from "../../maps/tokens/token";
 import type { MapImageState } from "../../maps/hooks/useMapImage";
 import { usePicture } from "../../pictures/usePicture";
-import RollingDice from "../components/RollingDice";
+import RollingDice from "../../../dice/RollingDice";
 import ScreenCover from "../components/ScreenCover";
 import ScreenDice from "../components/ScreenDice";
 import ScreenHandout from "../components/ScreenHandout";
 import ScreenInitiative from "../components/ScreenInitiative";
 import { useRecentlyMoved, useScreenAwake } from "../hooks/useScreenAwake";
 import { getScreenState, isGone, screenAuthorization, screenMapPicture, screenTokenPicture, setScreenCode, type ScreenState } from "../services/screenApi";
-import { FADE_MS, MAX_THROWS, REST_MS, THROW_MS, throwDice, type DiceThrow } from "../utils/diceThrow";
+import { FADE_MS, MAX_THROWS, REST_MS, THROW_MS, throwDice, type DiceThrow } from "../../../dice/diceThrow";
 import { addRolls, rollsOf, rollTime, viewOfTurn, type ScreenRoll, type ScreenViewpoint } from "../utils/screen";
 
 const PING_MS = 2_500;
@@ -108,7 +108,7 @@ function Screen({ code }: { code: string }) {
         const added = rollsOf(message);
         // The next place while another throw is still there, else the middle.
         const thrown = stillPlease() || throws.length >= MAX_THROWS ? null
-            : throwDice(message.id, added.map(roll => roll.roll), throws.length === 0 ? 0 : place.current + 1, performance.now());
+            : throwDice(message.id, added.map(roll => roll.roll), throws.length === 0 ? 0 : place.current + 1, performance.now(), { skin: message.dice });
         if (thrown) {
             place.current = thrown.place;
             setThrows(current => [...current, thrown]);
@@ -268,7 +268,7 @@ function Screen({ code }: { code: string }) {
                     />
                 )}
                 {state?.handout && <ScreenHandout handout={state.handout} />}
-                {state?.dice && <RollingDice throws={throws} />}
+                {state?.dice && <RollingDice throws={throws} className="absolute inset-0 z-40" />}
                 {state?.dice && <ScreenDice rolls={rolls} />}
             </div>
             {state?.initiative && combat && tokens.some(token => token.initiative != null) && <ScreenInitiative tokens={tokens} combat={combat} />}
