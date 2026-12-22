@@ -84,7 +84,7 @@ export default function GridPanel({ draft, onDraft, fitting, fitCount, onFitCoun
                         {[1, 2, 3, 4, 5, 10].map(count => <option key={count} value={count}>{count} × {count}</option>)}
                     </select>
                 </div>
-                <p>{fitting ? `Drag a box over exactly ${fitCount} × ${fitCount} squares of the map.` : "For maps with squares already drawn on them."}</p>
+                <p>{fitting ? `Drag a box over exactly ${fitCount} × ${fitCount} squares of the map. Right-drag moves the map.` : "For maps with squares already drawn on them."}</p>
             </div>
 
             <NumberField label="Square size (px)" value={draft.cell} step={0.5} min={8} max={2048} onChange={cell => onDraft({ ...draft, cell })} />

@@ -57,7 +57,8 @@ const LONG_PRESS_MS = 500;
 const GLIDE_MS = 450;
 
 /**
- * Pan and zoom a map picture: drag to pan, wheel or pinch to zoom (around the pointer),
+ * Pan and zoom a map picture: drag to pan (with the right or middle button also while a tool, which
+ * takes the left one, is on, and over tokens), wheel or pinch to zoom (around the pointer),
  * and fit to the screen. Built on pointer events and a CSS transform, so it works with a
  * mouse, a pen and touch, and scales to big images without redrawing.
  */
@@ -75,11 +76,24 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
     const holdTimer = useRef<number | undefined>(undefined);
     const [gliding, setGliding] = useState(false);
     const glideTimer = useRef<number | undefined>(undefined);
+    /** Dragging with the right or middle button. */
+    const [panning, setPanning] = useState(false);
 
     useEffect(() => () => {
         window.clearTimeout(holdTimer.current);
         window.clearTimeout(glideTimer.current);
     }, []);
+
+    // The browser's menu opens where the right button is let go, perhaps beside the map.
+    useEffect(() => {
+        if (!panning) {
+            return;
+        }
+        const noMenu = (event: Event) => event.preventDefault();
+        window.addEventListener("contextmenu", noMenu);
+        // The menu comes just after the button is up.
+        return () => void window.setTimeout(() => window.removeEventListener("contextmenu", noMenu), 100);
+    }, [panning]);
 
     function cancelHold() {
         window.clearTimeout(holdTimer.current);
@@ -215,7 +229,15 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
     }, [zoomAt]);
 
     function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
-        if (event.button !== 0 && event.pointerType === "mouse") {
+        if (event.pointerType === "mouse" && event.button !== 0) {
+            // Only moves the map: no click, box or ping. Tools and tokens leave these buttons alone.
+            if (event.button <= 2) {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                press.current = null;
+                setGliding(false);
+                setPanning(true);
+            }
             return;
         }
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -285,6 +307,7 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
 
     function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
         pointers.current.delete(event.pointerId);
+        setPanning(false);
         cancelHold();
         const start = press.current;
         press.current = null;
@@ -312,8 +335,10 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            // A long press on touch would open the browser's menu instead of pinging.
-            onContextMenu={event => onLongPress && event.preventDefault()}
+            // The right button moves the map, and a long press on touch pings.
+            onContextMenu={event => event.preventDefault()}
+            // The middle button would start the browser's own scrolling.
+            onMouseDown={event => event.button === 1 && event.preventDefault()}
             onDoubleClick={event => {
                 if (event.target !== event.currentTarget && (event.target as HTMLElement).closest("[data-token]")) {
                     return;
@@ -338,9 +363,9 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
                     onDropData(data, fx, fy);
                 }
             }}
-            className="relative h-full w-full cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
+            className={`relative h-full w-full touch-none overflow-hidden select-none ${panning ? "cursor-grabbing" : "cursor-grab active:cursor-grabbing"}`}
             role="application"
-            aria-label={`Map: ${name}. Drag to pan, scroll or pinch to zoom, F to fit, hold still to ping.`}
+            aria-label={`Map: ${name}. Drag to pan (right-drag while a tool is on), scroll or pinch to zoom, F to fit, hold still to ping.`}
         >
             <div
                 className="absolute left-0 top-0 origin-top-left"
