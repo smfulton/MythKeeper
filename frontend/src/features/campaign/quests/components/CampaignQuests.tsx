@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import EmptyState from "../../../../components/ui/EmptyState";
 import { RECOVERABLE } from "../../trash/utils/trash";
 import QuestCard from "./QuestCard";
 import QuestForm from "./QuestForm";
@@ -132,7 +133,7 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
                     </p>
                 </div>
 
-                {canManage && !creating && (
+                {canManage && !creating && (quests.length > 0 || loading || error) && (
                     <button
                         onClick={() => {
                             setCreating(true);
@@ -183,11 +184,11 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
                 {error && <p className="text-sm text-red-500">{error}</p>}
 
                 {!loading && !error && quests.length === 0 && !creating && (
-                    <p className="text-sm text-zinc-500">
+                    <EmptyState action={canManage && { label: "Add Quest", onClick: () => setCreating(true) }}>
                         {canManage
                             ? "No quests yet. Add the hooks and goals your party is chasing."
                             : "No quests have been shared yet."}
-                    </p>
+                    </EmptyState>
                 )}
 
                 {!loading && quests.length > 0 && shown.length === 0 && (

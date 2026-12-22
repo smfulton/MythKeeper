@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import EmptyState from "../../../../components/ui/EmptyState";
 import { RECOVERABLE } from "../../trash/utils/trash";
 import NpcCard from "./NpcCard";
 import type { SearchFocus } from "../../search/types/focus";
@@ -121,7 +122,7 @@ export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChan
                     </p>
                 </div>
 
-                {canManage && !creating && (
+                {canManage && !creating && (npcs.length > 0 || loading || error) && (
                     <button
                         onClick={() => {
                             setCreating(true);
@@ -159,11 +160,11 @@ export default function CampaignNpcs({ campaignId, canManage, refreshKey, onChan
                 {error && <p className="text-sm text-red-500">{error}</p>}
 
                 {!loading && !error && npcs.length === 0 && !creating && (
-                    <p className="text-sm text-zinc-500">
+                    <EmptyState action={canManage && { label: "Add NPC", onClick: () => setCreating(true) }}>
                         {canManage
                             ? "No NPCs yet. Add the allies, villains and shopkeepers your party meets."
                             : "No NPCs have been shared yet."}
-                    </p>
+                    </EmptyState>
                 )}
 
                 {needle && shown.length === 0 && (

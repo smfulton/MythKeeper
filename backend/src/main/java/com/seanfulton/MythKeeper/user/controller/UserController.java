@@ -18,10 +18,13 @@ import com.seanfulton.MythKeeper.common.ratelimit.Limit;
 import com.seanfulton.MythKeeper.common.ratelimit.RateLimited;
 import com.seanfulton.MythKeeper.user.dto.ChangePasswordRequest;
 import com.seanfulton.MythKeeper.user.dto.DiceSkin;
+import com.seanfulton.MythKeeper.user.dto.FirstStepsResponse;
+import com.seanfulton.MythKeeper.user.dto.HideFirstStepsRequest;
 import com.seanfulton.MythKeeper.user.dto.UpdateProfileRequest;
 import com.seanfulton.MythKeeper.user.dto.UserResponse;
 import com.seanfulton.MythKeeper.user.dto.UserSummaryResponse;
 import com.seanfulton.MythKeeper.user.entity.User;
+import com.seanfulton.MythKeeper.user.service.FirstStepsService;
 import com.seanfulton.MythKeeper.user.service.UserService;
 import com.seanfulton.MythKeeper.user.service.UserSummaryService;
 
@@ -42,6 +45,8 @@ public class UserController {
     private final UserSummaryService summaryService;
 
     private final PlayerCharacterService characterService;
+
+    private final FirstStepsService firstStepsService;
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getCurrentUser(Authentication authentication) {
@@ -82,6 +87,18 @@ public class UserController {
     @GetMapping("/me/summary")
     public ResponseEntity<UserSummaryResponse> getSummary(Authentication authentication) {
         return ResponseEntity.ok(summaryService.getSummary(currentUser(authentication)));
+    }
+
+    @Operation(summary = "The checklist for new people, with what is done so far")
+    @GetMapping("/me/first-steps")
+    public FirstStepsResponse getFirstSteps(Authentication authentication) {
+        return firstStepsService.get(currentUser(authentication));
+    }
+
+    @Operation(summary = "Skip or finish the checklist, or bring it back")
+    @PutMapping("/me/first-steps")
+    public FirstStepsResponse hideFirstSteps(@Valid @RequestBody HideFirstStepsRequest request, Authentication authentication) {
+        return firstStepsService.hide(request.hidden(), currentUser(authentication));
     }
 
     @Operation(summary = "My characters across every campaign I belong to")

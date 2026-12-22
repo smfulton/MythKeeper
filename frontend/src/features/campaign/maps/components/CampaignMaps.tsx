@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import EmptyState from "../../../../components/ui/EmptyState";
 import LocationSelect from "../../locations/components/LocationSelect";
 import { getLocations } from "../../locations/services/locationApi";
 import type { LocationResponse } from "../../locations/types/location";
@@ -108,7 +109,7 @@ export default function CampaignMaps({ campaignId, refreshKey }: Props) {
                     </p>
                 </div>
 
-                {!uploading && (
+                {!uploading && (maps.length > 0 || loading || error) && (
                     <button
                         onClick={() => setUploading(true)}
                         className="btn btn-primary"
@@ -138,9 +139,9 @@ export default function CampaignMaps({ campaignId, refreshKey }: Props) {
                 {error && <p className="text-sm text-red-500">{error}</p>}
 
                 {!loading && !error && maps.length === 0 && !uploading && (
-                    <p className="text-sm text-zinc-500">
+                    <EmptyState action={{ label: "Upload Map", onClick: () => setUploading(true) }}>
                         No maps yet. Upload a battle map or region map to show it at the table later.
-                    </p>
+                    </EmptyState>
                 )}
 
                 {maps.length > 0 && (

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Dices } from "lucide-react";
 
 import { getErrorMessage } from "../../api/client";
@@ -49,6 +50,15 @@ export default function DiceSection({ panelClass }: { panelClass: string }) {
     const [error, setError] = useState("");
     const [done, setDone] = useState(false);
 
+    // From the first steps on the dashboard.
+    const { hash } = useLocation();
+    const section = useRef<HTMLElement>(null);
+    useEffect(() => {
+        if (hash === "#dice") {
+            section.current?.scrollIntoView();
+        }
+    }, [hash]);
+
     const skin = chosen ?? saved;
     const throws = useMemo(() => [{ ...thrown, skin }], [thrown, skin]);
 
@@ -72,7 +82,7 @@ export default function DiceSection({ panelClass }: { panelClass: string }) {
     }
 
     return (
-        <section className={panelClass}>
+        <section ref={section} id="dice" className={`scroll-mt-6 ${panelClass}`}>
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">My dice</h2>
             <p className="text-sm text-zinc-500">How your rolls look when a GM shows the game on a table screen.</p>
 

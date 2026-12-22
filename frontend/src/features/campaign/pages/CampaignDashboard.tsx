@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import ImportCampaignButton from "../backup/components/ImportCampaignButton";
 import CampaignCard from "../components/CampaignCard";
@@ -6,6 +7,7 @@ import CampaignForm from "../components/CampaignForm";
 import JoinCampaignForm from "../components/JoinCampaignForm";
 
 import { getErrorMessage } from "../../../api/client";
+import EmptyState from "../../../components/ui/EmptyState";
 import { createCampaign, getCampaigns } from "../services/campaignService";
 
 import type { CampaignResponse, CreateCampaignRequest } from "../types/campaign";
@@ -13,10 +15,13 @@ import { byStatus } from "../utils/campaignStatus";
 
 export default function CampaignDashboard() {
 
+    const navigate = useNavigate();
+    const fromFirstSteps = useLocation().hash === "#new";
+
     const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [showCreate, setShowCreate] = useState(false);
+    const [showCreate, setShowCreate] = useState(fromFirstSteps);
 
     // Bumping this re-runs the fetch effect (after create / join).
     const [reloadKey, setReloadKey] = useState(0);
@@ -50,6 +55,11 @@ export default function CampaignDashboard() {
 
     async function handleCreate(request: CreateCampaignRequest) {
         await createCampaign(request);
+        if (fromFirstSteps) {
+            // The next step waits there.
+            void navigate("/dashboard");
+            return;
+        }
         setShowCreate(false);
         reload();
     }
@@ -85,7 +95,7 @@ export default function CampaignDashboard() {
                     Join a campaign
                 </h2>
                 <p className="mb-3 text-sm text-zinc-500">
-                    Enter the invite code your Game Master shared with you.
+                    Open the link your Game Master sent you, or enter its code here.
                 </p>
                 <JoinCampaignForm onJoined={reload} />
             </section>
@@ -100,11 +110,9 @@ export default function CampaignDashboard() {
                 {error && <p className="text-red-500">{error}</p>}
 
                 {!loading && !error && campaigns.length === 0 && (
-                    <div className="rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
-                        <p className="text-zinc-500">
-                            No campaigns yet. Create your first one, or join with an invite code.
-                        </p>
-                    </div>
+                    <EmptyState action={!showCreate && { label: "New Campaign", onClick: () => setShowCreate(true) }}>
+                        No campaigns yet. Create your first one, or join with an invite.
+                    </EmptyState>
                 )}
 
                 <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
