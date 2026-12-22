@@ -34,7 +34,6 @@ import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
-import com.seanfulton.MythKeeper.common.exception.GoneException;
 import com.seanfulton.MythKeeper.common.exception.InviteNotFoundException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -159,11 +158,11 @@ class CampaignInviteServiceTest {
     }
 
     @Test
-    void join_expiredCode_isGone() {
+    void join_expiredCode_isLikeAnUnknownOne() {
         CampaignInvite invite = invite(CampaignRole.PLAYER, LocalDateTime.now().minusMinutes(1));
         when(inviteRepository.findByInviteCode("ABCDE12345")).thenReturn(Optional.of(invite));
 
-        assertThrows(GoneException.class, () -> service.joinCampaign(join("abcde12345"), player));
+        assertThrows(InviteNotFoundException.class, () -> service.joinCampaign(join("abcde12345"), player));
         verify(memberRepository, never()).save(any());
     }
 

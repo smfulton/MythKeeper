@@ -29,7 +29,7 @@ export default function JoinCampaignForm({ onJoined }: Props) {
             setInviteCode("");
             onJoined();
         } catch (err) {
-            // Backend distinguishes invalid / expired / already-a-member.
+            // The server says why: a wrong or expired code, already a member, or a campaign that is over.
             setError(getErrorMessage(err, "Could not join with that invite code."));
         } finally {
             setLoading(false);

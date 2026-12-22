@@ -147,7 +147,7 @@ public class NpcService {
             return null;
         }
         return locationRepository.findByIdAndCampaign(locationId, campaign)
-                .orElseThrow(() -> new BadRequestException("Location not found in this campaign: " + locationId));
+                .orElseThrow(() -> new BadRequestException("Location not found in this campaign"));
     }
 
     /** Scoped to the campaign, and hidden from players unless PUBLIC: both read as 404. */

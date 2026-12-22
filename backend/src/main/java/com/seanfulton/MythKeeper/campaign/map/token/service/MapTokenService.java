@@ -139,7 +139,7 @@ public class MapTokenService {
                     throw new BadRequestException("Pick a character to place");
                 }
                 PlayerCharacter character = characterRepository.findByIdAndCampaign(request.characterId(), campaign)
-                        .orElseThrow(() -> new BadRequestException("Character not found in this campaign: " + request.characterId()));
+                        .orElseThrow(() -> new BadRequestException("Character not found in this campaign"));
                 if (tokenRepository.existsByMapAndCharacter(map, character)) {
                     throw new ConflictException(character.getName() + " is already on this map");
                 }
@@ -156,7 +156,7 @@ public class MapTokenService {
                     throw new BadRequestException("Pick an NPC to place");
                 }
                 Npc npc = npcRepository.findByIdAndCampaign(request.npcId(), campaign)
-                        .orElseThrow(() -> new BadRequestException("NPC not found in this campaign: " + request.npcId()));
+                        .orElseThrow(() -> new BadRequestException("NPC not found in this campaign"));
                 if (tokenRepository.existsByMapAndNpc(map, npc)) {
                     throw new ConflictException(npc.getName() + " is already on this map");
                 }
@@ -276,12 +276,14 @@ public class MapTokenService {
     public MapTokenResponse update(Long mapId, Long tokenId, UpdateTokenRequest request, CampaignAccess access, User user) {
         CampaignMap map = lockMap(mapId, access.campaign());
         boolean gm = access.isOwnerOrDm();
+        if (!gm && !liveSessionService.isShownToTable(access.campaign(), map.getId())) {
+            throw new NotFoundException("Map not found");
+        }
         MapToken token = tokenRepository.findByIdAndMap(tokenId, map)
                 .orElseThrow(() -> new NotFoundException("Token not found on this map"));
 
         if (!gm) {
-            if (!liveSessionService.isShownToTable(access.campaign(), map.getId())
-                    || !TokenSight.of(token).includes(user.getUsername())) {
+            if (!TokenSight.of(token).includes(user.getUsername())) {
                 throw new NotFoundException("Token not found on this map");
             }
             if (!ownedBy(token, user)) {

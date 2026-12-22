@@ -1,6 +1,6 @@
 # MythKeeper: Public URLs & Anti-Enumeration Plan
 
-_Feature X.21 in [FEATURE_MAP.md](FEATURE_MAP.md). Written 2026-12-15. Status: ✅ built 2026-12-18 on `feature/public-ids`. X.15 added the limits of E4 (not on refresh or 404s) and on invite codes (E5; codes have 50 bits, but an expired one still says so). E3 waits for X.12._
+_Feature X.21 in [FEATURE_MAP.md](FEATURE_MAP.md). Written 2026-12-15. Status: ✅ built 2026-12-18 on `feature/public-ids`. X.15 added the limits of E4 (not on refresh or 404s) and on invite codes (E5). Checked end to end 2026-12-21 on `feature/public-id-check` (step 9). Only E3 is open: it needs working email, so it comes after X.14._
 
 ## Why
 
@@ -80,6 +80,9 @@ Obscurity is a **second layer**. Every rule below assumes the permission checks 
 - DTOs expose `id` = the public ID (string). The bigint never leaves the server.
 - `NoDatabaseIdsTest` follows every type the controllers return or accept, and the live events. It fails
   if one has a number called an id, or takes one without `@PublicId`.
+- `EveryAddressTest` calls every address the app has with real data and fails if a database number is in an answer,
+  a header, a notification or a live event. It takes the addresses from the app, so a new one is checked too, and
+  fails until a new request body has an example in it.
 - Live messages were ordered by their number in the app; they are now ordered by time.
 - The frontend types change `id: number` → `id: string`. TypeScript then points at every place that
   needs updating.
@@ -92,9 +95,9 @@ Obscurity is a **second layer**. Every rule below assumes the permission checks 
 | E2 | **Login timing:** for an unknown username, still run a BCrypt check against a dummy hash, so the response takes the same time. A disabled account is only mentioned after the right password | Returns at once for an unknown user, so a stopwatch reveals real usernames |
 | E3 | **Sign-up:** "username taken" can't be hidden (people pick usernames), but "email already exists" can: once email exists (X.12), say "check your email" for both cases and send a "you already have an account" mail | Says "Email already exists" |
 | E4 | **Rate limits** (with X.15) on login, register, refresh, invite joins and 404s per user / IP, so guessing is slow even where a leak remains | None |
-| E5 | **Invite codes:** check the length and alphabet give at least about 40 bits; limit join attempts per user (E4); expired and revoked codes give the same message as wrong ones | Uses `SecureRandom`; length to confirm |
-| E6 | **Error bodies:** a generic message for 500s and no stack traces, SQL or class names in production (`spring.web.error.include-*`) | To check under the prod profile |
-| E7 | **Swagger UI off in production** (`springdoc.api-docs.enabled=false` in the prod profile) or behind a sign-in | On everywhere |
+| E5 | **Invite codes:** check the length and alphabet give at least about 40 bits; limit join attempts per user (E4); expired and revoked codes give the same message as wrong ones | ✅ 50 bits, 10 tries in 15 minutes, and one answer for wrong, revoked and expired codes |
+| E6 | **Error bodies:** a generic message for 500s and no stack traces, SQL or class names in production (`spring.web.error.include-*`) | ✅ Off in every profile; 500s answer with an error code (X.13) |
+| E7 | **Swagger UI off in production** (`springdoc.api-docs.enabled=false` in the prod profile) or behind a sign-in | ✅ Off in the prod profile |
 | E8 | **Usernames in URLs:** `/members/{username}` stays (usernames are public inside a campaign), but only members can call it, with 404 otherwise | Member-only |
 | E9 | **Security headers** for public production: CSP, `X-Content-Type-Options`, `Referrer-Policy: same-origin` (so campaign URLs aren't sent to other sites), HSTS | Set on the API. The page that serves the built frontend needs its own (X.14) |
 
@@ -120,6 +123,10 @@ API and in page links.
 9. Smoke test: walk every page and API as a member, a non-member and a signed-out user. Check that
    no number shows anywhere (scan responses for `"id":\s*\d`), and that 404 is identical for
    missing and forbidden.
+   ✅ `EveryAddressTest` does this for the API on every test run: an outsider gets the same 404 for a campaign and for
+   nothing, someone else's things are nothing in one's own campaign, what is hidden is nothing to a player, and
+   without signing in nothing answers. It found error messages such as "Location not found in this campaign: 52"
+   (the number for something real, -1 for nothing), now without the number.
 
 **Size:** L. It touches every controller, but each change is small.
 **When:** before X.14 deployment and before inviting anyone outside your group. Ideally

@@ -116,7 +116,7 @@ public class QuestService {
             return null;
         }
         return npcRepository.findByIdAndCampaign(npcId, campaign)
-                .orElseThrow(() -> new BadRequestException("NPC not found in this campaign: " + npcId));
+                .orElseThrow(() -> new BadRequestException("NPC not found in this campaign"));
     }
 
     private Location findLocation(Long locationId, Campaign campaign) {
@@ -124,7 +124,7 @@ public class QuestService {
             return null;
         }
         return locationRepository.findByIdAndCampaign(locationId, campaign)
-                .orElseThrow(() -> new BadRequestException("Location not found in this campaign: " + locationId));
+                .orElseThrow(() -> new BadRequestException("Location not found in this campaign"));
     }
 
     /** Scoped to the campaign, and hidden from players unless PUBLIC: both read as 404. */

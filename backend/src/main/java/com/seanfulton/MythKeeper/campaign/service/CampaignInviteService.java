@@ -24,7 +24,6 @@ import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
-import com.seanfulton.MythKeeper.common.exception.GoneException;
 import com.seanfulton.MythKeeper.common.exception.InviteNotFoundException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -111,12 +110,10 @@ public class CampaignInviteService {
     public CampaignResponse joinCampaign(JoinCampaignRequest request, User user) {
         String inviteCode = request.getInviteCode().trim().toUpperCase();
 
+        // One answer for both, so that guessing doesn't tell which codes were real.
         CampaignInvite invite = campaignInviteRepository.findByInviteCode(inviteCode)
+                .filter(found -> found.getExpiresAt() == null || !found.getExpiresAt().isBefore(LocalDateTime.now()))
                 .orElseThrow(InviteNotFoundException::new);
-
-        if (invite.getExpiresAt() != null && invite.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new GoneException("Invite code has expired");
-        }
 
         Campaign campaign = invite.getCampaign();
 
