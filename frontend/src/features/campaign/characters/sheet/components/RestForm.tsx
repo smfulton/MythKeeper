@@ -73,7 +73,7 @@ export default function RestForm({ sheet, rest, onRested, onCancel, children }: 
             {!changes && !error && <p className="text-sm text-zinc-500">Working out what it gives back...</p>}
             {changes?.length === 0 && <p className="text-sm text-zinc-500">There is nothing else to recover.</p>}
             {changes && changes.length > 0 && (
-                <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-x-4 @lg:grid-cols-2">
                     {changes.map(change => {
                         const key = keyOf(change);
                         return (

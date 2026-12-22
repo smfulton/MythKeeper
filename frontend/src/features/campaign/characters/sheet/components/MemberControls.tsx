@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ExternalLink, Shield, X } from "lucide-react";
+import { FileText, Shield, X } from "lucide-react";
 
 import type { PartyMember } from "../types/party";
 import type { SheetPlayAction } from "../types/sheet";
@@ -45,14 +45,15 @@ interface Props {
     busy: boolean;
     /** Tells whether it worked. */
     onPlay: (action: SheetPlayAction) => Promise<boolean>;
-    sheetLink: string;
+    /** Opens its sheet beside the map. */
+    onOpenSheet: () => void;
 }
 
 const chipButton = "rounded border border-zinc-300 px-1.5 py-0.5 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-800";
 const input = "rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
 /** What counts at the table, changed on the character's sheet: hit points and conditions. */
-export default function MemberControls({ member, busy, onPlay, sheetLink }: Props) {
+export default function MemberControls({ member, busy, onPlay, onOpenSheet }: Props) {
     const { hp, conditions } = member;
     const [name, setName] = useState("");
     const [rounds, setRounds] = useState("");
@@ -130,15 +131,13 @@ export default function MemberControls({ member, busy, onPlay, sheetLink }: Prop
                 </div>
             )}
 
-            {/* A tab of its own: the map stays, and rolls reach the same chat. */}
-            <a
-                href={sheetLink}
-                target="_blank"
-                rel="noreferrer"
+            <button
+                type="button"
+                onClick={onOpenSheet}
                 className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
             >
-                <ExternalLink size={12} /> Open sheet
-            </a>
+                <FileText size={12} /> Open sheet
+            </button>
         </div>
     );
 }

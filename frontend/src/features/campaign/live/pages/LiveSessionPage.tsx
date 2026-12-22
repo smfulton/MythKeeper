@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Captions, CaptionsOff, Circle, Cloud, CloudFog, Cone, Grid3x3, Group as GroupIcon, Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
+import { Box, Captions, CaptionsOff, Circle, Cloud, CloudFog, Cone, FileText, Grid3x3, Group as GroupIcon, Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
@@ -39,6 +39,7 @@ import PingLayer from "../components/table/PingLayer";
 import FogLayer from "../components/table/FogLayer";
 import FogPaintLayer from "../components/table/FogPaintLayer";
 import FogPanel, { type FogTool } from "../components/table/FogPanel";
+import SheetPanel from "../components/table/SheetPanel";
 import TablePanel from "../components/table/TablePanel";
 import TokenLayer from "../components/table/TokenLayer";
 import SelectionBar from "../components/table/SelectionBar";
@@ -68,6 +69,11 @@ import type {
 function isTyping(target: EventTarget | null): boolean {
     return target instanceof HTMLElement
         && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+}
+
+/** In a part that uses the keys itself, such as the sheet beside the map: Tab there goes to the next field. */
+function hasOwnKeys(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest("[data-own-keys]") !== null;
 }
 
 /** What Ctrl+Z puts back: tokens' earlier places, removed tokens, or HP and conditions changed together. */
@@ -160,6 +166,14 @@ export default function LiveSessionPage() {
 
     const [panelCollapsed, setPanelCollapsed] = useStoredFlag("mk.live.panelCollapsed", window.innerWidth < 768);
     const [chatOpen, setChatOpen] = useStoredFlag("mk.live.chatOpen", true);
+    /** Whose sheet is open beside the map, and the one to open next time. */
+    const [openSheet, setOpenSheet] = useState<string | null>(null);
+    const [lastSheet, setLastSheet] = useState<string | null>(null);
+    /** The open sheet has edits that closing it would lose. */
+    const sheetUnsaved = useRef(false);
+    const setSheetUnsaved = useCallback((unsaved: boolean) => {
+        sheetUnsaved.current = unsaved;
+    }, []);
     /** The newest message id seen before the chat was closed, for the unread count. */
     const [seenId, setSeenId] = useState<string | null>(null);
 
@@ -833,7 +847,7 @@ export default function LiveSessionPage() {
     useEffect(() => {
         shortcuts.current = (event: KeyboardEvent) => {
             // An open window (a handout) has the keys to itself.
-            if (isTyping(event.target) || event.altKey || document.querySelector("dialog[open]")) {
+            if (isTyping(event.target) || hasOwnKeys(event.target) || event.altKey || document.querySelector("dialog[open]")) {
                 return;
             }
             const key = event.key.toLowerCase();
@@ -961,7 +975,31 @@ export default function LiveSessionPage() {
         }
     }
 
-    if (loadError) {
+    // Only characters whose sheets this user may change are in the party.
+    const sheetChoices = characters.filter(character => party.some(member => member.characterId === character.id));
+
+    function showSheet(characterId: string | null) {
+        if (characterId === openSheet
+            || (sheetUnsaved.current && !window.confirm("Discard your changes to this sheet?"))) {
+            return;
+        }
+        setOpenSheet(characterId);
+        if (characterId) {
+            setLastSheet(characterId);
+        }
+    }
+
+    function toggleSheet() {
+        const chosen = selectedTokens.length === 1 ? selectedTokens[0].characterId : null;
+        const next = sheetChoices.find(character => character.id === chosen)
+            ?? sheetChoices.find(character => character.id === lastSheet)
+            ?? sheetChoices.find(character => character.ownerUsername === myUsername)
+            ?? sheetChoices[0];
+        showSheet(openSheet ? null : next?.id ?? null);
+    }
+
+    // An open sheet may hold edits, so it stays when a reload fails or the session ends.
+    if (loadError && !(campaign && openSheet)) {
         return (
             <div>
                 <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{loadError}</h1>
@@ -998,7 +1036,7 @@ export default function LiveSessionPage() {
     );
 
     // Players wait for the GM; the GM can always open the table to set things up.
-    if (!session && !isGm) {
+    if (!session && !isGm && !openSheet) {
         return (
             <div className="mx-auto max-w-xl">
                 <Link to={campaignPath(campaign)} className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
@@ -1042,7 +1080,7 @@ export default function LiveSessionPage() {
                         </p>
                     ) : (
                         <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                            Table setup <span className="font-normal text-zinc-500">· not live</span>
+                            {isGm ? "Table setup" : "The session has ended"} {isGm && <span className="font-normal text-zinc-500">· not live</span>}
                         </p>
                     )}
                 </div>
@@ -1065,6 +1103,18 @@ export default function LiveSessionPage() {
                             onView={mapId => setPreview(session && mapId === (activeMap?.id ?? null) ? undefined : mapId)}
                             onShow={mapId => void handleShowMap(mapId)}
                         />
+                    )}
+                    {(sheetChoices.length > 0 || openSheet) && (
+                        <button
+                            type="button"
+                            onClick={toggleSheet}
+                            aria-pressed={!!openSheet}
+                            aria-label="Character sheet"
+                            title={openSheet ? "Close the character sheet" : "Character sheet beside the map"}
+                            className={`${toolButton} ${openSheet ? "ring-2 ring-indigo-500" : ""}`}
+                        >
+                            <FileText size={16} />
+                        </button>
                     )}
                     {safety}
                     {loot}
@@ -1160,6 +1210,7 @@ export default function LiveSessionPage() {
                         </button>
                     ))}
                 </div>
+                {loadError && <p className="w-full text-sm text-red-500" role="alert">{loadError}</p>}
                 {actionError && (
                     <p className="w-full text-sm text-red-500" role="alert">
                         {actionError}
@@ -1168,7 +1219,7 @@ export default function LiveSessionPage() {
                 )}
             </div>
 
-            <div className="relative flex min-h-0 flex-1">
+            <div className="@container relative flex min-h-0 flex-1">
 
                 {/* On phones the open panel floats over the map as a drawer. */}
                 <div className={panelCollapsed ? "hidden md:block" : "absolute inset-y-0 left-0 z-30 shadow-2xl md:static md:shadow-none"}>
@@ -1178,7 +1229,7 @@ export default function LiveSessionPage() {
                         party={party}
                         playing={playing}
                         onPlay={handlePlay}
-                        sheetLink={characterId => sheetPath(campaign, characterId)}
+                        onOpenSheet={showSheet}
                         npcs={npcs}
                         tokens={viewedMap ? tokens ?? [] : null}
                         isGm={isGm}
@@ -1410,6 +1461,20 @@ export default function LiveSessionPage() {
                         </p>
                     )}
                 </div>
+
+                {openSheet && (
+                    <SheetPanel
+                        campaignId={campaignId}
+                        characterId={openSheet}
+                        choices={sheetChoices}
+                        onChoose={showSheet}
+                        link={sheetPath(campaign, openSheet)}
+                        live={!!session}
+                        version={characterReload + reloadKey}
+                        onUnsaved={setSheetUnsaved}
+                        onClose={() => showSheet(null)}
+                    />
+                )}
             </div>
         </div>
     );

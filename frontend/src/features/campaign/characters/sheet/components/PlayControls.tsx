@@ -192,7 +192,7 @@ export function AddRow({ field, busy, onPlay }: { field: SheetField; busy: boole
             role="group"
             aria-label={`Add to ${field.label}`}
             onKeyDown={onEnter(() => void add())}
-            className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3"
+            className="mt-2 grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-3"
         >
             {field.columns?.map(column => (
                 <label key={column.key} className="block text-xs text-zinc-500">

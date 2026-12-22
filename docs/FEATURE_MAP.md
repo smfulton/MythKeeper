@@ -353,7 +353,7 @@ and rolls of a game system; a character stores its template and its values. Myth
 | 5.8 | **Custom sheet builder** | Copy a preset or start blank; add sections and fields; preview while editing; share a template within a campaign. Built-in help explains each field type by comparing it with the 5e preset ("a *track* is like 5e death saves", "a *resource* is like HP or spell slots") |
 | 5.9 | **Level-up & history** | A change log of the sheet; level-up steps defined by the template where the system has levels |
 | 5.10 | 💡 Sheet sharing, print & export | Read-only share link, print or PDF (with 7.8), export and import templates as JSON |
-| 5.11 | Sheet beside the map | A character's sheet open next to the map on the live page, in a narrow layout (left over from 5.3 and 5.5) |
+| 5.11 | ✅ **Sheet beside the map** | A character's sheet open next to the map on the live page: roll, count and edit without leaving the table. On `feature/sheet-beside-map` |
 | 5.12 | ✅ **Import from a PDF** | A filled character sheet PDF (the official layout, as D&D Beyond exports it) fills the 5th Edition sheet, read in the browser. On `feature/pdf-import` |
 
 ### 5.0 Claimable characters: details
@@ -787,7 +787,7 @@ character. It loads again at every change of a character.
 |---|---|
 | Damage taken off a token (5.3, 5.4) | **In:** the selected token of a character has the same buttons as its sheet |
 | A rest for the whole party (5.4) | **In,** for the GM: a button per rest in the party view lists what each character gets back; characters can be left out. Every sheet rests by its own template, and one that changed meanwhile isn't touched but shown again |
-| The sheet beside the map (5.3) | **Later (5.11).** The sheet is laid out for a whole window and can hold unsaved edits, so it needs a narrow layout and care when the map changes. Until then the party view opens it in a new tab, where rolls reach the same chat |
+| The sheet beside the map (5.3) | ✅ **Done in 5.11.** The button at the top of the live page, or Open sheet in the party panel, opens it right of the map; without room for both it lies over the map, on phones over all of it. It has nothing to do with which map is shown, asks before unsaved edits are lost, and stays open when the session ends. Import PDF and Change sheet are on the sheet's own page |
 | Damage to several tokens at once | **Later,** with saves for half damage |
 
 **API**
@@ -1138,7 +1138,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     **5.3 click to roll**, on `feature/click-to-roll`, and **5.4 play tracking**, on `feature/play-tracking`, and
     **5.5 token link and party view**, on `feature/token-party-view`.
 18. ✅ **5.6 review of other systems**, on `feature/systems-review`: [docs/systems](systems/README.md).
-    **Phase 5 is paused here:** 5.7 to 5.11 wait until they are asked for. Then: 5.7, one branch per preset with the engine parts it
+    **Phase 5 is paused here:** 5.7 to 5.10 wait until they are asked for (5.11 is done). Then: 5.7, one branch per preset with the engine parts it
     needs (2d6 moves, ranked d20, percentile, Fate, heist crew), and 5.8 the custom sheet builder; Daggerheart, Savage Worlds style and
     d10 pools after it, if wanted and allowed.
 19. 6.4 homebrew creatures, if enemy tokens need stat blocks before the compendium resumes. The rest of Phase 6 stays on hold.
@@ -1148,7 +1148,8 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
-    Since then: ✅ **look-and-feel pass** (one look for buttons, inputs and panels; phone layouts; no light flash in dark mode), on `feature/look-and-feel`.
+    Since then: ✅ **5.11 sheet beside the map**, on `feature/sheet-beside-map`.
+    Before that: ✅ **look-and-feel pass** (one look for buttons, inputs and panels; phone layouts; no light flash in dark mode), on `feature/look-and-feel`.
     Before that: ✅ **campaign menu** (not in the map before: every part of a campaign is a page of its own, listed in the left menu, and the campaign opens on an overview), on `feature/campaign-menu`.
     Before that: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.

@@ -143,7 +143,7 @@ export default function ChatDock({ campaignId, messages, myUsername, isGm, speak
             aria-label="Chat and dice"
             className={`absolute inset-x-2 bottom-2 z-20 flex max-h-[70%] flex-col rounded-xl border border-zinc-200 bg-white/95 shadow-2xl backdrop-blur
                 dark:border-zinc-700 dark:bg-zinc-950/95 sm:inset-x-auto sm:bottom-3 sm:right-3 sm:max-h-[calc(100%-1.5rem)]
-                ${wide ? "sm:w-[36rem]" : "sm:w-96"}`}
+                sm:max-w-[calc(100%-1.5rem)] ${wide ? "sm:w-[36rem]" : "sm:w-96"}`}
         >
             <header className="flex items-center gap-1 border-b border-zinc-200 px-3 py-1.5 dark:border-zinc-800">
                 <MessageSquare size={15} className="text-zinc-500" />
