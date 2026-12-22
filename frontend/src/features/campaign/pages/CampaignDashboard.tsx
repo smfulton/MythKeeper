@@ -5,6 +5,7 @@ import ImportCampaignButton from "../backup/components/ImportCampaignButton";
 import CampaignCard from "../components/CampaignCard";
 import CampaignForm from "../components/CampaignForm";
 import JoinCampaignForm from "../components/JoinCampaignForm";
+import SampleCampaignButton from "../components/SampleCampaignButton";
 
 import { getErrorMessage } from "../../../api/client";
 import EmptyState from "../../../components/ui/EmptyState";
@@ -108,6 +109,15 @@ export default function CampaignDashboard() {
                 {loading && <p className="text-zinc-500">Loading campaigns...</p>}
 
                 {error && <p className="text-red-500">{error}</p>}
+
+                {!loading && !error && !campaigns.some(campaign => campaign.sample) && (
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-800">
+                        <p className="min-w-0 flex-1 basis-60 text-sm text-zinc-500">
+                            Want to look around first? The sample is a whole campaign with maps, characters and a story.
+                        </p>
+                        <SampleCampaignButton />
+                    </div>
+                )}
 
                 {!loading && !error && campaigns.length === 0 && (
                     <EmptyState action={!showCreate && { label: "New Campaign", onClick: () => setShowCreate(true) }}>

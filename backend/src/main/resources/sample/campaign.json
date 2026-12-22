@@ -1,0 +1,1564 @@
+{
+  "backup": {
+    "format": "mythkeeper-campaign",
+    "version": 1,
+    "campaign": {
+      "name": "The Drowned Bell",
+      "system": "D&D 5e",
+      "description": "A sample to look around in: a village, a haunted marsh and a bell that rings under water. An adventure for five characters of level 3, ready to play. For a guided tour, open Sessions and read the GM notes of \"Under the Water\". Change anything you like, or delete it.",
+      "maxCharactersPerPlayer": 1,
+      "playersCreateCharacters": true,
+      "claimsNeedApproval": false,
+      "initiativeEnabled": true,
+      "advancement": "MILESTONES"
+    },
+    "locations": [
+      {
+        "key": "vale",
+        "parentKey": null,
+        "name": "Sallow Vale",
+        "type": "REGION",
+        "description": "A quiet river valley, three days from the nearest city. Willow, mist, eels and long memories. The River Sall floods every spring, and everybody plans around it.",
+        "gmNotes": "The whole sample adventure happens here. Everything on these pages is yours to change or delete.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "reedmere",
+        "parentKey": "vale",
+        "name": "Reedmere",
+        "type": "SETTLEMENT",
+        "description": "Some two hundred people, nine roofs you can see from the well and an empty wooden frame on the green where a bell used to hang. Since the ringing began, doors are barred at dusk.",
+        "gmNotes": "Mood: friendly by day, frightened by night. Nobody mentions the old chapel unless asked, and then everyone looks at the ferryman.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "inn",
+        "parentKey": "reedmere",
+        "name": "The Heron's Rest",
+        "type": "BUILDING",
+        "description": "The only inn, and the warmest room in the vale. Smoked eel, honest beer and a corner table everyone calls \"the council\". Beds are 5 silver a night.",
+        "gmNotes": "Lysa gives the party free beds as long as they are looking for Tobin.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "reeve",
+        "parentKey": "reedmere",
+        "name": "The Reeve's House",
+        "type": "BUILDING",
+        "description": "Blue slate, clean steps and a study full of ledgers. The oldest ledger is missing.",
+        "gmNotes": "The missing ledger is locked in Maelis's desk (DC 13 to pick). It records a payment of 40 gold to Corwen Dray, dated the night of the flood.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "forge",
+        "parentKey": "reedmere",
+        "name": "Brandt's Forge",
+        "type": "BUILDING",
+        "description": "Edda Brandt mends ploughs, pots and, lately, a great many door bolts.",
+        "gmNotes": "Edda can mend the bell's clapper if the party brings it to her. Ringing the bell properly once ends the haunting without a fight.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "landing",
+        "parentKey": "reedmere",
+        "name": "The Landing",
+        "type": "LANDMARK",
+        "description": "A plank jetty with two boats. Corwen's is the one with fresh rope.",
+        "gmNotes": null,
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "marsh",
+        "parentKey": "vale",
+        "name": "The Reedmarsh",
+        "type": "WILDERNESS",
+        "description": "Miles of black water and whispering reed. The ground moves. So do the lights.",
+        "gmNotes": "Leaving the road: Survival DC 12, or lose an hour and meet something from the marsh.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "road",
+        "parentKey": "marsh",
+        "name": "Lantern Road",
+        "type": "LANDMARK",
+        "description": "The one dry way through the marsh. The village keeps lanterns burning along it, and lately someone keeps putting them out.",
+        "gmNotes": "The pale lights put the lanterns out. They are the drowned ringers' memories, looking for the way home.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "bridge",
+        "parentKey": "road",
+        "name": "Pell's Mishap",
+        "type": "LANDMARK",
+        "description": "A plank bridge over the deep channel, now with half a merchant's cart beside it.",
+        "gmNotes": null,
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "hut",
+        "parentKey": "marsh",
+        "name": "Grandmother Moss's Hut",
+        "type": "BUILDING",
+        "description": "A hut on stilts, hung with dried herbs and small brass bells without clappers.",
+        "gmNotes": "She knows the whole story and will trade it for something true that the character has never told anyone.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "chapel",
+        "parentKey": "marsh",
+        "name": "The Sunken Chapel",
+        "type": "DUNGEON",
+        "description": "It sank in one night, thirty years ago, roof and all. Only the leaning tower still shows. The stairs go down, and they are wet.",
+        "gmNotes": "The fog is on for this map: reveal rooms as the party enters them. The bell lies in the nave.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "vestry",
+        "parentKey": "chapel",
+        "name": "The Vestry",
+        "type": "OTHER",
+        "description": "A dry little room of swollen books, with a candle that should have gone out thirty years ago.",
+        "gmNotes": "The register on the table is a handout. The chest is a treasure on the Loot page.",
+        "visibility": "GM_ONLY"
+      },
+      {
+        "key": "crypt",
+        "parentKey": "chapel",
+        "name": "The Ringers' Crypt",
+        "type": "OTHER",
+        "description": "Three stone tombs. One is open.",
+        "gmNotes": "The Bellkeeper rests here by day. She doesn't attack anyone who speaks the names in the register.",
+        "visibility": "GM_ONLY"
+      }
+    ],
+    "npcs": [
+      {
+        "key": "maelis",
+        "name": "Maelis Thorne",
+        "title": "Reeve of Reedmere",
+        "status": "ALIVE",
+        "creatureSize": "MEDIUM",
+        "locationKey": "reeve",
+        "description": "Forty, tired, exact. She writes everything down and hasn't slept in a week. She hired you.",
+        "gmNotes": "Wants: the ringing to stop, quietly. Hides: her father gave the order that sank the chapel. She found out last month.\nVoice: short sentences. Never says \"I'm afraid\".",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "corwen",
+        "name": "Corwen Dray",
+        "title": "The ferryman",
+        "status": "ALIVE",
+        "creatureSize": "MEDIUM",
+        "locationKey": "landing",
+        "description": "Old, broad and kind to dogs. He'll take you anywhere on the water except past the leaning tower.",
+        "gmNotes": "He cut the bell rope thirty years ago, so that no warning rang when the flood was turned toward the marsh. He'll confess if shown the ledger or the clapper (or on Persuasion DC 15).",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "lysa",
+        "name": "Lysa Tamsin",
+        "title": "Innkeeper of the Heron's Rest",
+        "status": "ALIVE",
+        "creatureSize": "MEDIUM",
+        "locationKey": "inn",
+        "description": "Loud, quick and generous. Her nephew Tobin has been gone for four nights and she's still setting a place for him.",
+        "gmNotes": "Will do anything for whoever brings Tobin back.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "edda",
+        "name": "Edda Brandt",
+        "title": "Smith",
+        "status": "ALIVE",
+        "creatureSize": "MEDIUM",
+        "locationKey": "forge",
+        "description": "Arms like fence posts and a very dry sense of humor.",
+        "gmNotes": "Her mother cast the Tide Bell. She knows that it was made to be rung by eight people.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "tobin",
+        "name": "Tobin Tamsin",
+        "title": "Lysa's nephew, twelve years old",
+        "status": "UNKNOWN",
+        "creatureSize": "SMALL",
+        "locationKey": "crypt",
+        "description": "Freckles, a tin whistle, no fear of anything. Last seen walking into the marsh, smiling, at midnight.",
+        "gmNotes": "Alive. He sits in the crypt humming, unharmed. The Bellkeeper thinks he is one of her ringers. He wakes when the bell is rung or the names are read.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "moss",
+        "name": "Grandmother Moss",
+        "title": "The woman in the marsh",
+        "status": "ALIVE",
+        "creatureSize": "MEDIUM",
+        "locationKey": "hut",
+        "description": "Nobody knows how old she is. She talks to the frogs, and waits for them to answer.",
+        "gmNotes": "Was the eighth ringer. She was ill on the night of the flood and has never forgiven herself.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "jory",
+        "name": "Jory Pell",
+        "title": "Traveling merchant",
+        "status": "ALIVE",
+        "creatureSize": "MEDIUM",
+        "locationKey": "bridge",
+        "description": "Cheerful, muddy and missing half his cart. Sells you things you dropped yesterday.",
+        "gmNotes": "Drew the map handout. His prices: healing potion 50 gp, rope 1 gp, \"genuine ghost repellent\" (salt) 5 sp.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "aldous",
+        "name": "Brother Aldous",
+        "title": "Scholar of old bells",
+        "status": "ALIVE",
+        "creatureSize": "MEDIUM",
+        "locationKey": "inn",
+        "description": "Has come a very long way to hear one particular bell, and is starting to wish he hadn't.",
+        "gmNotes": "Useful for hints: he can read the bellfounder's inscription and suggests that a bell wants to be rung, not silenced.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "key": "ysolt",
+        "name": "Ysolt, the Bellkeeper",
+        "title": "Who still keeps the hours",
+        "status": "UNKNOWN",
+        "creatureSize": "MEDIUM",
+        "locationKey": "crypt",
+        "description": "A tall figure in a drowned robe, with a lantern of green water. Her voice is a bell heard from far away.",
+        "gmNotes": "Not evil: she is keeping her watch and gathering her ringers. AC 13, 45 HP, touch +5 for 2d6 cold. Toll (once): everyone within 30 ft, Wisdom DC 13 or frightened for a round.\nEnds peacefully if: the names are read out, the bell is rung once, or Corwen says that he is sorry.",
+        "visibility": "GM_ONLY"
+      },
+      {
+        "key": "garrick",
+        "name": "Garrick Thorne",
+        "title": "The old reeve",
+        "status": "DEAD",
+        "creatureSize": "MEDIUM",
+        "locationKey": "reeve",
+        "description": "Maelis's father. A good man, says everybody, a little too quickly.",
+        "gmNotes": "Dead eleven years. He turned the flood toward the marsh to save the village, and never told anyone who paid for it.",
+        "visibility": "GM_ONLY"
+      }
+    ],
+    "quests": [
+      {
+        "title": "Silence the bell",
+        "status": "ACTIVE",
+        "reward": "200 gold",
+        "description": "Every night at midnight a bell rings out in the marsh, where there is no bell. Find out why, and make it stop.",
+        "gmNotes": "Three ways to end it: fight Ysolt, ring the bell once, or read out the names. Let the table find its own.",
+        "visibility": "PUBLIC",
+        "giverKey": "maelis",
+        "locationKey": "chapel"
+      },
+      {
+        "title": "Bring Tobin home",
+        "status": "ACTIVE",
+        "reward": "Free rooms for life",
+        "description": "Lysa's nephew walked into the marsh four nights ago. His whistle was found on the bridge.",
+        "gmNotes": "He is in the crypt, unharmed.",
+        "visibility": "PUBLIC",
+        "giverKey": "lysa",
+        "locationKey": "marsh"
+      },
+      {
+        "title": "What happened that night?",
+        "status": "ACTIVE",
+        "reward": "A very old book",
+        "description": "Thirty years ago the chapel sank. Nobody in Reedmere wants to talk about it. Why not?",
+        "gmNotes": "The pieces: the ledger (reeve's house), the register (vestry), Grandmother Moss, and Corwen himself.",
+        "visibility": "PUBLIC",
+        "giverKey": "aldous",
+        "locationKey": "reedmere"
+      },
+      {
+        "title": "Keep the lanterns burning",
+        "status": "ACTIVE",
+        "reward": "10 gold a night",
+        "description": "Somebody puts out the lanterns on Lantern Road. Catch them at it.",
+        "gmNotes": "The pale lights do it. They don't mean any harm.",
+        "visibility": "PUBLIC",
+        "giverKey": "maelis",
+        "locationKey": "road"
+      },
+      {
+        "title": "Half a cart, one owner",
+        "status": "COMPLETED",
+        "reward": "A discount, he says",
+        "description": "Jory Pell's cart broke down at the bridge, and something in the water has the other half of his goods.",
+        "gmNotes": null,
+        "visibility": "PUBLIC",
+        "giverKey": "jory",
+        "locationKey": "bridge"
+      },
+      {
+        "title": "Something true",
+        "status": "ACTIVE",
+        "reward": "The story of the flood",
+        "description": "Grandmother Moss will tell what she knows, for something true that you have never told anyone.",
+        "gmNotes": "A roleplaying scene. Give each player a minute in the light.",
+        "visibility": "PUBLIC",
+        "giverKey": "moss",
+        "locationKey": "hut"
+      },
+      {
+        "title": "A new clapper",
+        "status": "ACTIVE",
+        "reward": "The bell, ringing again",
+        "description": "The Tide Bell's clapper is cracked. Edda could mend it, if somebody carried it back to her.",
+        "gmNotes": "Show this one once they've found the bell.",
+        "visibility": "GM_ONLY",
+        "giverKey": "edda",
+        "locationKey": "forge"
+      },
+      {
+        "title": "The smugglers of Withy Wood",
+        "status": "ACTIVE",
+        "reward": "Whatever they hid there",
+        "description": "Boats without lights have been seen on the Sall.",
+        "gmNotes": "A loose thread for after this adventure. It leads wherever you like.",
+        "visibility": "GM_ONLY",
+        "giverKey": null,
+        "locationKey": "vale"
+      }
+    ],
+    "sessions": [
+      {
+        "number": 1,
+        "title": "The Empty Frame",
+        "summary": "The party arrived in Reedmere on market day and found the green deserted by sunset. Over smoked eel at the Heron's Rest they met Lysa, who told them about her missing nephew, and Maelis, who hired them.\n\nAt midnight the bell rang. Pim counted eight strokes. Everyone else counted seven.",
+        "gmNotes": "The eighth stroke is for Moss. Only the halfling hears it, because he was kind to her at the market.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "number": 2,
+        "title": "Lantern Road",
+        "summary": "On the road through the marsh the party found Jory Pell on top of what was left of his cart, with two mire hounds underneath. Brannoc held the bridge, Nerys shot the second one off it, and Jory drew them a map out of gratitude.\n\nCaelum followed a pale light off the path and lost a boot. Tobin's tin whistle lay on the bridge.",
+        "gmNotes": "The rest of the pack is still out there: the marsh map is ready with three of them hidden.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "number": 3,
+        "title": "Something True",
+        "summary": "Grandmother Moss asked each of them for something true. Isolde told her why she left the temple. Nobody has mentioned it since.\n\nIn return she told them where the stairs are, and gave them a warning: \"She isn't wicked. She is on duty.\" The session ended at the top of the chapel stairs, with water dripping somewhere below.",
+        "gmNotes": "Next time starts in the stair room.",
+        "visibility": "PUBLIC"
+      },
+      {
+        "number": 4,
+        "title": "Under the Water (your turn)",
+        "summary": "Not played yet. The party stands at the top of the chapel stairs.",
+        "gmNotes": "This one is yours to play. Try it alone first:\n\n1. Press Play live on this session.\n2. Pick the map \"The Sunken Chapel\" at the top, then Show to players. The party waits in the stair room, and the rest is in fog.\n3. Reveal the nave with the fog tool. The drowned ringers are hidden: show them when the party steps in.\n4. In the initiative panel, press Roll for everyone left, then start and go through the turns.\n5. Roll from a character's sheet, or type /roll 1d20+5 in the chat.\n6. Show a handout: the vestry register is waiting on the Handouts page.\n7. Press End session at the top. The chat log and your notes are kept here.\n\nWhen you've seen enough, delete this campaign under Campaign settings, or keep it and play it. To play it with friends, invite them under Members: the five characters are free to claim.",
+        "visibility": "PUBLIC"
+      }
+    ],
+    "characters": [
+      {
+        "name": "Brannoc Stonehand",
+        "race": "Dwarf",
+        "className": "Fighter",
+        "level": 3,
+        "xp": 900,
+        "creatureSize": "MEDIUM",
+        "description": "A retired bridge guard who isn't very good at being retired. Counts exits, coins and friends, in that order.",
+        "template": "fifth-edition",
+        "sheet": {
+          "subclass": "Champion",
+          "background": "Soldier",
+          "alignment": "Lawful good",
+          "str": 16,
+          "dex": 12,
+          "con": 16,
+          "int": 10,
+          "wis": 12,
+          "cha": 8,
+          "str_save": "proficient",
+          "con_save": "proficient",
+          "athletics": "proficient",
+          "intimidation": "proficient",
+          "perception": "proficient",
+          "survival": "proficient",
+          "speed": 25,
+          "hp": {
+            "current": 31,
+            "max": 31
+          },
+          "hit_dice": {
+            "current": 3
+          },
+          "hit_die": "d10",
+          "armor": 16,
+          "armor_dex": 0,
+          "shield": 2,
+          "attacks": [
+            {
+              "name": "Longsword",
+              "to_hit": 5,
+              "damage": "1d8+5",
+              "type": "Slashing",
+              "range": "5 ft",
+              "notes": "Dueling is included"
+            },
+            {
+              "name": "Handaxe",
+              "to_hit": 5,
+              "damage": "1d6+3",
+              "type": "Slashing",
+              "range": "20/60 ft",
+              "notes": "Light, thrown"
+            }
+          ],
+          "features": [
+            {
+              "name": "Second Wind",
+              "source": "Fighter",
+              "left": 1,
+              "max": 1,
+              "recovers": "Short rest",
+              "notes": "Bonus action: regain 1d10+3 hit points."
+            },
+            {
+              "name": "Action Surge",
+              "source": "Fighter",
+              "left": 1,
+              "max": 1,
+              "recovers": "Short rest",
+              "notes": "One more action on your turn."
+            },
+            {
+              "name": "Improved Critical",
+              "source": "Champion",
+              "notes": "Weapon attacks are critical on a 19 or 20."
+            },
+            {
+              "name": "Fighting Style: Dueling",
+              "source": "Fighter",
+              "notes": "+2 damage with a one-handed weapon."
+            },
+            {
+              "name": "Dwarven Resilience",
+              "source": "Dwarf",
+              "notes": "Advantage on saves against poison, and resistance to poison damage."
+            }
+          ],
+          "proficiencies": "All armor, shields, simple and martial weapons, smith's tools",
+          "languages": "Common, Dwarvish",
+          "senses": "Darkvision 60 ft",
+          "resistances": "Poison",
+          "inventory": [
+            {
+              "name": "Chain mail",
+              "number": 1,
+              "weight": 55,
+              "equipped": true
+            },
+            {
+              "name": "Shield",
+              "number": 1,
+              "weight": 6,
+              "equipped": true
+            },
+            {
+              "name": "Longsword",
+              "number": 1,
+              "weight": 3,
+              "equipped": true
+            },
+            {
+              "name": "Handaxe",
+              "number": 2,
+              "weight": 2
+            },
+            {
+              "name": "Rope, 50 ft",
+              "number": 1,
+              "weight": 10
+            },
+            {
+              "name": "Tinderbox",
+              "number": 1,
+              "weight": 1
+            }
+          ],
+          "gp": 22,
+          "sp": 8,
+          "personality": "Never leaves anybody behind. Hates deep water and says so."
+        }
+      },
+      {
+        "name": "Isolde Fenwick",
+        "race": "Human",
+        "className": "Cleric",
+        "level": 3,
+        "xp": 900,
+        "creatureSize": "MEDIUM",
+        "description": "Left a great temple to look after small places. Laughs easily, forgives slowly.",
+        "template": "fifth-edition",
+        "sheet": {
+          "subclass": "Life",
+          "background": "Hermit",
+          "alignment": "Neutral good",
+          "str": 14,
+          "dex": 10,
+          "con": 14,
+          "int": 10,
+          "wis": 16,
+          "cha": 13,
+          "wis_save": "proficient",
+          "cha_save": "proficient",
+          "insight": "proficient",
+          "medicine": "proficient",
+          "religion": "proficient",
+          "persuasion": "proficient",
+          "speed": 30,
+          "hp": {
+            "current": 24,
+            "max": 24
+          },
+          "hit_dice": {
+            "current": 3
+          },
+          "hit_die": "d8",
+          "armor": 14,
+          "armor_dex": 2,
+          "shield": 2,
+          "spell_ability": "wis",
+          "slots_1": {
+            "current": 4,
+            "max": 4
+          },
+          "slots_2": {
+            "current": 2,
+            "max": 2
+          },
+          "attacks": [
+            {
+              "name": "Mace",
+              "to_hit": 4,
+              "damage": "1d6+2",
+              "type": "Bludgeoning",
+              "range": "5 ft"
+            },
+            {
+              "name": "Guiding Bolt",
+              "to_hit": 5,
+              "damage": "4d6",
+              "type": "Radiant",
+              "range": "120 ft",
+              "notes": "Uses a level 1 slot"
+            }
+          ],
+          "spells": [
+            {
+              "level": 0,
+              "name": "Sacred Flame",
+              "prepared": true,
+              "time": "Action",
+              "range": "60 ft",
+              "components": "V, S",
+              "duration": "Instant",
+              "notes": "Dexterity save or 1d8 radiant damage."
+            },
+            {
+              "level": 0,
+              "name": "Light",
+              "prepared": true,
+              "time": "Action",
+              "range": "Touch",
+              "components": "V, M",
+              "duration": "1 hour",
+              "notes": "An object sheds bright light."
+            },
+            {
+              "level": 0,
+              "name": "Guidance",
+              "prepared": true,
+              "time": "Action",
+              "range": "Touch",
+              "components": "V, S",
+              "duration": "1 minute",
+              "concentration": true,
+              "notes": "+1d4 on one ability check."
+            },
+            {
+              "level": 1,
+              "name": "Cure Wounds",
+              "prepared": true,
+              "time": "Action",
+              "range": "Touch",
+              "components": "V, S",
+              "duration": "Instant",
+              "notes": "Heals 1d8+3, and 3 more as a Life cleric."
+            },
+            {
+              "level": 1,
+              "name": "Bless",
+              "prepared": true,
+              "time": "Action",
+              "range": "30 ft",
+              "components": "V, S, M",
+              "duration": "1 minute",
+              "concentration": true,
+              "notes": "Three creatures add 1d4 to attacks and saves."
+            },
+            {
+              "level": 1,
+              "name": "Healing Word",
+              "prepared": true,
+              "time": "Bonus action",
+              "range": "60 ft",
+              "components": "V",
+              "duration": "Instant",
+              "notes": "Heals 1d4+3, and 3 more as a Life cleric."
+            },
+            {
+              "level": 1,
+              "name": "Guiding Bolt",
+              "prepared": true,
+              "time": "Action",
+              "range": "120 ft",
+              "components": "V, S",
+              "duration": "1 round",
+              "notes": "4d6 radiant; the next attack against the target has advantage."
+            },
+            {
+              "level": 2,
+              "name": "Spiritual Weapon",
+              "prepared": true,
+              "time": "Bonus action",
+              "range": "60 ft",
+              "components": "V, S",
+              "duration": "1 minute",
+              "notes": "A floating weapon hits for 1d8+3 force."
+            },
+            {
+              "level": 2,
+              "name": "Lesser Restoration",
+              "prepared": true,
+              "time": "Action",
+              "range": "Touch",
+              "components": "V, S",
+              "duration": "Instant",
+              "notes": "Ends a disease or one of several conditions."
+            }
+          ],
+          "features": [
+            {
+              "name": "Channel Divinity",
+              "source": "Cleric",
+              "left": 1,
+              "max": 1,
+              "recovers": "Short rest",
+              "notes": "Preserve Life: share out 15 hit points among creatures within 30 ft, up to half their maximum. Or Turn Undead."
+            },
+            {
+              "name": "Disciple of Life",
+              "source": "Life",
+              "notes": "Healing spells restore 2 + the spell's level more."
+            }
+          ],
+          "proficiencies": "Light, medium and heavy armor, shields, simple weapons, herbalism kit",
+          "languages": "Common, Celestial, Elvish",
+          "inventory": [
+            {
+              "name": "Scale mail",
+              "number": 1,
+              "weight": 45,
+              "equipped": true
+            },
+            {
+              "name": "Shield",
+              "number": 1,
+              "weight": 6,
+              "equipped": true
+            },
+            {
+              "name": "Mace",
+              "number": 1,
+              "weight": 4,
+              "equipped": true
+            },
+            {
+              "name": "Holy symbol",
+              "number": 1,
+              "weight": 1,
+              "equipped": true
+            },
+            {
+              "name": "Healer's kit",
+              "number": 1,
+              "weight": 3
+            },
+            {
+              "name": "Incense",
+              "number": 3
+            }
+          ],
+          "gp": 17,
+          "sp": 4,
+          "personality": "Listens first. Can't walk past a grave without straightening the flowers."
+        }
+      },
+      {
+        "name": "Pim Tansy",
+        "race": "Halfling",
+        "className": "Rogue",
+        "level": 3,
+        "xp": 900,
+        "creatureSize": "SMALL",
+        "description": "Has never stolen anything that was properly looked after.",
+        "template": "fifth-edition",
+        "sheet": {
+          "subclass": "Thief",
+          "background": "Urchin",
+          "alignment": "Chaotic good",
+          "str": 8,
+          "dex": 17,
+          "con": 14,
+          "int": 13,
+          "wis": 12,
+          "cha": 14,
+          "dex_save": "proficient",
+          "int_save": "proficient",
+          "stealth": "expertise",
+          "sleight_of_hand": "expertise",
+          "acrobatics": "proficient",
+          "perception": "proficient",
+          "deception": "proficient",
+          "investigation": "proficient",
+          "speed": 25,
+          "hp": {
+            "current": 24,
+            "max": 24
+          },
+          "hit_dice": {
+            "current": 3
+          },
+          "hit_die": "d8",
+          "armor": 12,
+          "attacks": [
+            {
+              "name": "Rapier",
+              "to_hit": 5,
+              "damage": "1d8+3",
+              "type": "Piercing",
+              "range": "5 ft",
+              "notes": "Finesse"
+            },
+            {
+              "name": "Shortbow",
+              "to_hit": 5,
+              "damage": "1d6+3",
+              "type": "Piercing",
+              "range": "80/320 ft"
+            },
+            {
+              "name": "Sneak Attack",
+              "damage": "2d6",
+              "type": "Piercing",
+              "notes": "Once a turn, with advantage or a friend beside the target"
+            }
+          ],
+          "features": [
+            {
+              "name": "Sneak Attack",
+              "source": "Rogue",
+              "notes": "2d6 more damage once a turn, with advantage or a friend beside the target."
+            },
+            {
+              "name": "Cunning Action",
+              "source": "Rogue",
+              "notes": "Bonus action: Dash, Disengage or Hide."
+            },
+            {
+              "name": "Fast Hands",
+              "source": "Thief",
+              "notes": "Bonus action: use an object, pick a lock or a pocket."
+            },
+            {
+              "name": "Lucky",
+              "source": "Halfling",
+              "notes": "Roll a 1 on a d20 again, once."
+            }
+          ],
+          "proficiencies": "Light armor, simple weapons, rapiers, shortswords, longswords, hand crossbows, thieves' tools",
+          "languages": "Common, Halfling, Thieves' Cant",
+          "inventory": [
+            {
+              "name": "Studded leather",
+              "number": 1,
+              "weight": 13,
+              "equipped": true
+            },
+            {
+              "name": "Rapier",
+              "number": 1,
+              "weight": 2,
+              "equipped": true
+            },
+            {
+              "name": "Shortbow",
+              "number": 1,
+              "weight": 2,
+              "equipped": true
+            },
+            {
+              "name": "Arrows",
+              "number": 20,
+              "weight": 1
+            },
+            {
+              "name": "Thieves' tools",
+              "number": 1,
+              "weight": 1
+            },
+            {
+              "name": "Ball bearings",
+              "number": 1,
+              "weight": 2
+            }
+          ],
+          "gp": 9,
+          "sp": 13,
+          "cp": 41,
+          "personality": "Curious about every locked thing. Shares food without being asked."
+        }
+      },
+      {
+        "name": "Caelum Ashgrove",
+        "race": "High elf",
+        "className": "Wizard",
+        "level": 3,
+        "xp": 900,
+        "creatureSize": "MEDIUM",
+        "description": "Writes a book on ghosts. Has not met one yet, and keeps saying so.",
+        "template": "fifth-edition",
+        "sheet": {
+          "subclass": "Evocation",
+          "background": "Sage",
+          "alignment": "Neutral",
+          "str": 8,
+          "dex": 14,
+          "con": 14,
+          "int": 17,
+          "wis": 12,
+          "cha": 10,
+          "int_save": "proficient",
+          "wis_save": "proficient",
+          "arcana": "proficient",
+          "history": "proficient",
+          "investigation": "proficient",
+          "perception": "proficient",
+          "speed": 30,
+          "hp": {
+            "current": 20,
+            "max": 20
+          },
+          "hit_dice": {
+            "current": 3
+          },
+          "hit_die": "d6",
+          "spell_ability": "int",
+          "slots_1": {
+            "current": 4,
+            "max": 4
+          },
+          "slots_2": {
+            "current": 2,
+            "max": 2
+          },
+          "attacks": [
+            {
+              "name": "Fire Bolt",
+              "to_hit": 5,
+              "damage": "1d10",
+              "type": "Fire",
+              "range": "120 ft"
+            },
+            {
+              "name": "Dagger",
+              "to_hit": 4,
+              "damage": "1d4+2",
+              "type": "Piercing",
+              "range": "20/60 ft",
+              "notes": "Finesse, thrown"
+            }
+          ],
+          "spells": [
+            {
+              "level": 0,
+              "name": "Fire Bolt",
+              "prepared": true,
+              "time": "Action",
+              "range": "120 ft",
+              "components": "V, S",
+              "duration": "Instant",
+              "notes": "1d10 fire damage."
+            },
+            {
+              "level": 0,
+              "name": "Mage Hand",
+              "prepared": true,
+              "time": "Action",
+              "range": "30 ft",
+              "components": "V, S",
+              "duration": "1 minute",
+              "notes": "A ghostly hand that carries up to 10 pounds."
+            },
+            {
+              "level": 0,
+              "name": "Prestidigitation",
+              "prepared": true,
+              "time": "Action",
+              "range": "10 ft",
+              "components": "V, S",
+              "duration": "1 hour",
+              "notes": "Small, harmless tricks."
+            },
+            {
+              "level": 1,
+              "name": "Magic Missile",
+              "prepared": true,
+              "time": "Action",
+              "range": "120 ft",
+              "components": "V, S",
+              "duration": "Instant",
+              "notes": "Three darts, 1d4+1 force each. They always hit."
+            },
+            {
+              "level": 1,
+              "name": "Shield",
+              "prepared": true,
+              "time": "Reaction",
+              "range": "Self",
+              "components": "V, S",
+              "duration": "1 round",
+              "notes": "+5 to armor class until your next turn."
+            },
+            {
+              "level": 1,
+              "name": "Mage Armor",
+              "prepared": true,
+              "time": "Action",
+              "range": "Touch",
+              "components": "V, S, M",
+              "duration": "8 hours",
+              "notes": "Armor class 13 + Dexterity."
+            },
+            {
+              "level": 1,
+              "name": "Detect Magic",
+              "prepared": true,
+              "time": "Action",
+              "range": "Self",
+              "components": "V, S",
+              "duration": "10 minutes",
+              "concentration": true,
+              "ritual": true,
+              "notes": "Senses magic within 30 ft."
+            },
+            {
+              "level": 2,
+              "name": "Misty Step",
+              "prepared": true,
+              "time": "Bonus action",
+              "range": "Self",
+              "components": "V",
+              "duration": "Instant",
+              "notes": "Teleport up to 30 ft."
+            },
+            {
+              "level": 2,
+              "name": "Scorching Ray",
+              "prepared": true,
+              "time": "Action",
+              "range": "120 ft",
+              "components": "V, S",
+              "duration": "Instant",
+              "notes": "Three rays, each 2d6 fire on a hit."
+            }
+          ],
+          "features": [
+            {
+              "name": "Arcane Recovery",
+              "source": "Wizard",
+              "left": 1,
+              "max": 1,
+              "recovers": "Long rest",
+              "notes": "After a short rest: spell slots worth 2 levels come back."
+            },
+            {
+              "name": "Sculpt Spells",
+              "source": "Evocation",
+              "notes": "Friends inside your evocation spells take no harm."
+            },
+            {
+              "name": "Fey Ancestry",
+              "source": "Elf",
+              "notes": "Advantage against being charmed; magic can't put you to sleep."
+            }
+          ],
+          "proficiencies": "Daggers, darts, slings, quarterstaffs, light crossbows, longswords, longbows",
+          "languages": "Common, Elvish, Draconic, Sylvan",
+          "senses": "Darkvision 60 ft",
+          "inventory": [
+            {
+              "name": "Spellbook",
+              "number": 1,
+              "weight": 3,
+              "equipped": true
+            },
+            {
+              "name": "Dagger",
+              "number": 1,
+              "weight": 1,
+              "equipped": true
+            },
+            {
+              "name": "Component pouch",
+              "number": 1,
+              "weight": 2,
+              "equipped": true
+            },
+            {
+              "name": "Ink and quills",
+              "number": 1
+            },
+            {
+              "name": "Left boot",
+              "number": 1
+            }
+          ],
+          "gp": 31,
+          "personality": "Corrects people, then apologizes, then corrects the apology."
+        }
+      },
+      {
+        "name": "Nerys Vane",
+        "race": "Half-elf",
+        "className": "Ranger",
+        "level": 3,
+        "xp": 900,
+        "creatureSize": "MEDIUM",
+        "description": "Grew up a day's walk from here. Knows the birds by name, and the marsh by its moods.",
+        "template": "fifth-edition",
+        "sheet": {
+          "subclass": "Hunter",
+          "background": "Outlander",
+          "alignment": "Neutral good",
+          "str": 12,
+          "dex": 16,
+          "con": 14,
+          "int": 10,
+          "wis": 15,
+          "cha": 10,
+          "str_save": "proficient",
+          "dex_save": "proficient",
+          "stealth": "proficient",
+          "survival": "proficient",
+          "nature": "proficient",
+          "animal_handling": "proficient",
+          "perception": "proficient",
+          "speed": 30,
+          "hp": {
+            "current": 28,
+            "max": 28
+          },
+          "hit_dice": {
+            "current": 3
+          },
+          "hit_die": "d10",
+          "armor": 12,
+          "spell_ability": "wis",
+          "slots_1": {
+            "current": 3,
+            "max": 3
+          },
+          "attacks": [
+            {
+              "name": "Longbow",
+              "to_hit": 7,
+              "damage": "1d8+3",
+              "type": "Piercing",
+              "range": "150/600 ft",
+              "notes": "Archery is included"
+            },
+            {
+              "name": "Shortsword",
+              "to_hit": 5,
+              "damage": "1d6+3",
+              "type": "Piercing",
+              "range": "5 ft",
+              "notes": "Finesse, light"
+            }
+          ],
+          "spells": [
+            {
+              "level": 1,
+              "name": "Hunter's Mark",
+              "prepared": true,
+              "time": "Bonus action",
+              "range": "90 ft",
+              "components": "V",
+              "duration": "1 hour",
+              "concentration": true,
+              "notes": "1d6 more damage to one marked target."
+            },
+            {
+              "level": 1,
+              "name": "Goodberry",
+              "prepared": true,
+              "time": "Action",
+              "range": "Touch",
+              "components": "V, S, M",
+              "duration": "Instant",
+              "notes": "Ten berries, each heals 1 and feeds for a day."
+            },
+            {
+              "level": 1,
+              "name": "Speak with Animals",
+              "prepared": true,
+              "time": "Action",
+              "range": "Self",
+              "components": "V, S",
+              "duration": "10 minutes",
+              "ritual": true,
+              "notes": "Talk with beasts."
+            }
+          ],
+          "features": [
+            {
+              "name": "Colossus Slayer",
+              "source": "Hunter",
+              "notes": "Once a turn: 1d8 more damage to a target that is already hurt."
+            },
+            {
+              "name": "Fighting Style: Archery",
+              "source": "Ranger",
+              "notes": "+2 to hit with ranged weapons."
+            },
+            {
+              "name": "Natural Explorer",
+              "source": "Ranger",
+              "notes": "Wetlands: difficult ground doesn't slow the group, and you can't get lost."
+            }
+          ],
+          "proficiencies": "Light and medium armor, shields, simple and martial weapons",
+          "languages": "Common, Elvish, Sylvan",
+          "senses": "Darkvision 60 ft",
+          "inventory": [
+            {
+              "name": "Studded leather",
+              "number": 1,
+              "weight": 13,
+              "equipped": true
+            },
+            {
+              "name": "Longbow",
+              "number": 1,
+              "weight": 2,
+              "equipped": true
+            },
+            {
+              "name": "Shortsword",
+              "number": 2,
+              "weight": 2
+            },
+            {
+              "name": "Arrows",
+              "number": 40,
+              "weight": 2
+            },
+            {
+              "name": "Waders",
+              "number": 1,
+              "weight": 4
+            },
+            {
+              "name": "Dried fish",
+              "number": 5
+            }
+          ],
+          "gp": 12,
+          "sp": 6,
+          "personality": "Quiet until it matters. Leaves the last bite for the crows."
+        }
+      }
+    ],
+    "safety": [
+      {
+        "kind": "LINE",
+        "text": "Harm to children"
+      },
+      {
+        "kind": "VEIL",
+        "text": "Drowning"
+      }
+    ],
+    "currencies": [
+      "Gold",
+      "Silver",
+      "Copper"
+    ],
+    "sessionZero": {
+      "tone": "A ghost story by candlelight: eerie, sad and hopeful at the end. More mystery than slaughter.",
+      "houseRules": "Drinking a potion is a bonus action.\nA natural 20 on a death save gets you back on your feet.\nIf a rule takes more than a minute to look up, the GM decides and we check it later.",
+      "expectations": "We play every other week, about three hours.\nTell the group if you can't make it, at least a day before.\nPhones are for character sheets.\nAnybody can press the X-card, and nobody has to say why."
+    }
+  },
+  "daysAgo": {
+    "1": 21,
+    "2": 14,
+    "3": 7
+  },
+  "maps": [
+    {
+      "file": "village.jpg",
+      "name": "Reedmere",
+      "location": "Reedmere",
+      "revealed": null,
+      "tokens": [
+        {
+          "kind": "PC",
+          "name": "Brannoc Stonehand",
+          "x": 8.5,
+          "y": 6.5
+        },
+        {
+          "kind": "PC",
+          "name": "Isolde Fenwick",
+          "x": 6.5,
+          "y": 7.5
+        },
+        {
+          "kind": "PC",
+          "name": "Pim Tansy",
+          "x": 8.5,
+          "y": 8.5
+        },
+        {
+          "kind": "PC",
+          "name": "Caelum Ashgrove",
+          "x": 5.5,
+          "y": 8.5
+        },
+        {
+          "kind": "PC",
+          "name": "Nerys Vane",
+          "x": 6.5,
+          "y": 9.5
+        },
+        {
+          "kind": "NPC",
+          "name": "Maelis Thorne",
+          "x": 12.5,
+          "y": 6.5
+        },
+        {
+          "kind": "NPC",
+          "name": "Lysa Tamsin",
+          "x": 4.5,
+          "y": 6.5
+        },
+        {
+          "kind": "NPC",
+          "name": "Corwen Dray",
+          "x": 9.5,
+          "y": 11.5
+        },
+        {
+          "kind": "NPC",
+          "name": "Edda Brandt",
+          "x": 14.5,
+          "y": 8.5
+        },
+        {
+          "kind": "NPC",
+          "name": "Brother Aldous",
+          "x": 7.5,
+          "y": 4.5
+        }
+      ]
+    },
+    {
+      "file": "marsh.jpg",
+      "name": "Lantern Road",
+      "location": "Lantern Road",
+      "revealed": null,
+      "tokens": [
+        {
+          "kind": "PC",
+          "name": "Brannoc Stonehand",
+          "x": 5.5,
+          "y": 7.5
+        },
+        {
+          "kind": "PC",
+          "name": "Isolde Fenwick",
+          "x": 2.5,
+          "y": 7.5
+        },
+        {
+          "kind": "PC",
+          "name": "Pim Tansy",
+          "x": 4.5,
+          "y": 6.5
+        },
+        {
+          "kind": "PC",
+          "name": "Caelum Ashgrove",
+          "x": 1.5,
+          "y": 6.5
+        },
+        {
+          "kind": "PC",
+          "name": "Nerys Vane",
+          "x": 6.5,
+          "y": 6.5
+        },
+        {
+          "kind": "NPC",
+          "name": "Jory Pell",
+          "x": 8.5,
+          "y": 7.5
+        },
+        {
+          "kind": "ENEMY",
+          "name": "Mire hound",
+          "x": 14.5,
+          "y": 9.0,
+          "count": 3,
+          "hpDice": "2d8+2",
+          "hidden": true,
+          "playerName": "Growling shape"
+        },
+        {
+          "kind": "ENEMY",
+          "name": "Pale light",
+          "x": 15.0,
+          "y": 3.0,
+          "count": 2,
+          "hpDice": "2d4",
+          "hidden": true,
+          "creatureSize": "TINY"
+        }
+      ]
+    },
+    {
+      "file": "chapel.jpg",
+      "name": "The Sunken Chapel",
+      "location": "The Sunken Chapel",
+      "revealed": [
+        [
+          0.9,
+          4.9,
+          5.1,
+          9.1
+        ]
+      ],
+      "tokens": [
+        {
+          "kind": "PC",
+          "name": "Brannoc Stonehand",
+          "x": 4.5,
+          "y": 6.5
+        },
+        {
+          "kind": "PC",
+          "name": "Isolde Fenwick",
+          "x": 3.5,
+          "y": 8.5
+        },
+        {
+          "kind": "PC",
+          "name": "Pim Tansy",
+          "x": 4.5,
+          "y": 7.5
+        },
+        {
+          "kind": "PC",
+          "name": "Caelum Ashgrove",
+          "x": 1.5,
+          "y": 7.5
+        },
+        {
+          "kind": "PC",
+          "name": "Nerys Vane",
+          "x": 3.5,
+          "y": 5.5
+        },
+        {
+          "kind": "ENEMY",
+          "name": "Drowned ringer",
+          "x": 9.0,
+          "y": 10.0,
+          "count": 4,
+          "hpDice": "2d8+4",
+          "hidden": true,
+          "playerName": "Figure in the water"
+        },
+        {
+          "kind": "ENEMY",
+          "name": "Marsh crab",
+          "x": 13.0,
+          "y": 10.0,
+          "count": 1,
+          "hpDice": "4d10+4",
+          "hidden": true,
+          "creatureSize": "LARGE",
+          "playerName": "Something large"
+        },
+        {
+          "kind": "ENEMY",
+          "name": "Crypt guard",
+          "x": 16.5,
+          "y": 10.5,
+          "count": 1,
+          "hpDice": "3d8+3",
+          "hidden": true
+        },
+        {
+          "kind": "NPC",
+          "name": "Ysolt, the Bellkeeper",
+          "x": 17.5,
+          "y": 9.5,
+          "hidden": true,
+          "maxHp": 45
+        },
+        {
+          "kind": "NPC",
+          "name": "Tobin Tamsin",
+          "x": 17.5,
+          "y": 12.5,
+          "hidden": true
+        }
+      ]
+    }
+  ],
+  "handouts": [
+    {
+      "title": "Notice on the inn door",
+      "shown": true,
+      "body": "BY ORDER OF THE REEVE\n\nNobody is to go into the marsh after sundown.\nNobody is to answer the bell.\n\nWhoever can make it stop will be paid 200 gold, and no questions asked.\n\nM. Thorne"
+    },
+    {
+      "title": "Jory Pell's map of the vale",
+      "shown": true,
+      "file": "vale.jpg",
+      "body": "Drawn on the back of an unpaid bill, with great confidence and no scale."
+    },
+    {
+      "title": "Tobin's note",
+      "shown": true,
+      "body": "Aunt Lysa,\n\ndon't be cross. The bell knows my name. It says there is a place free, and that I only have to hold the rope for a little while.\n\nI took the good lantern. Back for breakfast.\n\nTobin"
+    },
+    {
+      "title": "The bellfounder's inscription",
+      "shown": false,
+      "body": "Around the rim of the bell, under the weed:\n\nEIGHT HANDS TO RING ME, EIGHT HEARTS TO KEEP.\nI WAKE THE LIVING. I WALK THE DROWNED TO SLEEP.\n\nBelow it, a maker's mark: Brandt."
+    },
+    {
+      "title": "The vestry register",
+      "shown": false,
+      "body": "The last page, in a careful hand:\n\nOn watch tonight, the ringers of the Tide Bell:\n\nYsolt Marrow, keeper\nAnselm Reed\nWilla Tamsin\nOld Peter Vane\nThe brothers Hale, Tom and Ned\nGriet of the mill\nMargery Moss (ill, excused)\n\nWater rising. We ring until we are told to stop.\n\nNobody told them."
+    }
+  ],
+  "loot": {
+    "stash": {
+      "money": {
+        "Gold": 64,
+        "Silver": 35
+      },
+      "items": [
+        {
+          "name": "Potion of healing",
+          "quantity": 3,
+          "notes": "Heals 2d4+2."
+        },
+        {
+          "name": "Lantern oil",
+          "quantity": 4
+        },
+        {
+          "name": "Tobin's tin whistle",
+          "quantity": 1,
+          "notes": "Found on the bridge.",
+          "gmNotes": "If somebody plays it in the crypt, Tobin wakes up."
+        }
+      ]
+    },
+    "characters": {
+      "Pim Tansy": [
+        {
+          "name": "A brass bell without a clapper",
+          "quantity": 1,
+          "notes": "A present from Grandmother Moss.",
+          "gmNotes": "Grows warm when Ysolt is near."
+        }
+      ],
+      "Brannoc Stonehand": [
+        {
+          "name": "Mire hound fang",
+          "quantity": 2
+        }
+      ]
+    },
+    "treasures": [
+      {
+        "name": "The vestry chest",
+        "money": {
+          "Gold": 120,
+          "Silver": 60
+        },
+        "items": [
+          {
+            "name": "Silver hand bell",
+            "quantity": 1,
+            "notes": "Worth 25 gold.",
+            "gmNotes": "Ringing it stops the drowned for one round."
+          },
+          {
+            "name": "Scroll of Lesser Restoration",
+            "quantity": 1
+          }
+        ]
+      },
+      {
+        "name": "The open tomb",
+        "money": {
+          "Gold": 40
+        },
+        "items": [
+          {
+            "name": "The Bellkeeper's lantern",
+            "quantity": 1,
+            "notes": "Burns under water, with a green light.",
+            "gmNotes": "In its light, the dead are seen as they were in life."
+          },
+          {
+            "name": "Cloak of protection",
+            "quantity": 1,
+            "notes": "+1 to armor class and saving throws. Needs attunement."
+          }
+        ]
+      }
+    ]
+  },
+  "journal": [
+    {
+      "title": "What we know so far",
+      "shared": true,
+      "session": 3,
+      "body": "- The bell sank with the chapel thirty years ago. It still rings at midnight.\n- Pim hears eight strokes. The rest of us hear seven.\n- The ferryman won't go near the tower.\n- Moss: \"She isn't wicked. She is on duty.\"\n- Tobin went in on his own, smiling."
+    },
+    {
+      "title": "Ideas for next time",
+      "shared": false,
+      "session": 3,
+      "body": "Private entries like this one are only for whoever wrote them.\n\n- Let the candle in the vestry go out when somebody lies.\n- Ask Nerys's player: was Old Peter Vane family?\n- If they read the names, take your time. One name, one stroke, one light going out."
+    }
+  ]
+}

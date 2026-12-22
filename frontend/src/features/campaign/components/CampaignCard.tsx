@@ -37,6 +37,11 @@ export default function CampaignCard({
                     "
                 >
                     {campaign.name}
+                    {campaign.sample && (
+                        <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 align-middle text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                            Sample
+                        </span>
+                    )}
                     {campaign.status !== "ACTIVE" && (
                         <span className="ml-2 rounded-full bg-zinc-200 px-2 py-0.5 align-middle text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                             {statusLabel(campaign.status)}

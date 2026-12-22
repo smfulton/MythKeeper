@@ -154,6 +154,7 @@ public class CampaignService {
                 .initiativeEnabled(campaign.isInitiativeEnabled())
                 .status(campaign.getStatus())
                 .statusChangedAt(campaign.getStatusChangedAt())
+                .sample(campaign.isSample())
                 .createdAt(campaign.getCreatedAt())
                 .updatedAt(campaign.getUpdatedAt())
                 .build();

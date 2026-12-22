@@ -31,6 +31,9 @@ public class CampaignResponse {
 
     private java.time.Instant statusChangedAt;
 
+    /** The ready-made one to look around in. */
+    private boolean sample;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

@@ -92,7 +92,7 @@ export default function Dashboard() {
 
     const guide = first && !first.hidden ? first : null;
     // The guide offers to create or join one instead.
-    const choosing = guide !== null && guide.campaign === null;
+    const choosing = guide !== null && guide.campaign === null && campaigns.length === 0;
 
     return (
         <div className="mx-auto w-full max-w-7xl space-y-8 p-0 sm:p-6">

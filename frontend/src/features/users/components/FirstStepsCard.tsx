@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Circle, Dices, PartyPopper, Users } from "lucide-react";
+import { Check, Circle, Compass, Dices, PartyPopper, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../api/client";
 import JoinCampaignForm from "../../campaign/components/JoinCampaignForm";
+import SampleCampaignButton from "../../campaign/components/SampleCampaignButton";
 import type { FirstSteps } from "../services/firstStepsApi";
 import { isFinished, nextStep, STEP_TEXTS } from "../utils/firstSteps";
 
@@ -55,7 +56,7 @@ export default function FirstStepsCard({ first, onJoined, onSkip }: Props) {
                     <h2 className={heading}>How do you want to start?</h2>
                     {skipButton}
                 </div>
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <div className="card flex flex-col items-start">
                         <Dices size={24} aria-hidden="true" className="text-indigo-500" />
                         <h3 className="mt-3 font-semibold text-zinc-900 dark:text-zinc-100">I run the game</h3>
@@ -67,6 +68,12 @@ export default function FirstStepsCard({ first, onJoined, onSkip }: Props) {
                         <h3 className="mt-3 font-semibold text-zinc-900 dark:text-zinc-100">I&apos;m a player</h3>
                         <p className="mb-4 mt-1 text-sm text-zinc-500">Open the link your GM sent you, or enter its code here.</p>
                         <JoinCampaignForm onJoined={onJoined} />
+                    </div>
+                    <div className="card flex flex-col items-start md:col-span-2 xl:col-span-1">
+                        <Compass size={24} aria-hidden="true" className="text-indigo-500" />
+                        <h3 className="mt-3 font-semibold text-zinc-900 dark:text-zinc-100">Let me look around</h3>
+                        <p className="mb-4 mt-1 text-sm text-zinc-500">A whole campaign, ready to play: maps, characters, secrets and a haunted bell.</p>
+                        <SampleCampaignButton className="mt-auto" />
                     </div>
                 </div>
                 {problem}

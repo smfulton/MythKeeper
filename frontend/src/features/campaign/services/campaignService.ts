@@ -114,3 +114,8 @@ export async function transferCampaign(id: string, username: string): Promise<Ca
 export async function duplicateCampaign(id: string, name: string): Promise<CampaignResponse> {
     return (await api.post<CampaignResponse>(`/v1/campaigns/${id}/duplicate`, { name: name.trim() || null })).data;
 }
+
+/** The ready-made campaign to look around in: mine if I have it already, else a new one. */
+export async function openSampleCampaign(): Promise<CampaignResponse> {
+    return (await api.post<CampaignResponse>("/v1/campaigns/sample")).data;
+}

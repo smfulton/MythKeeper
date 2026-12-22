@@ -34,9 +34,9 @@ public class FirstStepsService {
         if (user.isFirstStepsHidden()) {
             return FirstStepsResponse.gone();
         }
-        // Nothing can be done in a campaign that is over. Newest first.
+        // Nothing can be done in a campaign that is over, and the sample is only for looking around. Newest first.
         List<CampaignMember> memberships = memberRepository.findMembershipsForUser(user).stream()
-                .filter(member -> !member.getCampaign().getStatus().isReadOnly())
+                .filter(member -> !member.getCampaign().getStatus().isReadOnly() && !member.getCampaign().isSample())
                 .toList();
         List<Campaign> run = campaigns(memberships, true);
         List<Campaign> played = campaigns(memberships, false);
