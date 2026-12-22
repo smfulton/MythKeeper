@@ -1146,7 +1146,7 @@ export default function LiveSessionPage() {
                         <button
                             onClick={handleEnd}
                             disabled={busy}
-                            className="flex items-center gap-1 rounded-md bg-red-600 px-2.5 py-1 text-sm text-white hover:bg-red-500 disabled:opacity-50"
+                            className="btn btn-sm btn-danger"
                         >
                             <Square size={13} /> End<span className="hidden sm:inline"> session</span>
                         </button>
@@ -1154,7 +1154,7 @@ export default function LiveSessionPage() {
                         <button
                             onClick={handleStart}
                             disabled={busy}
-                            className="flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-sm text-white hover:bg-indigo-500 disabled:opacity-50"
+                            className="btn btn-sm btn-primary"
                         >
                             <Play size={13} /> {busy ? "Starting…" : "Start session"}
                         </button>

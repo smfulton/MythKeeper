@@ -237,7 +237,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                         {sheet.campaignName}
                     </Link>
                     <h1 className="mt-1 break-words text-3xl font-bold text-zinc-900 dark:text-zinc-100">{sheet.characterName}</h1>
-                    <p className="text-sm text-zinc-500">
+                    <p className="mt-1 text-sm text-zinc-500">
                         {[sheet.summary, `${sheet.template.name} sheet`].filter(Boolean).join(" · ")}
                     </p>
                 </div>
@@ -249,7 +249,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                 type="button"
                                 aria-expanded={rest?.key === key}
                                 onClick={() => setResting(rest?.key === key ? null : key)}
-                                className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                className="btn btn-secondary"
                             >
                                 <BedDouble size={16} />
                                 {label}
@@ -262,7 +262,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                 setImporting(true);
                             }}
                             title="Fill this sheet from a character sheet PDF, such as D&D Beyond's"
-                            className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                            className="btn btn-secondary"
                         >
                             <FileUp size={16} />
                             Import PDF
@@ -273,7 +273,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                 setResting(null);
                                 setChangingTemplate(true);
                             }}
-                            className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                            className="btn btn-secondary"
                         >
                             <Replace size={16} />
                             Change sheet
@@ -287,7 +287,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                                 setPlayError("");
                                 setDraft({});
                             }}
-                            className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
+                            className="btn btn-primary"
                         >
                             <Pencil size={16} />
                             Edit sheet
@@ -373,18 +373,18 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                 <section
                     key={section.key}
                     aria-labelledby={`section-${section.key}`}
-                    className="rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-950"
+                    className="card p-3"
                 >
                     <h2 id={`section-${section.key}`} className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                         {section.label}
                     </h2>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
                         {section.fields.map(field => {
                             const wide = field.type === "LONG_TEXT" || field.type === "LIST";
                             return (
                                 <div
                                     key={field.key}
-                                    className={`min-w-0 rounded-lg bg-zinc-100 px-3 py-2 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 ${wide ? "col-span-full" : field.amounts ? "sm:col-span-2" : ""}`}
+                                    className={`min-w-0 rounded-lg bg-zinc-100 px-3 py-2 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 ${wide ? "col-span-full" : field.amounts ? "col-span-2" : editing && field.type === "SKILL" ? "max-sm:col-span-2" : ""}`}
                                 >
                                     <p className="mb-1 break-words text-xs font-medium text-zinc-500">{field.label}</p>
                                     {editing ? (
@@ -458,7 +458,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                         key="save"
                         type="submit"
                         disabled={saving}
-                        className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:opacity-50"
+                        className="btn btn-primary"
                     >
                         {saving ? "Saving..." : "Save sheet"}
                     </button>
@@ -466,7 +466,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
                         type="button"
                         onClick={handleCancel}
                         disabled={saving}
-                        className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        className="btn btn-secondary"
                     >
                         Cancel
                     </button>

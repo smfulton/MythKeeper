@@ -13,7 +13,7 @@ export default function CampaignSafety({ campaignId, canManage, refreshKey }: Pr
     const data = useSafetyTopics(campaignId, refreshKey);
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Lines and veils</h2>
             <p className="mb-4 text-sm text-zinc-500">What this table keeps out of the game. Everyone can add to it, and nobody is told who did.</p>
             <SafetyTopicList campaignId={campaignId} canManage={canManage} data={data} />

@@ -75,7 +75,7 @@ export default function CampaignPrintPage() {
     };
 
     return (
-        <div className="min-h-screen bg-white text-zinc-900">
+        <div className="min-h-screen bg-white text-zinc-900 scheme-light">
             <div className="sticky top-0 z-10 flex flex-wrap items-center gap-4 border-b border-zinc-200 bg-zinc-50 px-6 py-3 text-sm print:hidden">
                 <Link to={campaignPath(campaign)} className="flex items-center gap-1 text-zinc-600 hover:text-zinc-900">
                     <ArrowLeft size={16} /> Back
@@ -93,7 +93,7 @@ export default function CampaignPrintPage() {
                     </label>
                 )}
                 <button type="button" onClick={() => window.print()}
-                    className="ml-auto flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 font-medium text-white hover:bg-zinc-700">
+                    className="btn btn-primary ml-auto">
                     <Printer size={16} /> Print or save as PDF
                 </button>
             </div>

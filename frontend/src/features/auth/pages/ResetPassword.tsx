@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { getErrorMessage } from "../../../api/client";
+import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
 import { useAuth } from "../../../contexts/AuthContext";
 import { resetPassword } from "../services/authService";
@@ -64,10 +65,9 @@ export default function ResetPassword() {
                 value={password} onChange={e => setPassword(e.target.value)} />
             <Input type="password" placeholder="New password again" aria-label="New password again" autoComplete="new-password" required
                 value={again} onChange={e => setAgain(e.target.value)} />
-            <button type="submit" disabled={busy}
-                className="w-full rounded-lg bg-indigo-600 py-3 font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50">
+            <Button type="submit" disabled={busy}>
                 {busy ? "Saving…" : "Set the new password"}
-            </button>
+            </Button>
             {error && (
                 <p className="text-center text-sm text-red-500">
                     {error}{" "}

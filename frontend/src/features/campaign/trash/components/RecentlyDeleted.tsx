@@ -80,7 +80,7 @@ export default function RecentlyDeleted({ campaignId, refreshKey, onRestored }: 
     const now = new Date();
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
             <button
                 type="button"
                 className="flex w-full items-center gap-2 text-left text-lg font-semibold text-zinc-900 dark:text-zinc-100"
@@ -118,7 +118,7 @@ export default function RecentlyDeleted({ campaignId, refreshKey, onRestored }: 
                                         <div className="flex shrink-0 gap-1">
                                             <button
                                                 type="button"
-                                                className="flex items-center gap-1 rounded-md border border-zinc-300 px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                                className="btn btn-xs btn-secondary"
                                                 disabled={busy !== null}
                                                 onClick={() => restore(item)}
                                             >

@@ -16,15 +16,9 @@ interface Props {
     onChange: (campaign: CampaignResponse) => void;
 }
 
-const button = `
-    flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100
-    disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800
-`;
+const button = "btn btn-sm btn-secondary";
 
-const input = `
-    rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900
-    dark:scheme-dark dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
-`;
+const input = "field field-sm";
 
 /** A put-away campaign says so to everyone. */
 export function ReadOnlyNotice({ campaign }: { campaign: CampaignResponse }) {
@@ -155,7 +149,7 @@ function TransferForm({ campaign, busy, onSubmit }: { campaign: CampaignResponse
                                 <option key={member.username} value={member.username}>{member.displayName} ({member.role})</option>
                             ))}
                         </select>
-                        <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
+                        <button type="submit" className="btn btn-sm btn-primary"
                             disabled={busy || !chosen}>
                             Hand over
                         </button>
@@ -182,7 +176,7 @@ function DuplicateForm({ campaign, busy, onSubmit }: { campaign: CampaignRespons
             <div className="flex flex-wrap gap-2">
                 <input className={`${input} min-w-64 flex-1`} aria-label="Name of the new campaign" maxLength={255}
                     value={name} onChange={event => setName(event.target.value)} />
-                <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-500 disabled:opacity-50" disabled={busy}>
+                <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>
                     Duplicate
                 </button>
             </div>

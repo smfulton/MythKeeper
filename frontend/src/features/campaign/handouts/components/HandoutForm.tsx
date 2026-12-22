@@ -16,10 +16,7 @@ interface Props {
     onCancel: () => void;
 }
 
-const inputClass = `
-    mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900
-    dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
-`;
+const inputClass = "field mt-1 w-full";
 const labelText = "text-zinc-600 dark:text-zinc-400";
 
 /** Adds or changes a handout. Players see nothing of a new one until it is shown to them. */
@@ -86,7 +83,7 @@ export default function HandoutForm({ campaignId, handout, onSaved, onCancel }: 
                 <button
                     type="button"
                     onClick={() => fileInput.current?.click()}
-                    className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                    className="btn btn-sm btn-secondary"
                 >
                     <ImagePlus size={16} /> {hasPicture ? "Another picture" : "Add a picture"}
                 </button>
@@ -127,7 +124,7 @@ export default function HandoutForm({ campaignId, handout, onSaved, onCancel }: 
                 <button
                     type="submit"
                     disabled={busy || !title.trim() || !(body.trim() || hasPicture)}
-                    className="rounded-md bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-500 disabled:opacity-50"
+                    className="btn btn-primary"
                 >
                     {busy ? "Saving…" : "Save"}
                 </button>

@@ -17,7 +17,7 @@ export default function NextSessions({ sessions }: { sessions: NextSession[] }) 
                     <li key={session.id}>
                         <Link
                             to={sectionPath({ id: session.campaignId, name: session.campaignName }, "schedule")}
-                            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition-colors hover:border-indigo-400 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-indigo-500"
+                            className="card flex flex-wrap items-center justify-between gap-x-4 gap-y-1 transition-colors hover:border-indigo-400 dark:hover:border-indigo-500"
                         >
                             <span className="min-w-0">
                                 <span className="block break-words font-semibold text-zinc-900 dark:text-zinc-100">

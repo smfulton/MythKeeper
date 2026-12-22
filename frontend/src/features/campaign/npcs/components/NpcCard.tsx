@@ -32,7 +32,7 @@ export default function NpcCard({ npc, onEdit, onChanged, onDelete }: Props) {
                     onChange={image => setNpcPicture(npc.campaignId, npc.id, image).then(onChanged)}
                 />
                 <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                    <h3 className="break-words font-medium text-zinc-900 dark:text-zinc-100">
                         {npc.name}
                     </h3>
                     {npc.title && <p className="text-sm text-zinc-500">{npc.title}</p>}

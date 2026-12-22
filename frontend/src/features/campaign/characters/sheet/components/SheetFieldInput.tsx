@@ -137,7 +137,7 @@ function ListInput({ field, rows, onChange }: { field: SheetField; rows: SheetRo
                 <button
                     type="button"
                     onClick={() => onChange([...rows, {}])}
-                    className="flex items-center gap-1 rounded-md border border-zinc-300 px-2 py-1 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className="btn btn-sm btn-secondary"
                 >
                     <Plus size={14} />
                     Add row

@@ -22,10 +22,7 @@ interface Props {
     onCancel: () => void;
 }
 
-const inputClass = `
-    mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900
-    dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
-`;
+const inputClass = "field mt-1 w-full";
 
 const labelText = "text-zinc-600 dark:text-zinc-400";
 
@@ -60,7 +57,7 @@ export default function NpcForm({ initial, locations, onSubmit, onCancel }: Prop
             onSubmit={handleSubmit}
             className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900"
         >
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
                     <span className={labelText}>Name</span>
                     <input
@@ -156,7 +153,7 @@ export default function NpcForm({ initial, locations, onSubmit, onCancel }: Prop
                 <button
                     type="submit"
                     disabled={submitting || name.trim().length === 0}
-                    className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn btn-primary"
                 >
                     {submitting ? "Saving..." : initial ? "Save NPC" : "Add NPC"}
                 </button>
@@ -164,7 +161,7 @@ export default function NpcForm({ initial, locations, onSubmit, onCancel }: Prop
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className="btn btn-secondary"
                 >
                     Cancel
                 </button>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Award as AwardIcon, Undo2 } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
-import { formBox, iconButton, inputClass, plainButton, primaryButton, textButton } from "../../loot/components/lootStyles";
+import { formBox, iconButton, inputClass, plainButton, primaryButton } from "../../loot/components/lootStyles";
 import { wholeNumber } from "../../loot/utils/loot";
 import { getAdvancement, giveAward, setAdvancementMode, takeBackAward } from "../services/advancementApi";
 import type { Advancement, AdvancementMode, AwardKind } from "../types/advancement";
@@ -58,7 +58,7 @@ export default function CampaignAdvancement({ campaignId, version }: Props) {
     const xp = data?.mode === "XP";
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Advancement</h2>
                 {data?.gm && (
@@ -108,7 +108,7 @@ export default function CampaignAdvancement({ campaignId, version }: Props) {
                             onSubmit={(kind, amount, split, reason, ids) =>
                                 act(() => giveAward(campaignId, kind, amount, split, reason, ids), "Could not award it.")} />
                     ) : (
-                        <button type="button" className={textButton} onClick={() => setAwarding(true)}>
+                        <button type="button" className="btn btn-primary" onClick={() => setAwarding(true)}>
                             <AwardIcon size={16} /> Award {xp ? "XP or a level" : "a level"}
                         </button>
                     ))}

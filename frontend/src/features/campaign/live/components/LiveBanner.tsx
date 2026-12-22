@@ -45,7 +45,7 @@ export default function LiveBanner({ campaign, session, canManage, starting, err
                 {session ? (
                     <Link
                         to={livePath(campaign)}
-                        className="rounded-md bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-500"
+                        className="btn bg-emerald-600 text-white hover:bg-emerald-500"
                     >
                         Join live session
                     </Link>
@@ -53,7 +53,7 @@ export default function LiveBanner({ campaign, session, canManage, starting, err
                     <button
                         onClick={onStartNext}
                         disabled={starting}
-                        className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:opacity-50"
+                        className="btn btn-primary"
                     >
                         {starting ? "Starting..." : "Start the next session live"}
                     </button>

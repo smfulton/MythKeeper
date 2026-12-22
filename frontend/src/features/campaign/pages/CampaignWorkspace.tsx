@@ -44,12 +44,9 @@ import {
     type CampaignResponse
 } from "../types/campaign";
 
-const card = "rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950";
+const card = "card";
 
-const smallButton = `
-    flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100
-    dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800
-`;
+const smallButton = "btn btn-sm btn-secondary";
 
 /** Every page of a campaign but the live table and the character sheets. */
 export default function CampaignWorkspace() {

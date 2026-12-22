@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
+import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
 import axios from "axios";
 
@@ -111,28 +112,11 @@ export default function Login() {
                 </Link>
             </div>
 
-            <button
+            <Button
                 type="submit"
-                className="
-                    w-full
-
-                    rounded-lg
-
-                    bg-indigo-600
-
-                    py-3
-
-                    font-medium
-
-                    text-white
-
-                    transition-colors
-
-                    hover:bg-indigo-500
-                "
             >
                 Login
-            </button>
+            </Button>
 
 
             {error && (

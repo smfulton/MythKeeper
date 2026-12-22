@@ -234,7 +234,7 @@ export default function ChatDock({ campaignId, messages, myUsername, isGm, speak
                         onKeyDown={handleKeyDown}
                         placeholder="Chat, [[1d20+5]], /roll — /help"
                         aria-label="Message or command"
-                        className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                        className="field min-w-0 flex-1 text-sm"
                     />
                     <button
                         type="submit"

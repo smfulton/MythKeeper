@@ -44,7 +44,7 @@ export default function MapPicker({ mapsLink, maps, viewedId, activeId, busy, ca
                 <select
                     value={viewedId ?? ""}
                     onChange={e => onView(e.target.value === "" ? null : e.target.value)}
-                    className="max-w-44 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                    className="field field-sm max-w-44"
                 >
                     <option value="">No map</option>
                     {maps.map(map => (
@@ -60,7 +60,7 @@ export default function MapPicker({ mapsLink, maps, viewedId, activeId, busy, ca
                     type="button"
                     onClick={() => onShow(viewedId)}
                     disabled={busy}
-                    className="flex items-center gap-1 whitespace-nowrap rounded-md bg-indigo-600 px-2.5 py-1 text-sm text-white hover:bg-indigo-500 disabled:opacity-50"
+                    className="btn btn-sm btn-primary whitespace-nowrap"
                 >
                     {viewedId == null ? <><EyeOff size={14} /> Hide map from players</> : <><Eye size={14} /> Show to players</>}
                 </button>

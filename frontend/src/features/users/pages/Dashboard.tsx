@@ -32,7 +32,7 @@ function Stat({ label, value, icon: Icon, to }: StatProps) {
         </>
     );
 
-    const tile = "block rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900";
+    const tile = "card block";
 
     return to ? (
         <Link to={to} className={`${tile} transition-colors hover:border-indigo-400 dark:hover:border-indigo-500`}>
@@ -71,13 +71,13 @@ export default function Dashboard() {
     }, []);
 
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-8 p-6">
+        <div className="mx-auto w-full max-w-7xl space-y-8 p-0 sm:p-6">
 
             <section>
                 <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">
                     Welcome back
                 </h1>
-                <p className="text-zinc-600 dark:text-zinc-400">
+                <p className="mt-1 text-zinc-600 dark:text-zinc-400">
                     Manage your campaigns and adventures.
                 </p>
             </section>
@@ -110,7 +110,7 @@ export default function Dashboard() {
 
             {summary && summary.nextSessions.length > 0 && <NextSessions sessions={summary.nextSessions} />}
 
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
                 <Stat label="Campaigns" value={summary?.campaigns ?? null} icon={BookOpen} to="/campaigns" />
                 <Stat label="Characters" value={summary?.characters ?? null} icon={Users} to="/characters" />
                 <Stat label="Sessions" value={summary?.sessions ?? null} icon={ScrollText} />

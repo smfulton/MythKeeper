@@ -52,7 +52,7 @@ export default function LootContent({ campaignId, isGm, data }: Props) {
                     </LootHolderCard>
 
                     {loot.characters.length > 0 && (
-                        <div className="grid items-start gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
                             {[...loot.characters].sort((a, b) => Number(b.mine) - Number(a.mine)).map(character => (
                                 <LootHolderCard
                                     key={character.id}

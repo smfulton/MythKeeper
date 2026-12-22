@@ -54,7 +54,7 @@ export default function SafetyTopicForm({ campaignId, topic, canManage, onSaved,
                     placeholder="Harm to children"
                     autoComplete="off"
                     autoFocus
-                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="field mt-1 w-full"
                 />
             </label>
             {error && <p className="text-red-500" role="alert">{error}</p>}
@@ -67,7 +67,7 @@ export default function SafetyTopicForm({ campaignId, topic, canManage, onSaved,
                 <button type="button" onClick={onCancel} disabled={busy} className="rounded-md px-3 py-2 text-zinc-600 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800">
                     Cancel
                 </button>
-                <button type="submit" disabled={busy || !text.trim()} className="rounded-md bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-500 disabled:opacity-50">
+                <button type="submit" disabled={busy || !text.trim()} className="btn btn-primary">
                     {busy ? "Saving…" : topic ? "Save" : "Add"}
                 </button>
             </div>

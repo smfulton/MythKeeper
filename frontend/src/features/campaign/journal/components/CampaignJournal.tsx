@@ -72,7 +72,7 @@ export default function CampaignJournal({ campaignId, version }: Props) {
     const shown = entries ? filterEntries(entries, filter) : [];
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Journals</h2>
                 <div className="flex gap-1 text-sm" role="group" aria-label="Show">
@@ -100,7 +100,7 @@ export default function CampaignJournal({ campaignId, version }: Props) {
                 {editing === "new" ? (
                     <EntryForm campaignId={campaignId} entry={null} onSave={request => save(request, null)} onClose={() => setEditing(null)} />
                 ) : (
-                    <button type="button" className={textButton} onClick={() => setEditing("new")}>
+                    <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
                         <Plus size={16} /> Write an entry
                     </button>
                 )}

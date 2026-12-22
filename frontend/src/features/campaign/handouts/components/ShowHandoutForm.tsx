@@ -120,7 +120,7 @@ export default function ShowHandoutForm({ campaignId, handout, onSaved, onCancel
                 <button
                     type="submit"
                     disabled={busy || nobody || (!everyone && !players)}
-                    className="rounded-md bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
+                    className="btn btn-sm btn-primary"
                 >
                     {isShown(handout) ? "Save" : "Show"}
                 </button>

@@ -184,7 +184,7 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
                     {title} <span className="text-zinc-500">{list.length}</span>
                 </h3>
                 {hint && <p className="text-sm text-zinc-500">{hint}</p>}
-                <div className="mt-2 grid items-start gap-3 xl:grid-cols-2">
+                <div className="mt-2 grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
                     {list.map(character =>
                         editingId === character.id ? (
                             <div key={character.id} className="xl:col-span-2">
@@ -233,7 +233,7 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
     }
 
     return (
-        <div id="characters" className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div id="characters" className="card">
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -245,12 +245,12 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
                     </p>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     {canManage && settings && (
                         <button
                             onClick={() => setOpen(open === "settings" ? null : "settings")}
                             aria-expanded={open === "settings"}
-                            className="flex items-center gap-1 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                            className="btn btn-secondary"
                         >
                             <SlidersHorizontal size={16} />
                             Claim Settings
@@ -262,7 +262,7 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
                                 setOpen("create");
                                 setEditingId(null);
                             }}
-                            className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
+                            className="btn btn-primary"
                         >
                             <Plus size={16} />
                             Add Character

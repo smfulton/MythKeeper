@@ -8,10 +8,7 @@ import SimpleInput from "./SimpleInput";
 /** Tells whether it worked. */
 type Play = (action: SheetPlayAction) => Promise<boolean>;
 
-const buttonClass = `
-    rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 disabled:opacity-40
-    dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800
-`;
+const buttonClass = "btn btn-sm btn-secondary";
 
 /** Enter does this instead of submitting the page's form. */
 function onEnter(action: () => void) {
@@ -195,7 +192,7 @@ export function AddRow({ field, busy, onPlay }: { field: SheetField; busy: boole
             role="group"
             aria-label={`Add to ${field.label}`}
             onKeyDown={onEnter(() => void add())}
-            className="mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-3"
+            className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3"
         >
             {field.columns?.map(column => (
                 <label key={column.key} className="block text-xs text-zinc-500">

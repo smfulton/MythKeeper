@@ -80,7 +80,7 @@ export default function SafetyTopicList({ campaignId, canManage, data }: Props) 
             {topics && (form === "new" ? (
                 <SafetyTopicForm campaignId={campaignId} topic={null} canManage={canManage} onSaved={saved} onCancel={() => setForm(null)} />
             ) : (
-                <button type="button" onClick={() => setForm("new")} className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500">
+                <button type="button" onClick={() => setForm("new")} className="btn btn-primary">
                     <Plus size={16} /> Add a line or veil
                 </button>
             ))}

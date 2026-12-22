@@ -10,11 +10,7 @@ interface Props {
     panelClass: string;
 }
 
-const quietButton = `
-    rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100
-    disabled:cursor-not-allowed disabled:opacity-50
-    dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900
-`;
+const quietButton = "btn btn-sm btn-secondary";
 
 const dangerButton = `
     rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50
