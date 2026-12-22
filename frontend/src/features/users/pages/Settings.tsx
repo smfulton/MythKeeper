@@ -8,6 +8,7 @@ import DiceSection from "../../dice/DiceSection";
 import NotificationSettingsSection from "../../notifications/components/NotificationSettingsSection";
 import AccountSection from "../components/AccountSection";
 import DevicesSection from "../components/DevicesSection";
+import FirstStepsSetting from "../components/FirstStepsSetting";
 import EmailSection from "../components/EmailSection";
 import { changePassword, getCurrentUser, updateProfile } from "../services/userService";
 
@@ -267,6 +268,7 @@ export default function Settings() {
             <PasswordSection />
             <DevicesSection panelClass={panelClass} />
             <AppearanceSection />
+            <FirstStepsSetting panelClass={panelClass} />
             <AccountSection panelClass={panelClass} inputClass={inputClass} />
         </div>
     );

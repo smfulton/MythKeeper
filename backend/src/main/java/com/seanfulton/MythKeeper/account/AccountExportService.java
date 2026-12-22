@@ -82,7 +82,8 @@ public class AccountExportService {
         data.put("exportedAt", clock.instant());
         data.put("account", jdbc.queryForMap("""
                 select username, display_name as "displayName", email, email_confirmed_at as "emailConfirmedAt",
-                    time_zone as "timeZone", dice_style as "diceStyle", dice_color as "diceColor", dice_numbers as "diceNumbers", created_at as "createdAt"
+                    time_zone as "timeZone", dice_style as "diceStyle", dice_color as "diceColor", dice_numbers as "diceNumbers",
+                    first_steps_hidden as "firstStepsHidden", created_at as "createdAt"
                 from app_user where id = ?""", id));
         data.put("signedInDevices", jdbc.queryForList("""
                 select device, signed_in_at as "signedInAt", created_at as "lastSeenAt"

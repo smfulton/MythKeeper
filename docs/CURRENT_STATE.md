@@ -57,7 +57,7 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Encounters | ⛔ Not started |
 | API docs (Swagger) | ✅ springdoc 3.2: Swagger UI at `/swagger-ui.html`, with JWT "Authorize" |
 | Docker / CI | 🟡 GitHub Actions (`.github/workflows/ci.yml`) runs backend tests on PostgreSQL 16 plus frontend lint and build on every PR. `docker-compose.yml` runs Postgres only. |
-| Tests | 🟡 748 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, what's new since the last session, campaign export and import, session zero, password reset, sign-in throttling, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 247 frontend unit tests (Vitest) for reset links, session zero, campaign files and printing, what's new, campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
+| Tests | 🟡 751 backend tests (unit tests, the context-load test, a check that no request or response uses a database id, and search, live-message visibility, session chat log, fog of war, token pictures, handouts, the safety tools' anonymity, the schedule, the party loot, XP and milestones, journals, the campaign lifecycle and its read-only guard, what's new since the last session, campaign export and import, session zero, password reset, sign-in throttling, notifications and their emails, simultaneous-claim, simultaneous-loot, simultaneous-damage, public-id, character-sheet, and creature-size, sheet and token-link migration tests that run on PostgreSQL); 247 frontend unit tests (Vitest) for reset links, session zero, campaign files and printing, what's new, campaign status, journals, XP and milestones, the party loot, the session chat log and recap, sheet formulas, the party view, what a sheet can roll and the 5th Edition sheet (the same JSON cases as the backend), the tabletop's logic, initiative, grid and measuring, fog of war, token pictures, campaign links, character grouping and the API client's token renewal. No component tests yet |
 
 ---
 
@@ -223,6 +223,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | DELETE | `/users/me/devices/{id}` | Signs that device out at once → **204**; 404 when it isn't mine or isn't signed in |
 | DELETE | `/users/me/devices?keepThis=` | Signs out everywhere (and clears the cookie), or with `keepThis=true` everywhere but here → **204** |
 | GET | `/campaigns/{id}/search?q=` | 2–100 characters, up to 30 results `{kind, id, title, detail, snippet, visibility}`. Full-text (English stemming) or plain-text match, every word must match; exact and prefix title matches rank first. Players never search GM-only items or GM notes |
+| GET, PUT | `/users/me/first-steps` | The checklist for new people: `{hidden, gm, campaign, steps: [{kind, done}]}`; PUT `{hidden}` skips it or brings it back |
 | GET | `/users/me/summary` | `{campaigns, characters, sessions, activeQuests, charactersToPick, nextSessions, pollsToAnswer}`. `nextSessions`: at most 5 planned sessions, soonest first, with the caller's own `answer`. `pollsToAnswer`: polls with a date still to come that the caller hasn't answered. `charactersToPick` lists campaigns `{campaignId, campaignName}` where the user has no character and could claim one. Sessions and quests count GM_ONLY items only where the user is OWNER/DM |
 | GET | `/users/me/notifications` | `{unread, notifications: [{id, kind, campaignId, campaignName, createdAt, read, title, startsAt, who, text, sessionId}]}`, the newest 100, newest first, only those the caller may still see |
 | POST | `/users/me/notifications/read` | `{ids}` → the list. Ids that aren't the caller's own are ignored |
@@ -437,6 +438,7 @@ transaction commits. The in-memory broker suits one server; several servers woul
 
 | Migration | Table | Key columns |
 |---|---|---|
+| V49 | `app_user` | + first_steps_hidden (false; true for accounts from before it): the dashboard's checklist is finished or skipped |
 | V1, V2 | `app_user` | username ⚷, email ⚷, password_hash (BCrypt), display_name, enabled |
 | V3 | `campaign` | name, description, system, owner_id → app_user (RESTRICT) |
 | V4 | `campaign_member` | PK (campaign_id, user_id), role, joined_at; cascades on delete |

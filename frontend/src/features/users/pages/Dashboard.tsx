@@ -8,6 +8,9 @@ import { getCampaigns } from "../../campaign/services/campaignService";
 import type { CampaignResponse } from "../../campaign/types/campaign";
 import NextSessions from "../../campaign/schedule/components/NextSessions";
 import ConfirmEmailReminder from "../components/ConfirmEmailReminder";
+import FirstStepsCard from "../components/FirstStepsCard";
+import { getFirstSteps, hideFirstSteps, type FirstSteps } from "../services/firstStepsApi";
+import { isFinished } from "../utils/firstSteps";
 import { getSummary, type UserSummary } from "../services/userService";
 import { sectionPath } from "../../campaign/utils/campaignPaths";
 
@@ -47,7 +50,10 @@ export default function Dashboard() {
 
     const [campaigns, setCampaigns] = useState<CampaignResponse[]>([]);
     const [summary, setSummary] = useState<UserSummary | null>(null);
+    const [first, setFirst] = useState<FirstSteps | null>(null);
     const [error, setError] = useState("");
+    // Bumping this loads everything again.
+    const [reloadKey, setReloadKey] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -65,17 +71,35 @@ export default function Dashboard() {
                 }
             });
 
+        // The dashboard works without it.
+        getFirstSteps()
+            .then(loaded => {
+                if (cancelled) {
+                    return;
+                }
+                setFirst(loaded);
+                if (isFinished(loaded)) {
+                    // Shown as finished this once, then never again.
+                    hideFirstSteps(true).catch(err => console.warn("Could not put the first steps away", err));
+                }
+            })
+            .catch(err => console.warn("Could not load the first steps", err));
+
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [reloadKey]);
+
+    const guide = first && !first.hidden ? first : null;
+    // The guide offers to create or join one instead.
+    const choosing = guide !== null && guide.campaign === null;
 
     return (
         <div className="mx-auto w-full max-w-7xl space-y-8 p-0 sm:p-6">
 
             <section>
                 <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">
-                    Welcome back
+                    {guide ? "Welcome" : "Welcome back"}
                 </h1>
                 <p className="mt-1 text-zinc-600 dark:text-zinc-400">
                     Manage your campaigns and adventures.
@@ -86,7 +110,16 @@ export default function Dashboard() {
 
             <ConfirmEmailReminder />
 
-            {summary?.charactersToPick.map(({ campaignId, campaignName }) => (
+            {guide && (
+                <FirstStepsCard
+                    first={guide}
+                    onJoined={() => setReloadKey(key => key + 1)}
+                    onSkip={async () => setFirst(await hideFirstSteps(true))}
+                />
+            )}
+
+            {/* The guide says so already for its own campaign. */}
+            {summary?.charactersToPick.filter(({ campaignId }) => guide?.gm !== false || guide.campaign?.id !== campaignId).map(({ campaignId, campaignName }) => (
                 <Link
                     key={campaignId}
                     to={sectionPath({ id: campaignId, name: campaignName }, "characters")}
@@ -117,7 +150,7 @@ export default function Dashboard() {
                 <Stat label="Active Quests" value={summary?.activeQuests ?? null} icon={Compass} />
             </div>
 
-            <section>
+            {!choosing && <section>
                 <div className="mb-4 flex items-center justify-between">
                     <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
                         Recent Campaigns
@@ -143,7 +176,7 @@ export default function Dashboard() {
                         </p>
                     </div>
                 )}
-            </section>
+            </section>}
         </div>
     );
 }

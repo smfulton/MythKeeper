@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, SlidersHorizontal } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import EmptyState from "../../../../components/ui/EmptyState";
 import { getCampaignMembers } from "../../services/campaignService";
 import type { CampaignMemberResponse } from "../../types/campaign";
 import CharacterCard from "./CharacterCard";
@@ -256,7 +257,7 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
                             Claim Settings
                         </button>
                     )}
-                    {canCreate && open !== "create" && (
+                    {canCreate && open !== "create" && (characters.length > 0 || loading || error) && (
                         <button
                             onClick={() => {
                                 setOpen("create");
@@ -295,13 +296,13 @@ export default function CampaignCharacters({ campaignId, canManage, myUsername, 
                 {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
 
                 {!loading && !error && characters.length === 0 && open !== "create" && (
-                    <p className="text-sm text-zinc-500">
+                    <EmptyState action={canCreate && { label: "Add Character", onClick: () => setOpen("create") }}>
                         {canManage
                             ? "No characters yet. Add the party's characters for your players to claim."
                             : canCreate
                                 ? "No characters yet. Add the first adventurer to this campaign."
                                 : "No characters yet. The GM adds them for you to claim."}
-                    </p>
+                    </EmptyState>
                 )}
 
                 {section("Mine", groups.mine)}

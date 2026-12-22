@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import EmptyState from "../../../../components/ui/EmptyState";
 import { RECOVERABLE } from "../../trash/utils/trash";
 import LocationForm from "./LocationForm";
 import LocationNode, { type TreeState } from "./LocationNode";
@@ -190,7 +191,7 @@ export default function CampaignLocations({ campaignId, canManage, refreshKey, o
                     </p>
                 </div>
 
-                {canManage && !form && (
+                {canManage && !form && (locations.length > 0 || loading || error) && (
                     <button
                         onClick={() => setForm({ mode: "create", parentId: null })}
                         className="btn btn-primary"
@@ -223,11 +224,11 @@ export default function CampaignLocations({ campaignId, canManage, refreshKey, o
                 {error && <p className="text-sm text-red-500">{error}</p>}
 
                 {!loading && !error && locations.length === 0 && !form && (
-                    <p className="text-sm text-zinc-500">
+                    <EmptyState action={canManage && { label: "Add Location", onClick: () => setForm({ mode: "create", parentId: null }) }}>
                         {canManage
                             ? "No locations yet. Start with a region or town, then add the places inside it."
                             : "No locations have been shared yet."}
-                    </p>
+                    </EmptyState>
                 )}
 
                 {roots.length > 0 && (

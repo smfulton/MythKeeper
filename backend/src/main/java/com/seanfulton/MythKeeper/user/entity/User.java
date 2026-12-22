@@ -48,6 +48,10 @@ public class User {
     @Column(name = "dice_numbers", length = 7)
     private String diceNumbers;
 
+    /** The dashboard's first steps are finished or skipped. */
+    @Column(name = "first_steps_hidden", nullable = false)
+    private boolean firstStepsHidden;
+
     @Column(nullable = false)
     private boolean enabled = true;
 

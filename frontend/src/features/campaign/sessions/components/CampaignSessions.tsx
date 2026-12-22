@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
+import EmptyState from "../../../../components/ui/EmptyState";
 import { RECOVERABLE } from "../../trash/utils/trash";
 import type { CampaignLive } from "../../live/hooks/useCampaignLive";
 import type { LiveMessageResponse } from "../../live/types/live";
@@ -108,7 +109,7 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive, my
                     </p>
                 </div>
 
-                {canManage && !creating && (
+                {canManage && !creating && (sessions.length > 0 || loading || error) && (
                     <button
                         onClick={() => {
                             setCreating(true);
@@ -136,11 +137,11 @@ export default function CampaignSessions({ campaignId, canManage, onPlayLive, my
                 {error && <p className="text-sm text-red-500">{error}</p>}
 
                 {!loading && !error && sessions.length === 0 && !creating && (
-                    <p className="text-sm text-zinc-500">
+                    <EmptyState action={canManage && { label: "Log Session", onClick: () => setCreating(true) }}>
                         {canManage
                             ? "No sessions yet. Log your first session to start the campaign's story."
                             : "No sessions have been shared yet."}
-                    </p>
+                    </EmptyState>
                 )}
 
                 {sessions.map(session =>
