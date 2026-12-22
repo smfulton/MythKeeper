@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BellRing, Eye, FileText, Image as ImageIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { BellRing, Eye, FileText, Image as ImageIcon, MonitorPlay, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import type { Handouts } from "../hooks/useHandouts";
@@ -14,6 +14,8 @@ interface Props {
     canManage: boolean;
     data: Handouts;
     onOpen: (handout: HandoutResponse) => void;
+    /** GMs with a table screen on: what covers it, and how to change that. */
+    onScreen?: { id: string | null; show: (id: string | null) => Promise<void> };
 }
 
 const iconButton = `
@@ -22,7 +24,7 @@ const iconButton = `
 `;
 
 /** The handouts this user has; GMs also add, change, show and delete them here. */
-export default function HandoutList({ campaignId, canManage, data, onOpen }: Props) {
+export default function HandoutList({ campaignId, canManage, data, onOpen, onScreen }: Props) {
     const { handouts, error, reload, seen } = data;
     const [adding, setAdding] = useState(false);
     const [open, setOpen] = useState<{ id: string; form: "edit" | "show" } | null>(null);
@@ -105,6 +107,21 @@ export default function HandoutList({ campaignId, canManage, data, onOpen }: Pro
                             </button>
                             {canManage && (
                                 <>
+                                    {onScreen && (
+                                        <button
+                                            type="button"
+                                            onClick={() => void run(
+                                                () => onScreen.show(onScreen.id === handout.id ? null : handout.id),
+                                                "Could not change the table screen.",
+                                                onScreen.id === handout.id ? `"${handout.title}" is off the table screen.` : `"${handout.title}" is on the table screen.`)}
+                                            aria-pressed={onScreen.id === handout.id}
+                                            aria-label={onScreen.id === handout.id ? `Take ${handout.title} off the table screen` : `Show ${handout.title} on the table screen`}
+                                            title={onScreen.id === handout.id ? "Take it off the table screen" : "Show on the table screen: everyone in the room sees it"}
+                                            className={`${iconButton} ${onScreen.id === handout.id ? "ring-2 ring-indigo-500" : ""}`}
+                                        >
+                                            <MonitorPlay size={16} />
+                                        </button>
+                                    )}
                                     {isShown(handout) && (
                                         <button
                                             type="button"

@@ -10,6 +10,7 @@ import com.seanfulton.MythKeeper.campaign.character.service.PlayerCharacterServi
 import com.seanfulton.MythKeeper.campaign.dto.CampaignMemberResponse;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.event.GameMasterLostEvent;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
@@ -76,7 +77,11 @@ public class CampaignMemberService {
             throw new BadRequestException("The owner's role can't be changed");
         }
 
+        boolean lost = member.getRole() == CampaignRole.DM && newRole != CampaignRole.DM;
         member.setRole(newRole);
+        if (lost) {
+            events.publishEvent(new GameMasterLostEvent(access.campaign().getId()));
+        }
         return toResponse(campaignMemberRepository.saveAndFlush(member));
     }
 
@@ -111,6 +116,9 @@ public class CampaignMemberService {
         characterService.releaseAllOf(access.campaign(), member.getUser());
         // Their open live connections are closed once this commits (see LiveConnections).
         events.publishEvent(new MemberRemovedEvent(access.campaign().getId(), username));
+        if (member.getRole() == CampaignRole.DM) {
+            events.publishEvent(new GameMasterLostEvent(access.campaign().getId()));
+        }
     }
 
     private CampaignMember findMember(CampaignAccess access, String username) {

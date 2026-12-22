@@ -126,3 +126,31 @@
         opacity: 0.8;
     }
 }
+
+/* A roll on the table screen; a natural 20 or 1 lands harder. */
+@keyframes screen-roll {
+    0% { transform: translateY(40%) scale(0.7); opacity: 0; }
+    100% { transform: none; opacity: 1; }
+}
+
+@keyframes screen-roll-special {
+    0% { transform: scale(0.2) rotate(-12deg); opacity: 0; }
+    55% { transform: scale(1.25) rotate(3deg); opacity: 1; }
+    75% { transform: scale(0.95); }
+    100% { transform: none; }
+}
+
+.screen-roll {
+    animation: screen-roll 0.35s ease-out;
+}
+
+.screen-roll-special {
+    animation: screen-roll-special 0.8s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .screen-roll,
+    .screen-roll-special {
+        animation: none;
+    }
+}

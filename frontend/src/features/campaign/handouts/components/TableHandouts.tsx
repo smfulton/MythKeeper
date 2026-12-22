@@ -17,10 +17,11 @@ interface Props {
     openId: string | null;
     onOpen: (id: string | null) => void;
     className: string;
+    onScreen?: { id: string | null; show: (id: string | null) => Promise<void> };
 }
 
 /** The live page's Handouts button with its window, and the handout that is open. */
-export default function TableHandouts({ campaignId, canManage, myUsername, version, openId, onOpen, className }: Props) {
+export default function TableHandouts({ campaignId, canManage, myUsername, version, openId, onOpen, className, onScreen }: Props) {
     const data = useHandouts(campaignId, myUsername, version);
     const [listOpen, setListOpen] = useState(false);
     // Gone from the list (taken back, deleted): it closes by itself.
@@ -46,7 +47,7 @@ export default function TableHandouts({ campaignId, canManage, myUsername, versi
                     holdsForm={canManage}
                     className="max-w-2xl"
                 >
-                    <HandoutList campaignId={campaignId} canManage={canManage} data={data} onOpen={handout => onOpen(handout.id)} />
+                    <HandoutList campaignId={campaignId} canManage={canManage} data={data} onOpen={handout => onOpen(handout.id)} onScreen={onScreen} />
                 </Dialog>
             )}
             {opened && (

@@ -102,6 +102,8 @@ public record LiveEvent(
         JOURNAL_CHANGED,
         /** Session zero was written or changed, or someone accepted it: load it again. */
         SESSION_ZERO_CHANGED,
+        /** The table screen shows something else, or was switched on or off: load it again. To the GMs and the screen. */
+        SCREEN_CHANGED,
         /** Someone tapped the X-card (to the GMs only). */
         X_CARD,
         PING,

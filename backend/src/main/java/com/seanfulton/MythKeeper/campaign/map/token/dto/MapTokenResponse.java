@@ -48,6 +48,13 @@ public record MapTokenResponse(
         String playerName,
         long version
 ) {
+    /** For the table screen. */
+    public MapTokenResponse withoutOwner() {
+        return new MapTokenResponse(id, mapId, kind, number, code, name, characterId, npcId, null, imageId, x, y,
+                creatureSize, size, normalSize, rotation, hidden, locked, hp, maxHp, health, conditions, initiative,
+                groupId, groupName, groupColor, playerName, version);
+    }
+
     public enum Health {
         BLOODIED,
         DOWN

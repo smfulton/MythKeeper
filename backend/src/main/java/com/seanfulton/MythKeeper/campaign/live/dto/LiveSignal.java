@@ -14,4 +14,9 @@ public record LiveSignal(String mapId, double x, double y, Double zoom, String u
     public LiveSignal(String mapId, double x, double y, Double zoom, String username, String name) {
         this(mapId, x, y, zoom, username, name, null, null, null, null);
     }
+
+    /** For the table screen: the name says who it is. */
+    public LiveSignal withoutUsername() {
+        return new LiveSignal(mapId, x, y, zoom, name, name, shape, toX, toY, gmOnly);
+    }
 }

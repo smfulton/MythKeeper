@@ -25,6 +25,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import com.seanfulton.MythKeeper.auth.service.JwtService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.live.websocket.LiveStompInterceptor;
+import com.seanfulton.MythKeeper.campaign.screen.entity.TableScreen;
+import com.seanfulton.MythKeeper.campaign.screen.repository.TableScreenRepository;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.common.exception.CampaignNotFoundException;
 import com.seanfulton.MythKeeper.common.publicid.PublicIdResolver;
@@ -45,6 +47,9 @@ class LiveStompInterceptorTest {
 
     @Mock
     private PublicIdResolver publicIds;
+
+    @Mock
+    private TableScreenRepository screens;
 
     @InjectMocks
     private LiveStompInterceptor interceptor;
@@ -126,6 +131,36 @@ class LiveStompInterceptorTest {
                 () -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, pipPrincipal, "/user/gwen/queue/live"), null));
         assertThrows(MessageDeliveryException.class,
                 () -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, null, "/user/queue/live"), null));
+    }
+
+    @Test
+    void aScreen_connectsWithItsCode_andHearsOnlyItsOwnQueue() {
+        Campaign campaign = new Campaign();
+        campaign.setPublicId("mine");
+        TableScreen screen = new TableScreen();
+        screen.setCampaign(campaign);
+        when(screens.findByCode("right")).thenReturn(Optional.of(screen));
+        when(screens.findByCode("wrong")).thenReturn(Optional.empty());
+
+        StompHeaderAccessor accessor = connect("Screen right");
+        interceptor.preSend(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()), null);
+        Principal reader = accessor.getUser();
+        assertEquals(TableScreen.readerOf(campaign), reader.getName());
+        StompHeaderAccessor wrong = connect("Screen wrong");
+        assertThrows(MessageDeliveryException.class,
+                () -> interceptor.preSend(MessageBuilder.createMessage(new byte[0], wrong.getMessageHeaders()), null));
+
+        interceptor.preSend(frame(StompCommand.SUBSCRIBE, reader, "/user/queue/live"), null);
+        for (String other : java.util.List.of("/topic/campaigns/mine/live", "/user/queue/notifications")) {
+            assertThrows(MessageDeliveryException.class, () -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, reader, other), null));
+        }
+    }
+
+    private static StompHeaderAccessor connect(String authorization) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+        accessor.setNativeHeader("Authorization", authorization);
+        accessor.setLeaveMutable(true);
+        return accessor;
     }
 
     @Test

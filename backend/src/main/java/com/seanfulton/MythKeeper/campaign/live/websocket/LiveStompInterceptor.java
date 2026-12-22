@@ -21,6 +21,9 @@ import org.springframework.stereotype.Component;
 import com.seanfulton.MythKeeper.auth.service.JwtService;
 import com.seanfulton.MythKeeper.auth.service.RefreshTokenService;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.screen.entity.TableScreen;
+import com.seanfulton.MythKeeper.campaign.screen.repository.TableScreenRepository;
+import com.seanfulton.MythKeeper.campaign.screen.service.ScreenCode;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService;
 import com.seanfulton.MythKeeper.common.publicid.PublicIdResolver;
 import com.seanfulton.MythKeeper.user.entity.User;
@@ -30,7 +33,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Guards the WebSocket:
- *   CONNECT   needs "Authorization: Bearer <jwt>" for an enabled user who is still signed in
+ *   CONNECT   needs "Authorization: Bearer <jwt>" for an enabled user who is still signed in,
+ *             or "Authorization: Screen <code>" for a table screen, which may only listen to its own queue
  *   SUBSCRIBE only to a campaign topic the user is a member of, or one of their own queues
  *   SEND      is refused (messages are posted over REST)
  */
@@ -52,6 +56,8 @@ public class LiveStompInterceptor implements ChannelInterceptor {
 
     private final PublicIdResolver publicIds;
 
+    private final TableScreenRepository screens;
+
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
@@ -69,6 +75,11 @@ public class LiveStompInterceptor implements ChannelInterceptor {
     }
 
     private Principal authenticate(String header) {
+        if (ScreenCode.isIn(header)) {
+            TableScreen screen = screens.findByCode(ScreenCode.from(header))
+                    .orElseThrow(() -> new MessageDeliveryException("Unknown screen"));
+            return new UsernamePasswordAuthenticationToken(TableScreen.readerOf(screen.getCampaign()), null, List.of());
+        }
         if (header == null || !header.startsWith("Bearer ")) {
             throw new MessageDeliveryException("Missing bearer token");
         }
@@ -92,6 +103,12 @@ public class LiveStompInterceptor implements ChannelInterceptor {
     private void authorizeSubscription(Principal principal, String destination) {
         if (principal == null) {
             throw new MessageDeliveryException("Not connected");
+        }
+        if (TableScreen.isReader(principal.getName())) {
+            if (!"/user/queue/live".equals(destination)) {
+                throw new MessageDeliveryException("Not for a table screen");
+            }
+            return;
         }
         if (destination != null && OWN_QUEUES.contains(destination)) {
             return;

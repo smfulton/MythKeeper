@@ -29,4 +29,10 @@ public record LiveMessageResponse(
         /** Every die of every roll; null for older messages. */
         RollDetail rollDetail,
         LocalDateTime createdAt
-) {}
+) {
+    /** For the table screen. */
+    public LiveMessageResponse withoutUsernames() {
+        return new LiveMessageResponse(id, liveSessionId, kind, audience, null, authorName, speakerName, speakerKind,
+                null, recipientName, text, rollExpression, rollTotal, rollBreakdown, rollDetail, createdAt);
+    }
+}

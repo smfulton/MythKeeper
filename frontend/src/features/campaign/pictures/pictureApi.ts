@@ -2,6 +2,7 @@ import { api } from "../../../api/client";
 
 import type { PlayerCharacterResponse } from "../characters/types/character";
 import type { MapTokenResponse } from "../maps/tokens/token";
+import { loadScreenPicture, SCREEN_PATH } from "../screen/services/screenApi";
 import type { NpcResponse } from "../npcs/types/npc";
 import type { Picture } from "./picture";
 
@@ -22,8 +23,11 @@ export const npcPicture = (npc: NpcResponse) =>
 export const tokenPicture = (campaignId: string, token: MapTokenResponse) =>
     pictureAt(`${tokens(campaignId, token.mapId)}/${token.id}`, token.imageId);
 
-/** As a blob: it needs the bearer token, so an <img src> can't load it directly. */
+/** As a blob: it needs the bearer token (on a table screen its code), so an <img src> can't load it directly. */
 export async function loadPicture(path: string): Promise<Blob> {
+    if (path.startsWith(`${SCREEN_PATH}/`)) {
+        return loadScreenPicture(path);
+    }
     return (await api.get<Blob>(path, { responseType: "blob" })).data;
 }
 

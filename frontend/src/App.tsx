@@ -18,6 +18,7 @@ import CampaignDashboard from "./features/campaign/pages/CampaignDashboard";
 import CampaignPrintPage from "./features/campaign/backup/pages/CampaignPrintPage";
 import CampaignWorkspace from "./features/campaign/pages/CampaignWorkspace";
 import LiveSessionPage from "./features/campaign/live/pages/LiveSessionPage";
+import TableScreenPage from "./features/campaign/screen/pages/TableScreenPage";
 import CharacterSheetPage from "./features/campaign/characters/sheet/pages/CharacterSheetPage";
 import MyCharacters from "./features/characters/pages/MyCharacters";
 import Settings from "./features/users/pages/Settings";
@@ -42,6 +43,9 @@ export default function App() {
 
                         {/* Read signed in or not, also before signing up. */}
                         <Route path="/legal" element={<LegalPage />} />
+
+                        {/* The live table on a TV, for whoever has the GM's link. */}
+                        <Route path="/screen" element={<TableScreenPage />} />
 
                         {/* Opened from an email, signed in or not. */}
                         <Route element={<AuthLayout />}>

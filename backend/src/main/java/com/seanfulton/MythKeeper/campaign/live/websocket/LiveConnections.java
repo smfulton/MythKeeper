@@ -19,6 +19,7 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecoratorFactory;
 
 import com.seanfulton.MythKeeper.auth.service.SignedOutEvent;
 import com.seanfulton.MythKeeper.campaign.event.MemberRemovedEvent;
+import com.seanfulton.MythKeeper.campaign.screen.service.ScreenClosedEvent;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -71,6 +72,18 @@ public class LiveConnections implements WebSocketHandlerDecoratorFactory {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onSignedOut(SignedOutEvent event) {
         closeFor(event.username());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onScreenClosed(ScreenClosedEvent event) {
+        closeFor(event.reader());
+    }
+
+    /** How many connections this reader has open. */
+    public int count(String username) {
+        SimpUserRegistry registry = users.getIfAvailable();
+        SimpUser user = registry == null ? null : registry.getUser(username);
+        return user == null ? 0 : user.getSessions().size();
     }
 
     /** Closes every open connection of the user; returns how many. */

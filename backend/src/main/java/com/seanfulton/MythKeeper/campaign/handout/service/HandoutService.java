@@ -29,6 +29,7 @@ import com.seanfulton.MythKeeper.campaign.image.ImageFile;
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveEvent;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
+import com.seanfulton.MythKeeper.campaign.screen.entity.TableScreen;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
@@ -88,7 +89,11 @@ public class HandoutService {
     }
 
     public ImageFile image(Long id, String imageId, CampaignAccess access, User user) {
-        Handout handout = requireReadable(id, access, user);
+        return picture(requireReadable(id, access, user), imageId);
+    }
+
+    /** For callers who know that it may be read. */
+    public ImageFile picture(Handout handout, String imageId) {
         if (handout.getImageId() == null || !handout.getImageId().equals(imageId)) {
             throw notFound();
         }
@@ -114,6 +119,7 @@ public class HandoutService {
         repository.saveAndFlush(handout);
         List<CampaignMember> everyone = membersOf(handout);
         send(LiveEvent.Type.HANDOUTS_CHANGED, handout, union(gameMasters(everyone), players(handout, everyone)));
+        tellScreen(handout);
         return toResponse(handout, access, null);
     }
 
@@ -159,6 +165,14 @@ public class HandoutService {
         send(LiveEvent.Type.HANDOUTS_CHANGED, handout, union(gameMasters(everyone), players(handout, everyone)));
         deleteFile(handout);
         repository.delete(handout);
+        tellScreen(handout);
+    }
+
+    /** It may be on the table screen, which then loads it again. */
+    private void tellScreen(Handout handout) {
+        Campaign campaign = handout.getCampaign();
+        events.publishEvent(LiveDelivery.toUsers(new LiveEvent(LiveEvent.Type.SCREEN_CHANGED, campaign.getPublicId(), null, null),
+                Set.of(TableScreen.readerOf(campaign))));
     }
 
     /** Leaves those who keep it as they are, so they still see when they got it. */

@@ -95,6 +95,22 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.18 | **Voice channel link** | A Discord or other voice link on the campaign, one click from the live view. Built-in voice and video is not planned |
 | 4.19 | ✅ **Creature sizes** | Built on `feature/token-sizes`. Tokens use the 5th Edition sizes, Tiny to Gargantuan, instead of a plain 1–6. Characters and NPCs have a size that their tokens start with. See the details below |
 | 4.20 | ✅ **Nameplates & enemy groups** | Built on `feature/token-groups`. Code and name under each token, Small drawn smaller, up to 50 enemies at a time, and enemy groups the GM collapses, hides and locks as one. See the details below |
+| 4.21 | ✅ **Table screen** | Built on `feature/table-screen`. The live table on a TV or projector: a private, watch-only link with the map, initiative, public dice and handouts, controlled from the GM's live page. See the details below |
+
+### 4.21 Table screen: details
+
+For a group in one room: the GM opens `/screen#CODE` on a TV, a tablet or a second window. No sign-in, and nothing on it can be changed.
+
+- **The link** is made on the live page (the screen button) and works until it is switched off, replaced, or a GM leaves the campaign or becomes a player.
+  The code is after the `#`, so it isn't in any server's log; the page sends it in a header.
+- **It counts as a player who plays nobody.** Hidden tokens, tokens in the fog, previewed maps, enemy hit points and rolls to the GM are never sent
+  to it. Like for players, the map picture itself is whole and the page draws the fog over it (4.9). X-card taps never show, not even that there was one.
+- **It shows** the whole map (or where "Look here" points), the initiative order with who acts and who is next, public rolls in large with a longer
+  look at a natural 20 or 1, pings and measuring.
+- **The GM's switches:** curtain (only the campaign's name), initiative, dice, follow the turn. A handout can cover the map, whether or not players have it.
+- **It looks after itself:** reconnects, keeps the TV awake where the browser can, hides the pointer.
+
+💡 Later, if wanted: squares in real size for a TV that lies flat, the party's hit points along the bottom.
 
 ### 4.20 Nameplates & enemy groups: details
 
@@ -1148,7 +1164,8 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
-    Since then: ✅ **5.11 sheet beside the map**, on `feature/sheet-beside-map`.
+    Since then: ✅ **4.21 table screen**, on `feature/table-screen`.
+    Before that: ✅ **5.11 sheet beside the map**, on `feature/sheet-beside-map`.
     Before that: ✅ **look-and-feel pass** (one look for buttons, inputs and panels; phone layouts; no light flash in dark mode), on `feature/look-and-feel`.
     Before that: ✅ **campaign menu** (not in the map before: every part of a campaign is a page of its own, listed in the left menu, and the campaign opens on an overview), on `feature/campaign-menu`.
     Before that: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.

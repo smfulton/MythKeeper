@@ -50,6 +50,8 @@ import com.seanfulton.MythKeeper.campaign.image.ImageFile;
 import com.seanfulton.MythKeeper.campaign.image.TokenImage;
 import com.seanfulton.MythKeeper.campaign.image.TokenImageService;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.CombatResponse;
+import com.seanfulton.MythKeeper.campaign.screen.entity.TableScreen;
+import com.seanfulton.MythKeeper.campaign.screen.repository.TableScreenRepository;
 import com.seanfulton.MythKeeper.common.exception.BadRequestException;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.ForbiddenException;
@@ -102,6 +104,7 @@ public class MapTokenService {
     private final PlayerCharacterRepository characterRepository;
     private final NpcRepository npcRepository;
     private final CampaignMemberRepository memberRepository;
+    private final TableScreenRepository screens;
     private final LiveSessionService liveSessionService;
     private final SheetTemplateService sheetTemplates;
     private final TokenImageService images;
@@ -808,6 +811,10 @@ public class MapTokenService {
         Readers readers = new Readers(new LinkedHashSet<>(), new LinkedHashSet<>());
         for (CampaignMember member : memberRepository.findByCampaignOrderByJoinedAtAsc(campaign)) {
             (Visibility.isGameMaster(member.getRole()) ? readers.gms() : readers.players()).add(member.getUser().getUsername());
+        }
+        // A player who plays nobody.
+        if (screens.existsByCampaign(campaign)) {
+            readers.players().add(TableScreen.readerOf(campaign));
         }
         return readers;
     }

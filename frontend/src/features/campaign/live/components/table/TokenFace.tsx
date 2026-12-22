@@ -1,10 +1,10 @@
 import { TOKEN_COLORS, type MapTokenResponse } from "../../../maps/tokens/token";
-import { tokenPicture } from "../../../pictures/pictureApi";
+import type { Picture } from "../../../pictures/picture";
 import { usePicture } from "../../../pictures/usePicture";
 import { initials, plateText } from "../../utils/tabletop";
 
 interface Props {
-    campaignId: string;
+    picture: Picture | null;
     token: MapTokenResponse;
     /** In map pixels. */
     diameter: number;
@@ -22,8 +22,8 @@ const MIN_CODE_SIZE = 9;
  * in its kind's colour at the bottom edge its name ("Nyx", "E1 · Darkling") or, with names off, its code over a
  * picture. A token that is down is grey and crossed out; one that is bloodied gets a red edge.
  */
-export default function TokenFace({ campaignId, token, diameter, scale, named }: Props) {
-    const url = usePicture(tokenPicture(campaignId, token));
+export default function TokenFace({ picture, token, diameter, scale, named }: Props) {
+    const url = usePicture(picture);
     const down = token.health === "DOWN";
     const pill = named || url ? (
         <span

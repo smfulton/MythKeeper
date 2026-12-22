@@ -157,6 +157,8 @@ class EveryAddressTest {
             Map.entry("POST /schedule/polls", "{'title': 'When', 'dates': ['{Year}-02-01T18:00:00Z', '{Year}-02-02T18:00:00Z'], 'durationMinutes': 180}"),
             Map.entry("PUT /schedule/polls/{SchedulePoll}", "{'title': 'When?', 'dates': ['{Year}-02-01T18:00:00Z', '{Year}-02-02T18:00:00Z'], 'durationMinutes': 180}"),
             Map.entry("PUT /schedule/polls/{SchedulePoll}/options/{SchedulePollOption}/vote", "{'answer': 'YES'}"),
+            Map.entry("PUT /screen/settings", "{'dice': true}"),
+            Map.entry("PUT /screen/handout", "{'handoutId': '{Handout}'}"),
             Map.entry("POST /sessions", "{'title': 'The road', 'summary': 'We walked'}"),
             Map.entry("PUT /sessions/{GameSession}", "{'title': 'The road', 'summary': 'We ran'}"),
             Map.entry("PUT /session-zero", "{'tone': 'Grim', 'version': 0}"),
@@ -556,6 +558,7 @@ class EveryAddressTest {
         if (!hidden) {
             made(owner, "POST", base + "/live", "{'gameSessionId': '" + ids.get("GameSession") + "'}", "$.session.id");
             made(owner, "PUT", base + "/live/map", "{'mapId': '" + ids.get("CampaignMap") + "'}", "$.id");
+            made(owner, "POST", base + "/screen", "{}", "$.code");
             made(owner, "POST", base + "/live/messages", "{'text': '@" + ids.get("Username") + " look at the map'}", "$.id");
         }
     }
