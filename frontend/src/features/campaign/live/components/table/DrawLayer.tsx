@@ -141,6 +141,7 @@ export default function DrawLayer({ drawings, settings, grid, width, height, sca
 
             {settings && tool && (
                 <svg
+                    data-yields-touch
                     className={`absolute inset-0 touch-none ${tool === "ERASER" ? "cursor-none" : tool === "TEXT" ? "cursor-text" : "cursor-crosshair"}`}
                     // Above the tokens, so that a stroke may start on one.
                     style={{ zIndex: 25 }}
@@ -150,17 +151,17 @@ export default function DrawLayer({ drawings, settings, grid, width, height, sca
                     aria-label={tool === "ERASER" ? "Drag to erase" : tool === "TEXT" ? "Press where to write" : "Drag to draw"}
                     onPointerDown={event => {
                         if (!event.isPrimary) {
-                            setPoints([]); // a second finger moves the map
+                            setPoints([]); // a second finger moves and zooms the map
                             return;
                         }
                         // While writing, this press only finishes the text.
-                        if (event.button !== 0 || writing) {
-                            if (writing) {
-                                event.stopPropagation();
-                            }
+                        if (event.button !== 0) {
                             return;
                         }
                         event.stopPropagation();
+                        if (writing) {
+                            return;
+                        }
                         event.currentTarget.setPointerCapture(event.pointerId);
                         setStraight(event.shiftKey);
                         setPoints([pointAt(event, event.currentTarget.getBoundingClientRect())]);

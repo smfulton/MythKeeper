@@ -370,6 +370,9 @@ export default function LiveSessionPage() {
             setGridDraft(null);
             setFogPanel(null);
             setFitting(false);
+            if (window.innerWidth < 768) {
+                setPanelCollapsed(true); // it covers the map there
+            }
             setDrawing(current => ({ ...current, tool: mayDraw ? current.tool === "ERASER" ? "PEN" : current.tool ?? "PEN" : "ERASER" }));
         }
         setDrawPanel(drawOpen ? null : viewedId);
@@ -1493,7 +1496,7 @@ export default function LiveSessionPage() {
                                 {!drawingsHidden && (
                                     <DrawLayer
                                         // A fresh layer per tool, so a half-written text never stays.
-                                        key={drawOpen ? drawTool ?? "none" : "none"}
+                                        key={`draw-${drawOpen ? drawTool : null}`}
                                         drawings={board.drawings}
                                         settings={drawOpen ? { ...drawing, tool: drawTool } : null}
                                         grid={grid}

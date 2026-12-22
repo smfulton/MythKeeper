@@ -43,14 +43,14 @@ const box = "flex items-center justify-center rounded border border-zinc-300 dis
 const button = `${box} flex-1 gap-1 px-2 py-1`;
 const SHAPES: (DrawTool | null)[] = ["LINE", "ARROW", "RECTANGLE", "ELLIPSE"];
 
-function hint(tool: DrawTool | null, isGm: boolean, onlyMine: boolean): string {
+function hint(tool: DrawTool | null, isGm: boolean, onlyMine: boolean, touch: boolean): string {
     switch (tool) {
         case null: return "Pick a tool, then drag on the map.";
-        case "TEXT": return "Press where the text goes, write, then Enter.";
+        case "TEXT": return `${touch ? "Tap" : "Press"} where the text goes, write, then Enter.`;
         case "ERASER": return isGm && !onlyMine ? "Rubs out what is under it, whoever drew it." : "Rubs out what is under it. It only takes what you drew.";
-        case "PEN": case "MARKER": return "Drag to draw. Hold Shift for a straight line.";
-        case "LINE": case "ARROW": return "Drag to draw. Hold Shift to keep it level, upright or at 45°.";
-        default: return "Drag to draw. Hold Shift for equal sides.";
+        case "PEN": case "MARKER": return `Drag to draw.${touch ? "" : " Hold Shift for a straight line."}`;
+        case "LINE": case "ARROW": return `Drag to draw.${touch ? "" : " Hold Shift to keep it level, upright or at 45°."}`;
+        default: return `Drag to draw.${touch ? "" : " Hold Shift for equal sides."}`;
     }
 }
 
@@ -58,6 +58,8 @@ function hint(tool: DrawTool | null, isGm: boolean, onlyMine: boolean): string {
 export default function DrawPanel(props: Props) {
     const { settings, onSettings, drawings, isGm, myUsername, playersDraw, hasGrid, hidden, canUndo, canRedo, onReplay, onClear, onClose } = props;
     const [small, setSmall] = useState(() => window.innerWidth < 768);
+    /** No keys to hold and no right button. */
+    const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
     const { tool } = settings;
     const mayDraw = isGm || playersDraw;
     const artists = artistsOf(drawings);
@@ -110,6 +112,14 @@ export default function DrawPanel(props: Props) {
 
             {!small && (
                 <>
+                    <div className="flex gap-1" role="group" aria-label="Size">
+                        {SIZE_NAMES.map((name, size) => (
+                            <button key={name} type="button" aria-pressed={settings.size === size} aria-label={name} title={name} onClick={() => change({ size })} className={`${box} h-7 flex-1 ${settings.size === size ? chosen : plain}`}>
+                                <span className="rounded-full bg-current" style={{ width: 4 + size * 4, height: 4 + size * 4 }} />
+                            </button>
+                        ))}
+                    </div>
+
                     {mayDraw && tool !== "ERASER" && (
                         <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Color">
                             {DRAW_COLORS.map(({ color, name }) => {
@@ -139,14 +149,6 @@ export default function DrawPanel(props: Props) {
                         </div>
                     )}
 
-                    <div className="flex gap-1" role="group" aria-label="Size">
-                        {SIZE_NAMES.map((name, size) => (
-                            <button key={name} type="button" aria-pressed={settings.size === size} aria-label={name} title={name} onClick={() => change({ size })} className={`${box} h-7 flex-1 ${settings.size === size ? chosen : plain}`}>
-                                <span className="rounded-full bg-current" style={{ width: 4 + size * 4, height: 4 + size * 4 }} />
-                            </button>
-                        ))}
-                    </div>
-
                     {(tool === "RECTANGLE" || tool === "ELLIPSE") && (
                         <label className="flex items-center gap-2">
                             <input type="checkbox" checked={settings.filled} onChange={event => change({ filled: event.target.checked })} /> Fill it in
@@ -169,7 +171,7 @@ export default function DrawPanel(props: Props) {
                             <button type="button" aria-pressed={settings.gmOnly} onClick={() => change({ gmOnly: true })} className={toggle(settings.gmOnly)}><EyeOff size={13} /> Only GMs</button>
                         </div>
                     )}
-                    <p>{hint(tool, isGm, settings.onlyMine)}{tool ? " Right-drag moves the map." : ""}</p>
+                    <p>{hint(tool, isGm, settings.onlyMine, touch)}{!tool ? "" : touch ? " Two fingers move and zoom the map." : " Right-drag moves the map."}</p>
 
                     {secret > 0 && (
                         <button type="button" onClick={props.onShow} className={`${button} ${plain} w-full`}>
