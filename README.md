@@ -221,12 +221,6 @@ npm run dev                 # http://localhost:5173
 npm test                    # unit tests (Vitest)
 ```
 
-**On your phone:** `npm run dev` also prints a link and a QR code with this computer's current address
-(such as `http://192.168.1.20:5173`). Open it on any device on the same Wi-Fi. If it doesn't load, allow Node.js on
-private networks in the Windows Firewall. To share a table screen or join link with other devices, use that
-address on the computer too. Everyone on your network can reach the app while it runs; for only this computer,
-use `npm run dev -- --host localhost`.
-
 ### Production configuration
 
 With the `prod` profile the API docs are off and SQL and debug logging are quiet (see the end of

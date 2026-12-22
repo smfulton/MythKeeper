@@ -1,10 +1,7 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 
-/** A phone on the dev server's network link: "localhost" would be the phone, so calls go through that server. */
-const throughDevServer = import.meta.env.DEV && typeof window !== "undefined" && !["localhost", "127.0.0.1"].includes(window.location.hostname);
-
 export const API_BASE_URL =
-    import.meta.env.VITE_API_URL ?? (throughDevServer ? `${window.location.origin}/api` : "http://localhost:8080/api");
+    import.meta.env.VITE_API_URL ?? "http://localhost:8080/api";
 
 /** The short-lived access token. The refresh token is an httpOnly cookie that scripts never see. */
 export const TOKEN_STORAGE_KEY = "token";
