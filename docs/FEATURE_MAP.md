@@ -1127,7 +1127,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 | X.11 | Object storage (S3-compatible) for images, image thumbnails and compression, per-campaign storage quotas | Medium (after M2 of 4.7) |
 | X.12 | 🟡 Email service (transactional email for 8.1, 8.2, 7.2): plain text over SMTP, off until configured (7.2). Still to do: choose a provider and try it, HTML emails, bounces | Medium |
 | X.13 | ✅ Observability: error codes, errors of server and browser kept for 30 days, a crash page, a status page for whoever runs the server, JSON logs in production (details below) | Medium |
-| X.14 | Deployment (behind a proxy, set `server.forward-headers-strategy` so sign-in throttling and the limits by address (X.15) see the real address, and only then): HTTPS, domain, production profile, database backups and a tested restore | High before real users |
+| X.14 | Deployment (behind a proxy, set `server.forward-headers-strategy` so sign-in throttling and the limits by address (X.15) see the real address, and only then): HTTPS, domain, production profile, database backups and a tested restore. Serve the built frontend (`npm run build`), never `npm run dev`: the dev server's phone link opens it to the network without HTTPS | High before real users |
 | X.15 | ✅ Rate limiting: chat and rolls, mentions and whispers, uploads, exports and imports, invite codes, password checks, sign-ups and reset links (details below) | Medium |
 | X.16 | WebSocket scaling: a broker relay (for example RabbitMQ) so more than one backend server can run | Low until needed |
 | X.17 | Accessibility pass (keyboard, contrast, screen readers) and a phone/tablet pass across all pages (the menu and header are done, on `feature/phone-and-restart-fixes`) | Medium |
