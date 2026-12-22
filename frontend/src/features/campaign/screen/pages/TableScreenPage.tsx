@@ -9,24 +9,28 @@ import MeasureLayer from "../../live/components/table/MeasureLayer";
 import PingLayer from "../../live/components/table/PingLayer";
 import TokenLayer from "../../live/components/table/TokenLayer";
 import { useScreenSocket } from "../../live/hooks/useLiveSocket";
-import type { LiveEvent, LiveMeasure, LivePing } from "../../live/types/live";
+import type { LiveEvent, LiveMeasure, LiveMessageResponse, LivePing } from "../../live/types/live";
 import { newerFog } from "../../live/utils/fog";
 import { placeTokens, upsertTokens } from "../../live/utils/tabletop";
 import type { MapTokenResponse } from "../../maps/tokens/token";
 import type { MapImageState } from "../../maps/hooks/useMapImage";
 import { usePicture } from "../../pictures/usePicture";
+import RollingDice from "../components/RollingDice";
 import ScreenCover from "../components/ScreenCover";
 import ScreenDice from "../components/ScreenDice";
 import ScreenHandout from "../components/ScreenHandout";
 import ScreenInitiative from "../components/ScreenInitiative";
 import { useRecentlyMoved, useScreenAwake } from "../hooks/useScreenAwake";
 import { getScreenState, isGone, screenAuthorization, screenMapPicture, screenTokenPicture, setScreenCode, type ScreenState } from "../services/screenApi";
+import { FADE_MS, MAX_THROWS, REST_MS, THROW_MS, throwDice, type DiceThrow } from "../utils/diceThrow";
 import { addRolls, rollsOf, rollTime, viewOfTurn, type ScreenRoll, type ScreenViewpoint } from "../utils/screen";
 
 const PING_MS = 2_500;
 const MEASURE_MS = 8_000;
 /** Between tries while the server can't be reached. */
 const RETRY_MS = 5_000;
+/** Whoever asked their device for less motion sees the result at once. */
+const stillPlease = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const NOBODY: Set<string> = new Set();
 const nothing = () => undefined;
 
@@ -43,6 +47,8 @@ function Screen({ code }: { code: string }) {
     const [gone, setGone] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
     const [rolls, setRolls] = useState<ScreenRoll[]>([]);
+    const [throws, setThrows] = useState<DiceThrow[]>([]);
+    const place = useRef(0);
     const [pings, setPings] = useState<LivePing[]>([]);
     const [measures, setMeasures] = useState<LiveMeasure[]>([]);
     const [fullscreen, setFullscreen] = useState(false);
@@ -97,13 +103,27 @@ function Screen({ code }: { code: string }) {
         setState(current => current?.map && current.map.id === mapId ? { ...current, tokens: change(current.tokens) } : current);
     }
 
+    /** First the dice roll, then the results show. */
+    function showRolls(message: LiveMessageResponse) {
+        const added = rollsOf(message);
+        // The next place while another throw is still there, else the middle.
+        const thrown = stillPlease() || throws.length >= MAX_THROWS ? null
+            : throwDice(message.id, added.map(roll => roll.roll), throws.length === 0 ? 0 : place.current + 1, performance.now());
+        if (thrown) {
+            place.current = thrown.place;
+            setThrows(current => [...current, thrown]);
+            window.setTimeout(() => setThrows(current => current.filter(other => other !== thrown)), THROW_MS + REST_MS + FADE_MS);
+        }
+        const wait = thrown ? THROW_MS : 0;
+        window.setTimeout(() => setRolls(current => addRolls(current, added)), wait);
+        for (const roll of added) {
+            window.setTimeout(() => setRolls(current => current.filter(shown => shown.key !== roll.key)), wait + rollTime(roll));
+        }
+    }
+
     function handleEvent(event: LiveEvent) {
         if (event.type === "MESSAGE" && event.message) {
-            const added = rollsOf(event.message);
-            setRolls(current => addRolls(current, added));
-            for (const roll of added) {
-                window.setTimeout(() => setRolls(current => current.filter(shown => shown.key !== roll.key)), rollTime(roll));
-            }
+            showRolls(event.message);
         } else if (event.type === "TOKEN_REMOVED") {
             const removed = new Set(event.removedTokenIds ?? []);
             changeTokens(event.mapId, tokens => tokens.filter(token => !removed.has(token.id)));
@@ -248,6 +268,7 @@ function Screen({ code }: { code: string }) {
                     />
                 )}
                 {state?.handout && <ScreenHandout handout={state.handout} />}
+                {state?.dice && <RollingDice throws={throws} />}
                 {state?.dice && <ScreenDice rolls={rolls} />}
             </div>
             {state?.initiative && combat && tokens.some(token => token.initiative != null) && <ScreenInitiative tokens={tokens} combat={combat} />}

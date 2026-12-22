@@ -91,7 +91,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.5 | (moved) | PDF export is 7.8; notifications are 7.2 |
 | 4.15 | 💡 Dynamic lighting & vision | Walls, doors, light sources, darkvision |
 | 4.16 | 💡 Ambient audio | GM playlists that play for everyone |
-| 4.17 | 💡 3D dice | Optional physics dice on top of the 2D dice |
+| 4.17 | ✅ **3D dice** on the table screen | Built with 4.21. 💡 On the players' own live pages too |
 | 4.18 | **Voice channel link** | A Discord or other voice link on the campaign, one click from the live view. Built-in voice and video is not planned |
 | 4.19 | ✅ **Creature sizes** | Built on `feature/token-sizes`. Tokens use the 5th Edition sizes, Tiny to Gargantuan, instead of a plain 1–6. Characters and NPCs have a size that their tokens start with. See the details below |
 | 4.20 | ✅ **Nameplates & enemy groups** | Built on `feature/token-groups`. Code and name under each token, Small drawn smaller, up to 50 enemies at a time, and enemy groups the GM collapses, hides and locks as one. See the details below |
@@ -107,6 +107,9 @@ For a group in one room: the GM opens `/screen#CODE` on a TV, a tablet or a seco
   to it. Like for players, the map picture itself is whole and the page draws the fog over it (4.9). X-card taps never show, not even that there was one.
 - **It shows** the whole map (or where "Look here" points), the initiative order with who acts and who is next, public rolls in large with a longer
   look at a natural 20 or 1, pings and measuring.
+- **Dice roll over the map** before their result shows: real shapes (a d100 is two d10s, a d2 a coin), drawn by the page itself without a 3D library.
+  The server decides the roll; the page works out a tumble that ends on it. Dropped dice fade, a natural 20 or 1 lights up. More than 20 dice, a fourth
+  throw at the same time, and devices set to less motion show only the result.
 - **The GM's switches:** curtain (only the campaign's name), initiative, dice, follow the turn. A handout can cover the map, whether or not players have it.
 - **It looks after itself:** reconnects, keeps the TV awake where the browser can, hides the pointer.
 
