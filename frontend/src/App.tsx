@@ -19,6 +19,7 @@ import CampaignPrintPage from "./features/campaign/backup/pages/CampaignPrintPag
 import CampaignWorkspace from "./features/campaign/pages/CampaignWorkspace";
 import LiveSessionPage from "./features/campaign/live/pages/LiveSessionPage";
 import TableScreenPage from "./features/campaign/screen/pages/TableScreenPage";
+import JoinPage from "./features/campaign/invites/JoinPage";
 import CharacterSheetPage from "./features/campaign/characters/sheet/pages/CharacterSheetPage";
 import MyCharacters from "./features/characters/pages/MyCharacters";
 import Settings from "./features/users/pages/Settings";
@@ -47,8 +48,9 @@ export default function App() {
                         {/* The live table on a TV, for whoever has the GM's link. */}
                         <Route path="/screen" element={<TableScreenPage />} />
 
-                        {/* Opened from an email, signed in or not. */}
+                        {/* Opened from an email or an invite, signed in or not. */}
                         <Route element={<AuthLayout />}>
+                            <Route path="/join" element={<JoinPage />} />
                             <Route path="/reset-password" element={<ResetPassword />} />
                         </Route>
 

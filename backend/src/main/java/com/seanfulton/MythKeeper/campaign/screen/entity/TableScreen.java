@@ -12,6 +12,7 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
+import com.seanfulton.MythKeeper.campaign.entity.CampaignInvite;
 import com.seanfulton.MythKeeper.campaign.handout.entity.Handout;
 
 import lombok.Getter;
@@ -62,6 +63,11 @@ public class TableScreen {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "handout_id")
     private Handout handout;
+
+    /** Its QR code covers everything, for people in the room who want to join; null for none. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invite_id")
+    private CampaignInvite invite;
 
     /** Stands where a player's username would. */
     public static String readerOf(Campaign campaign) {

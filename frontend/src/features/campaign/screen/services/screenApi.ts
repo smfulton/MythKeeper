@@ -20,6 +20,8 @@ export interface ScreenState {
     /** Null without a map, and when the campaign doesn't use initiative. */
     combat: CombatResponse | null;
     handout: { title: string; body: string | null; imageId: string | null } | null;
+    /** An invite to show as a QR code. */
+    inviteCode: string | null;
 }
 
 /** Pictures under this path load with the screen's code, not with a sign-in. */

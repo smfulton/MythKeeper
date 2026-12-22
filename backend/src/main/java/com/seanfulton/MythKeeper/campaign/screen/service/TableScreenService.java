@@ -13,6 +13,7 @@ import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
 import com.seanfulton.MythKeeper.campaign.entity.Visibility;
 import com.seanfulton.MythKeeper.campaign.event.GameMasterLostEvent;
+import com.seanfulton.MythKeeper.campaign.event.InviteRevokedEvent;
 import com.seanfulton.MythKeeper.campaign.handout.entity.Handout;
 import com.seanfulton.MythKeeper.campaign.handout.repository.HandoutRepository;
 import com.seanfulton.MythKeeper.campaign.handout.service.HandoutService;
@@ -36,6 +37,7 @@ import com.seanfulton.MythKeeper.campaign.screen.dto.TableScreenResponse;
 import com.seanfulton.MythKeeper.campaign.screen.dto.TableScreenSettingsRequest;
 import com.seanfulton.MythKeeper.campaign.screen.entity.TableScreen;
 import com.seanfulton.MythKeeper.campaign.screen.repository.TableScreenRepository;
+import com.seanfulton.MythKeeper.campaign.service.CampaignInviteService;
 import com.seanfulton.MythKeeper.campaign.service.CampaignService.CampaignAccess;
 import com.seanfulton.MythKeeper.common.exception.ConflictException;
 import com.seanfulton.MythKeeper.common.exception.NotFoundException;
@@ -65,6 +67,7 @@ public class TableScreenService {
     private final CampaignMapService mapService;
     private final MapTokenService tokenService;
     private final CombatService combatService;
+    private final CampaignInviteService inviteService;
     private final LiveConnections connections;
     private final ApplicationEventPublisher events;
 
@@ -74,7 +77,7 @@ public class TableScreenService {
         access.requireOwnerOrDm();
         return repository.findByCampaign(access.campaign())
                 .map(this::toResponse)
-                .orElse(new TableScreenResponse(null, true, true, true, false, null, 0));
+                .orElse(new TableScreenResponse(null, true, true, true, false, null, false, 0));
     }
 
     /** Switches it on, or gives it a new link: the old one stops working at once. */
@@ -119,6 +122,29 @@ public class TableScreenService {
         return toResponse(screen);
     }
 
+    /** Shows the QR code of an invite, or puts it away. */
+    @Transactional
+    public TableScreenResponse showInvite(boolean shown, CampaignAccess access, User user) {
+        TableScreen screen = requireOn(access);
+        screen.setInvite(shown ? inviteService.forTheRoom(access, user) : null);
+        repository.saveAndFlush(screen);
+        changed(access.campaign());
+        return toResponse(screen);
+    }
+
+    /** A code that doesn't work any more shouldn't stay on the TV. */
+    @EventListener
+    @Transactional
+    public void onInviteRevoked(InviteRevokedEvent event) {
+        repository.findByCampaignId(event.campaignId())
+                .filter(screen -> screen.getInvite() != null && screen.getInvite().getId().equals(event.inviteId()))
+                .ifPresent(screen -> {
+                    screen.setInvite(null);
+                    repository.saveAndFlush(screen);
+                    changed(screen.getCampaign());
+                });
+    }
+
     /** Someone who knew the link is no longer a GM. */
     @EventListener
     @Transactional
@@ -148,7 +174,8 @@ public class TableScreenService {
                         MapGrid.of(map), MapFog.of(map)),
                 map == null ? List.of() : ScreenView.tokens(tokenService.list(map.getId(), access, nobody)),
                 map == null || !campaign.isInitiativeEnabled() ? null : combatService.get(map.getId(), access, nobody),
-                handout == null ? null : new ScreenHandout(handout.getTitle(), handout.getBody(), handout.getImageId()));
+                handout == null ? null : new ScreenHandout(handout.getTitle(), handout.getBody(), handout.getImageId()),
+                showsInvite(screen) ? screen.getInvite().getInviteCode() : null);
     }
 
     /** Only of the map the table sees. */
@@ -172,6 +199,10 @@ public class TableScreenService {
     }
 
     // --- Helpers ---
+
+    private static boolean showsInvite(TableScreen screen) {
+        return screen.getInvite() != null && CampaignInviteService.isUsable(screen.getInvite());
+    }
 
     private static CampaignAccess asPlayer(Campaign campaign) {
         return new CampaignAccess(campaign, CampaignRole.PLAYER);
@@ -229,6 +260,7 @@ public class TableScreenService {
                 screen.isFollowTurn(),
                 screen.isCurtain(),
                 screen.getHandout() == null ? null : screen.getHandout().getPublicId(),
+                showsInvite(screen),
                 connections.count(TableScreen.readerOf(screen.getCampaign())));
     }
 }

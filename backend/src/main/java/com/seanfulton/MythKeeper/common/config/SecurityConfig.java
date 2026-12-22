@@ -73,6 +73,8 @@ public class SecurityConfig {
                                 "/api/v1/legal",
                                 // Errors of the web app, also of its sign-in page
                                 "/api/v1/client-errors",
+                                // What an invite link is for, read before signing up
+                                "/api/v1/invitations",
                                 // The table on a TV, for whoever has its link: ScreenController checks the code
                                 "/api/v1/screen",
                                 "/api/v1/screen/**",

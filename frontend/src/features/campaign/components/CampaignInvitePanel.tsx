@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { Copy, Check, Trash2 } from "lucide-react";
+import { Check, Copy, Link as LinkIcon, QrCode as QrIcon, Trash2 } from "lucide-react";
 
 import { getErrorMessage } from "../../../api/client";
+import Dialog from "../../../components/ui/Dialog";
+import { joinLink } from "../invites/invitation";
+import QrCode from "../invites/QrCode";
 import {
     createCampaignInvite,
     getCampaignInvites,
@@ -37,6 +40,7 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState("");
     const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [qrOf, setQrOf] = useState<CampaignInviteResponse | null>(null);
 
     const [reloadKey, setReloadKey] = useState(0);
     const reload = () => setReloadKey(key => key + 1);
@@ -89,9 +93,14 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
         }
     }
 
-    async function handleCopy(invite: CampaignInviteResponse) {
-        await navigator.clipboard.writeText(invite.inviteCode);
-        setCopiedId(invite.id);
+    async function copy(text: string, what: string) {
+        setError("");
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopiedId(what);
+        } catch {
+            setError("Your browser didn't let MythKeeper copy it.");
+        }
     }
 
     return (
@@ -101,7 +110,7 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
                 Invite Players
             </h2>
             <p className="text-sm text-zinc-500">
-                Share a code; it works until it expires or you revoke it.
+                Send someone the link. It works for everyone who has it, also without an account yet, until it expires or you revoke it.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -149,7 +158,7 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
                         return (
                             <div
                                 key={invite.id}
-                                className="flex items-center justify-between gap-2 rounded-lg bg-zinc-100 px-3 py-2 dark:bg-zinc-900"
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-100 px-3 py-2 dark:bg-zinc-900"
                             >
                                 <div className="min-w-0">
                                     <code className="font-mono text-sm font-semibold tracking-wider text-zinc-900 dark:text-zinc-100">
@@ -162,9 +171,27 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
                                     </p>
                                 </div>
 
-                                <div className="flex shrink-0 gap-1">
+                                <div className="flex shrink-0 items-center gap-1">
                                     <button
-                                        onClick={() => handleCopy(invite)}
+                                        onClick={() => void copy(joinLink(invite.inviteCode), `link ${invite.id}`)}
+                                        aria-label={`Copy the link of invite ${invite.inviteCode}`}
+                                        className="btn btn-sm btn-secondary"
+                                    >
+                                        {copiedId === `link ${invite.id}` ? <Check size={14} /> : <LinkIcon size={14} />}
+                                        {copiedId === `link ${invite.id}` ? "Copied" : "Copy link"}
+                                    </button>
+
+                                    <button
+                                        onClick={() => setQrOf(invite)}
+                                        aria-label={`QR code of invite ${invite.inviteCode}`}
+                                        title="QR code"
+                                        className="rounded p-1.5 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                    >
+                                        <QrIcon size={16} />
+                                    </button>
+
+                                    <button
+                                        onClick={() => void copy(invite.inviteCode, invite.id)}
                                         aria-label={`Copy invite ${invite.inviteCode}`}
                                         title="Copy code"
                                         className="rounded p-1.5 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
@@ -188,6 +215,13 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
                     })
                 )}
             </div>
+
+            {qrOf && (
+                <Dialog title="Scan to join" note="Hold a phone's camera at it" onClose={() => setQrOf(null)} className="max-w-sm">
+                    <QrCode text={joinLink(qrOf.inviteCode)} label={`QR code of invite ${qrOf.inviteCode}`} className="w-full" />
+                    <p className="mt-3 break-all text-center text-sm text-zinc-500">{joinLink(qrOf.inviteCode)}</p>
+                </Dialog>
+            )}
         </div>
     );
 }

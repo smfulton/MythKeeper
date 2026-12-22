@@ -11,12 +11,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.seanfulton.MythKeeper.campaign.dto.CampaignInviteResponse;
 import com.seanfulton.MythKeeper.campaign.dto.CampaignResponse;
 import com.seanfulton.MythKeeper.campaign.dto.CreateInviteRequest;
+import com.seanfulton.MythKeeper.campaign.dto.InvitationResponse;
 import com.seanfulton.MythKeeper.campaign.dto.JoinCampaignRequest;
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignInvite;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMember;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignMemberId;
 import com.seanfulton.MythKeeper.campaign.entity.CampaignRole;
+import com.seanfulton.MythKeeper.campaign.event.InviteRevokedEvent;
 import com.seanfulton.MythKeeper.campaign.event.MemberJoinedEvent;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignInviteRepository;
 import com.seanfulton.MythKeeper.campaign.repository.CampaignMemberRepository;
@@ -40,6 +42,9 @@ import lombok.RequiredArgsConstructor;
 public class CampaignInviteService {
 
     static final int DEFAULT_EXPIRY_DAYS = 7;
+
+    /** One shown to the room should last the evening. */
+    private static final int MIN_ROOM_HOURS = 6;
 
     /** No 0/O or 1/I, so codes are easy to read aloud and type. */
     private static final String INVITE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -72,13 +77,37 @@ public class CampaignInviteService {
                 ? DEFAULT_EXPIRY_DAYS
                 : request.getExpiresInDays();
 
-        CampaignInvite invite = new CampaignInvite();
-        invite.setCampaign(access.campaign());
-        invite.setInviteCode(generateUniqueInviteCode());
-        invite.setRole(role);
-        invite.setExpiresAt(LocalDateTime.now().plusDays(days));
+        return toResponse(create(access.campaign(), role, days, user));
+    }
 
-        return toResponse(campaignInviteRepository.save(invite));
+    /**
+     * An invite to show to everyone in the room. It is for a player and never lasts longer than a day, since anyone
+     * who sees the screen can take it along.
+     */
+    @Transactional
+    public CampaignInvite forTheRoom(CampaignAccess access, User user) {
+        access.requireOwnerOrDm();
+        LocalDateTime now = LocalDateTime.now();
+        return campaignInviteRepository.findActive(access.campaign(), now).stream()
+                .filter(invite -> invite.getRole() == CampaignRole.PLAYER && invite.getExpiresAt() != null
+                        && invite.getExpiresAt().isAfter(now.plusHours(MIN_ROOM_HOURS)) && !invite.getExpiresAt().isAfter(now.plusDays(1)))
+                .findFirst()
+                .orElseGet(() -> create(access.campaign(), CampaignRole.PLAYER, 1, user));
+    }
+
+    /** What a code is for. {@code user} is null for someone who isn't signed in. */
+    public InvitationResponse look(String code, User user) {
+        CampaignInvite invite = requireUsable(code);
+        Campaign campaign = invite.getCampaign();
+        boolean member = user != null && campaignMemberRepository.existsByCampaignAndUser(campaign, user);
+        if (!member) {
+            requireOpen(campaign);
+        }
+        return new InvitationResponse(
+                campaign.getName(),
+                invite.getCreatedBy() == null ? null : invite.getCreatedBy().getDisplayName(),
+                invite.getRole() == CampaignRole.DM,
+                member ? campaign.getPublicId() : null);
     }
 
     public List<CampaignInviteResponse> getActiveInvites(Long campaignId, User user) {
@@ -103,23 +132,15 @@ public class CampaignInviteService {
             throw new ForbiddenException("Only the campaign owner can revoke a DM invite");
         }
 
+        events.publishEvent(new InviteRevokedEvent(campaignId, inviteId));
         campaignInviteRepository.delete(invite);
     }
 
     @Transactional
     public CampaignResponse joinCampaign(JoinCampaignRequest request, User user) {
-        String inviteCode = request.getInviteCode().trim().toUpperCase();
-
-        // One answer for both, so that guessing doesn't tell which codes were real.
-        CampaignInvite invite = campaignInviteRepository.findByInviteCode(inviteCode)
-                .filter(found -> found.getExpiresAt() == null || !found.getExpiresAt().isBefore(LocalDateTime.now()))
-                .orElseThrow(InviteNotFoundException::new);
-
+        CampaignInvite invite = requireUsable(request.getInviteCode());
         Campaign campaign = invite.getCampaign();
-
-        if (campaign.getStatus().isReadOnly()) {
-            throw new ConflictException("This campaign is " + campaign.getStatus().name().toLowerCase() + ", so nobody can join it now");
-        }
+        requireOpen(campaign);
 
         if (campaignMemberRepository.existsByCampaignAndUser(campaign, user)) {
             throw new ConflictException("You are already a member of this campaign");
@@ -134,6 +155,33 @@ public class CampaignInviteService {
         events.publishEvent(new MemberJoinedEvent(campaign.getId(), user.getId()));
 
         return campaignService.toResponse(campaign, invite.getRole());
+    }
+
+    private CampaignInvite create(Campaign campaign, CampaignRole role, int days, User user) {
+        CampaignInvite invite = new CampaignInvite();
+        invite.setCampaign(campaign);
+        invite.setInviteCode(generateUniqueInviteCode());
+        invite.setRole(role);
+        invite.setCreatedBy(user);
+        invite.setExpiresAt(LocalDateTime.now().plusDays(days));
+        return campaignInviteRepository.save(invite);
+    }
+
+    /** One answer for a wrong and an expired code, so that guessing doesn't tell which codes were real. */
+    private CampaignInvite requireUsable(String code) {
+        return campaignInviteRepository.findByInviteCode(code.trim().toUpperCase())
+                .filter(CampaignInviteService::isUsable)
+                .orElseThrow(InviteNotFoundException::new);
+    }
+
+    public static boolean isUsable(CampaignInvite invite) {
+        return invite.getExpiresAt() == null || !invite.getExpiresAt().isBefore(LocalDateTime.now());
+    }
+
+    private static void requireOpen(Campaign campaign) {
+        if (campaign.getStatus().isReadOnly()) {
+            throw new ConflictException("This campaign is " + campaign.getStatus().name().toLowerCase() + ", so nobody can join it now");
+        }
     }
 
     private static CampaignInviteResponse toResponse(CampaignInvite invite) {

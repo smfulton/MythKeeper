@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { api } from "../../../api/client";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Input from "../../../components/ui/Input";
 import Button from "../../../components/ui/Button";
 import axios from "axios";
+import { useAuth } from "../../../contexts/AuthContext";
 
 
 export default function Register() {
 
     const navigate = useNavigate();
+    const { login } = useAuth();
+    const { state } = useLocation();
+    const { from, notice } = (state as { from?: string; notice?: string } | null) ?? {};
 
 
     const [username, setUsername] =
@@ -55,7 +59,13 @@ export default function Register() {
             );
 
 
-            navigate("/login");
+            // Signed in at once, and on to the page they came for (an invite, say).
+            try {
+                await login(username, password);
+                navigate(from ?? "/dashboard");
+            } catch {
+                navigate("/login", { state: { from, notice: "Your account is ready. Sign in to go on." } });
+            }
 
 
         } catch (error) {
@@ -93,6 +103,12 @@ export default function Register() {
                 space-y-5
             "
         >
+
+            {notice && !error && (
+                <p role="status" className="rounded-lg bg-emerald-50 p-3 text-center text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    {notice}
+                </p>
+            )}
 
             <Input
                 placeholder="Display Name"
@@ -172,7 +188,7 @@ export default function Register() {
 
             <div className="text-center text-sm">
                 <span className="text-zinc-600 dark:text-zinc-400">Already have an account?</span>
-                <Link to="/login" className="ml-1 font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                <Link to="/login" state={state} className="ml-1 font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
                     Login
                 </Link>
             </div>

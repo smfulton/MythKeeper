@@ -78,7 +78,7 @@ class EveryAddressTest {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");
 
     /** Read before anyone signs in. */
-    private static final Set<String> PUBLIC = Set.of("GET /api/health", "GET /api/v1/legal", "POST /api/v1/client-errors",
+    private static final Set<String> PUBLIC = Set.of("GET /api/health", "GET /api/v1/legal", "POST /api/v1/client-errors", "POST /api/v1/invitations",
             "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/refresh", "POST /api/v1/auth/logout",
             "POST /api/v1/auth/password-reset", "POST /api/v1/auth/password-reset/confirm");
 
@@ -158,6 +158,7 @@ class EveryAddressTest {
             Map.entry("PUT /schedule/polls/{SchedulePoll}", "{'title': 'When?', 'dates': ['{Year}-02-01T18:00:00Z', '{Year}-02-02T18:00:00Z'], 'durationMinutes': 180}"),
             Map.entry("PUT /schedule/polls/{SchedulePoll}/options/{SchedulePollOption}/vote", "{'answer': 'YES'}"),
             Map.entry("PUT /screen/settings", "{'dice': true}"),
+            Map.entry("PUT /screen/invite", "{'shown': true}"),
             Map.entry("PUT /screen/handout", "{'handoutId': '{Handout}'}"),
             Map.entry("POST /sessions", "{'title': 'The road', 'summary': 'We walked'}"),
             Map.entry("PUT /sessions/{GameSession}", "{'title': 'The road', 'summary': 'We ran'}"),

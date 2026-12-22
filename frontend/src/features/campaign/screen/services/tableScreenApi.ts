@@ -10,6 +10,8 @@ export interface TableScreen {
     curtain: boolean;
     /** The handout it shows over the map. */
     handoutId: string | null;
+    /** The QR code to join covers it. */
+    invite: boolean;
     /** How many screens are connected now. */
     watching: number;
 }
@@ -38,6 +40,11 @@ export async function changeTableScreen(campaignId: string, change: Partial<Tabl
 /** Null puts the handout away. */
 export async function showOnScreen(campaignId: string, handoutId: string | null): Promise<TableScreen> {
     return (await api.put<TableScreen>(`${base(campaignId)}/handout`, { handoutId })).data;
+}
+
+/** The server picks or makes an invite for a player that lasts at most a day. */
+export async function showInviteOnScreen(campaignId: string, shown: boolean): Promise<TableScreen> {
+    return (await api.put<TableScreen>(`${base(campaignId)}/invite`, { shown })).data;
 }
 
 /** After the #, which browsers don't send to servers. */
