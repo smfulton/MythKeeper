@@ -28,7 +28,8 @@ interface Props {
     playing: boolean;
     /** Changes a character's sheet; tells whether it worked. */
     onPlay: (member: PartyMember, action: SheetPlayAction) => Promise<boolean>;
-    sheetLink: (characterId: string) => string;
+    /** Opens a character's sheet beside the map. */
+    onOpenSheet: (characterId: string) => void;
     npcs: NpcResponse[];
     /** Tokens on the map on screen; null when no map is shown. */
     tokens: MapTokenResponse[] | null;
@@ -517,7 +518,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
  * of them and for a player their own, also without a token. Collapses to a thin strip.
  */
 export default function TablePanel(props: Props) {
-    const { campaignId, characters, party, playing, onPlay, sheetLink, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onPicture, onRemove, onGroupChange, onUngroup, onSelectMany, onRemoveMany, onHover } = props;
+    const { campaignId, characters, party, playing, onPlay, onOpenSheet, npcs, tokens, isGm, myUsername, collapsed, onCollapsedChange, selected, initiative, onPick, onPlace, onAddEnemies, onUpdate, onPicture, onRemove, onGroupChange, onUngroup, onSelectMany, onRemoveMany, onHover } = props;
     /** The character without a token whose controls are open. */
     const [openId, setOpenId] = useState<string | null>(null);
     const rests = useMemo(() => partyRests(party), [party]);
@@ -617,7 +618,7 @@ export default function TablePanel(props: Props) {
                                         member={member}
                                         busy={playing}
                                         onPlay={action => onPlay(member, action)}
-                                        sheetLink={sheetLink(character.id)}
+                                        onOpenSheet={() => onOpenSheet(character.id)}
                                     />
                                 )}
                                 onToggle={member && (() => setOpenId(current => current === character.id ? null : character.id))}

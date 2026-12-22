@@ -21,6 +21,8 @@ export interface LastRoll {
 interface Props {
     campaignId: string;
     livePath: string;
+    /** Beside the map: the live page tells what happens, so this opens no connection of its own. */
+    inPanel: boolean;
     live: boolean;
     onLiveChange: (live: boolean) => void;
     /** Someone changed a character of the campaign, perhaps this one. */
@@ -47,7 +49,7 @@ interface Props {
  * bottom of the screen how the next roll goes and what the last one gave.
  */
 export default function SheetRollBar(props: Props) {
-    const { campaignId, live, onLiveChange, onCharactersChanged, busy, last, hasCriticals, error } = props;
+    const { campaignId, inPanel, live, onLiveChange, onCharactersChanged, busy, last, hasCriticals, error } = props;
 
     const load = useCallback(() => {
         getLiveState(campaignId)
@@ -57,7 +59,11 @@ export default function SheetRollBar(props: Props) {
     }, [campaignId, onLiveChange]);
 
     // Also when the socket can't connect.
-    useEffect(load, [load]);
+    useEffect(() => {
+        if (!inPanel) {
+            load();
+        }
+    }, [load, inPanel]);
 
     useLiveSocket(campaignId, event => {
         switch (event.type) {
@@ -71,7 +77,7 @@ export default function SheetRollBar(props: Props) {
                 onCharactersChanged();
                 break;
         }
-    }, load);
+    }, load, !inPanel);
 
     const canRoll = live && props.rollable;
     if (props.hidden || !(canRoll || last || error)) {
@@ -93,7 +99,7 @@ export default function SheetRollBar(props: Props) {
     return (
         <section
             aria-label="Rolls and changes"
-            className="sticky -bottom-6 space-y-2 border-t border-zinc-200 bg-zinc-50 pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950"
+            className={`sticky ${inPanel ? "-bottom-3" : "-bottom-6"} z-10 space-y-2 border-t border-zinc-200 bg-zinc-50 pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950`}
         >
             <div aria-live="polite">
                 {last && (
@@ -118,9 +124,9 @@ export default function SheetRollBar(props: Props) {
             </div>
             {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
             {canRoll && <div className="flex flex-wrap items-center gap-2">
-                <Link to={props.livePath} className="text-xs text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                {!inPanel && <Link to={props.livePath} className="text-xs text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
                     Live session
-                </Link>
+                </Link>}
                 <RollOptions
                     edge={props.edge}
                     onEdgeChange={props.onEdgeChange}

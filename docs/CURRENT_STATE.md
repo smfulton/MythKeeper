@@ -187,7 +187,7 @@ src/
         ├── utils/           campaignPaths: builds every campaign, live and item link; campaignSections: the campaign's pages
         ├── components/      CampaignMenu (the open campaign's pages in the left menu), CampaignDetailsForm, CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
         ├── characters/      CampaignCharacters panel, CharacterCard, CharacterForm, CharacterGmControls, CharacterSettingsForm, characterApi, types
-        │   └── sheet/       CharacterSheetPage, SheetFieldView / SheetFieldInput, RollButton / FieldRoll / SheetRollBar (rolling into the live chat), PlayControls and RestForm (counting during play, rests), formula, sheetMath (as on the server) and rolls, ChangeTemplateForm, sheetApi
+        │   └── sheet/       CharacterSheet (the sheet itself: on CharacterSheetPage, and in the live table's SheetPanel beside the map), SheetFieldView / SheetFieldInput, RollButton / FieldRoll / SheetRollBar (rolling into the live chat), PlayControls and RestForm (counting during play, rests), formula, sheetMath (as on the server) and rolls, ChangeTemplateForm, sheetApi
         ├── services/        campaignService
         └── types/           campaign.ts (+ PlayerCharacter.ts re-export)
 ```
