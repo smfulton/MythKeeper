@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { campaignPath, itemPath, kindOfSection, livePath, slugify, withSlug, sheetPath } from "./campaignPaths";
+import { campaignPath, itemPath, kindOfSection, livePath, sectionPath, slugify, withSlug, sheetPath } from "./campaignPaths";
 
 const campaign = { id: "k3x9QvT2mbZp", name: "Curse of the Hollow King" };
 
@@ -21,6 +21,8 @@ describe("campaign links", () => {
     it("carry the id and the name", () => {
         expect(campaignPath(campaign)).toBe("/c/k3x9QvT2mbZp/curse-of-the-hollow-king");
         expect(livePath(campaign)).toBe("/c/k3x9QvT2mbZp/curse-of-the-hollow-king/live");
+        expect(sectionPath(campaign, "")).toBe(campaignPath(campaign));
+        expect(sectionPath(campaign, "session-zero")).toBe("/c/k3x9QvT2mbZp/curse-of-the-hollow-king/session-zero");
         expect(itemPath(campaign, "NPC", "abc")).toBe("/c/k3x9QvT2mbZp/curse-of-the-hollow-king/npcs/abc");
     });
 

@@ -1,4 +1,4 @@
-import { campaignPath, itemPath, livePath } from "../../campaign/utils/campaignPaths";
+import { itemPath, livePath, sectionPath } from "../../campaign/utils/campaignPaths";
 import type { Notification, NotificationKind } from "../types/notification";
 
 /** What happens at the live table, where the page itself shows it. */
@@ -48,8 +48,12 @@ export function linkOf(notification: Notification): string {
         case "MENTIONED":
         case "WHISPERED":
             return notification.sessionId === null ? livePath(campaign) : itemPath(campaign, "SESSION", notification.sessionId);
+        case "HANDOUT_SHOWN":
+            return sectionPath(campaign, "handouts");
+        case "MEMBER_JOINED":
+            return sectionPath(campaign, "members");
         default:
-            return campaignPath(campaign);
+            return sectionPath(campaign, "schedule");
     }
 }
 

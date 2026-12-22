@@ -7,7 +7,7 @@ export default function NotFound() {
                 Page not found
             </h1>
             <p className="mt-2 text-zinc-500">
-                This page doesn&apos;t exist yet, or the link is wrong.
+                This page doesn&apos;t exist, or the link is wrong.
             </p>
             <Link
                 to="/dashboard"

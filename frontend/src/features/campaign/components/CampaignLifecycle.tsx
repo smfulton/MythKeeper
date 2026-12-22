@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Archive, CheckCircle2, Copy, Download, Printer, RotateCcw, UserRoundCog } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Archive, CheckCircle2, Copy, Download, RotateCcw, UserRoundCog } from "lucide-react";
 
 import { getErrorMessage } from "../../../api/client";
 import { duplicateCampaign, getCampaignMembers, setCampaignStatus, transferCampaign } from "../services/campaignService";
 import type { CampaignMemberResponse, CampaignResponse, CampaignStatus } from "../types/campaign";
 import { exportCampaign } from "../backup/services/backupApi";
 import { backupFileName, saveFile } from "../backup/utils/backup";
-import { campaignPath, printPath } from "../utils/campaignPaths";
+import { campaignPath } from "../utils/campaignPaths";
 import { statusLabel } from "../utils/campaignStatus";
 
 interface Props {
@@ -26,11 +26,24 @@ const input = `
     dark:scheme-dark dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
 `;
 
-/** A put-away campaign says so to everyone; GMs get completing, archiving, handing over and duplicating. */
+/** A put-away campaign says so to everyone. */
+export function ReadOnlyNotice({ campaign }: { campaign: CampaignResponse }) {
+    if (campaign.status === "ACTIVE") {
+        return null;
+    }
+    return (
+        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+            <strong>{statusLabel(campaign.status)}</strong>
+            {campaign.statusChangedAt && <> since {new Date(campaign.statusChangedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</>}.
+            {" "}Everything here can be read, but nothing can be changed{campaign.role === "OWNER" ? " until you open it again in the campaign settings." : "."}
+        </div>
+    );
+}
+
+/** For GMs: completing, archiving, handing over, duplicating and exporting. */
 export default function CampaignLifecycle({ campaign, onChange }: Props) {
     const navigate = useNavigate();
     const isOwner = campaign.role === "OWNER";
-    const isGm = isOwner || campaign.role === "DM";
     const readOnly = campaign.status !== "ACTIVE";
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -59,53 +72,38 @@ export default function CampaignLifecycle({ campaign, onChange }: Props) {
 
     return (
         <div className="space-y-3">
-            {readOnly && (
-                <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                    <strong>{statusLabel(campaign.status)}</strong>
-                    {campaign.statusChangedAt && <> since {new Date(campaign.statusChangedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</>}.
-                    {" "}Everything here can be read, but nothing can be changed{isOwner ? " until you open it again." : "."}
-                </div>
-            )}
-
             <div className="flex flex-wrap items-center gap-2">
-                <Link to={printPath(campaign)} className={button}>
-                    <Printer size={16} /> Print
-                </Link>
-                {isGm && (
+                {isOwner && !readOnly && (
                     <>
-                    {isOwner && !readOnly && (
-                        <>
-                            <button type="button" className={button} disabled={busy} onClick={() => changeStatus("COMPLETED")}>
-                                <CheckCircle2 size={16} /> Mark completed
-                            </button>
-                            <button type="button" className={button} disabled={busy} onClick={() => changeStatus("ARCHIVED")}>
-                                <Archive size={16} /> Archive
-                            </button>
-                        </>
-                    )}
-                    {isOwner && readOnly && (
-                        <button type="button" className={button} disabled={busy} onClick={() => changeStatus("ACTIVE")}>
-                            <RotateCcw size={16} /> Open again
+                        <button type="button" className={button} disabled={busy} onClick={() => changeStatus("COMPLETED")}>
+                            <CheckCircle2 size={16} /> Mark completed
                         </button>
-                    )}
-                    {isOwner && (
-                        <button type="button" className={button} disabled={busy} aria-expanded={open === "transfer"}
-                            onClick={() => setOpen(open === "transfer" ? null : "transfer")}>
-                            <UserRoundCog size={16} /> Hand over
+                        <button type="button" className={button} disabled={busy} onClick={() => changeStatus("ARCHIVED")}>
+                            <Archive size={16} /> Archive
                         </button>
-                    )}
-                    <button type="button" className={button} disabled={busy} aria-expanded={open === "duplicate"}
-                        onClick={() => setOpen(open === "duplicate" ? null : "duplicate")}>
-                        <Copy size={16} /> Duplicate
-                    </button>
-                    <button type="button" className={button} disabled={busy}
-                        title="Save everything a GM wrote as a file, to keep or to import again"
-                        onClick={() => run(async () => saveFile(await exportCampaign(campaign.id), backupFileName(campaign.name)),
-                            "Could not export it.")}>
-                        <Download size={16} /> Export
-                    </button>
                     </>
                 )}
+                {isOwner && readOnly && (
+                    <button type="button" className={button} disabled={busy} onClick={() => changeStatus("ACTIVE")}>
+                        <RotateCcw size={16} /> Open again
+                    </button>
+                )}
+                {isOwner && (
+                    <button type="button" className={button} disabled={busy} aria-expanded={open === "transfer"}
+                        onClick={() => setOpen(open === "transfer" ? null : "transfer")}>
+                        <UserRoundCog size={16} /> Hand over
+                    </button>
+                )}
+                <button type="button" className={button} disabled={busy} aria-expanded={open === "duplicate"}
+                    onClick={() => setOpen(open === "duplicate" ? null : "duplicate")}>
+                    <Copy size={16} /> Duplicate
+                </button>
+                <button type="button" className={button} disabled={busy}
+                    title="Save everything a GM wrote as a file, to keep or to import again"
+                    onClick={() => run(async () => saveFile(await exportCampaign(campaign.id), backupFileName(campaign.name)),
+                        "Could not export it.")}>
+                    <Download size={16} /> Export
+                </button>
             </div>
 
             {open === "transfer" && (

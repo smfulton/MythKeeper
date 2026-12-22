@@ -4,6 +4,7 @@ import { Box, Captions, CaptionsOff, Circle, Cloud, CloudFog, Cone, Grid3x3, Gro
 
 import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
+import { useShowInMenu } from "../../../../contexts/CampaignMenuContext";
 import { usePageTitle } from "../../../../contexts/PageTitleContext";
 import { getCharacters } from "../../characters/services/characterApi";
 import { getParty, playSheet } from "../../characters/sheet/services/sheetApi";
@@ -46,7 +47,7 @@ import { useLiveSocket, type LiveConnection } from "../hooks/useLiveSocket";
 import { endLiveSession, getLiveState, getSpeakers, ping, postLiveMessage, shareMeasure, shareView, showMap, startLiveSession } from "../services/liveApi";
 import { stored, useStoredFlag } from "../utils/storage";
 import { useCurrentSlug } from "../../hooks/useCurrentSlug";
-import { campaignPath, sheetPath } from "../../utils/campaignPaths";
+import { campaignPath, sectionPath, sheetPath } from "../../utils/campaignPaths";
 import { squaresOf, type CreatureSize } from "../../types/creatureSize";
 import { newerFog } from "../utils/fog";
 import { gridFromBox, snapCentre, snapResized, type MapPoint } from "../utils/grid";
@@ -190,6 +191,7 @@ export default function LiveSessionPage() {
     useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
     useCurrentSlug(campaign?.name);
+    useShowInMenu(campaign);
     usePageTitle(campaign ? `${campaign.name} · Live` : undefined);
 
     useEffect(() => {
@@ -1054,7 +1056,7 @@ export default function LiveSessionPage() {
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                     {isGm && (
                         <MapPicker
-                            campaignLink={campaignPath(campaign)}
+                            mapsLink={sectionPath(campaign, "maps")}
                             maps={maps}
                             viewedId={viewedId}
                             activeId={activeMap?.id ?? null}
@@ -1385,7 +1387,7 @@ export default function LiveSessionPage() {
                             {isGm
                                 ? maps.length > 0
                                     ? session ? "No map is shown. Pick one at the top, then Show to players." : "Pick a map at the top to set it up."
-                                    : <span>No maps yet. Upload some in the <Link to={campaignPath(campaign)} className="underline">campaign's Maps panel</Link>.</span>
+                                    : <span>No maps yet. Upload some in the <Link to={sectionPath(campaign, "maps")} className="underline">campaign's Maps page</Link>.</span>
                                 : "Your GM hasn't shown a map yet."}
                         </div>
                     )}

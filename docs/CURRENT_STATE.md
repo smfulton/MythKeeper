@@ -20,10 +20,10 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Claimable characters (the GM prepares them; players claim, release; GM assigns, reserves, approves, locks) | ✅ Working (the Characters panel of a campaign) |
 | Character sheets (a template of fields, formulas and roles for any game system; Basic and 5th Edition fantasy so far, chosen when a character is made and changeable later; read and edit a sheet, with calculated values; during a live session its die buttons roll into the chat, with advantage, damage and critical hits; hit points, slots, hit dice, death saves, conditions and other counts change straight on the sheet, with or without a live session, and short and long rests give back what the template says) | ✅ Working (**Character sheet** on a character's card) |
 | Public IDs (random ids in links, API, live events and images; readable campaign links; same 404 for missing and forbidden) | ✅ Working |
-| Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY; the chat log of an entry played live, and a summary drafted from its public notes) | ✅ Working (in the campaign workspace) |
-| NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (in the campaign workspace) |
-| Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (in the campaign workspace) |
-| Quests (status ACTIVE / COMPLETED / FAILED, reward, quest giver, location, GM notes, visibility, status tabs) | ✅ Working (in the campaign workspace) |
+| Session log (number, date, summary, GM notes, PUBLIC / GM_ONLY; the chat log of an entry played live, and a summary drafted from its public notes) | ✅ Working (its own page in the campaign) |
+| NPCs (title, status ALIVE / DEAD / UNKNOWN, location, description, GM notes, visibility, search) | ✅ Working (its own page in the campaign) |
+| Locations (nested tree, type, description, GM notes, visibility, NPCs here) | ✅ Working (its own page in the campaign) |
+| Quests (status ACTIVE / COMPLETED / FAILED, reward, quest giver, location, GM notes, visibility, status tabs) | ✅ Working (its own page in the campaign) |
 | Dashboard (live counts: campaigns, my characters, visible sessions, visible active quests) | ✅ Working |
 | My Characters page (`/characters`, across all my campaigns, edit/delete in place) | ✅ Working |
 | Header (per-page title, campaign name, breadcrumb back to Campaigns, browser tab title) | ✅ Working |
@@ -35,11 +35,11 @@ known gaps remain. For what comes next, see [FEATURE_MAP.md](FEATURE_MAP.md).
 | Rate limits: chat and rolls, mentions and whispers, uploads, exports and imports, invite codes, password checks, sign-ups and reset links. 429 with Retry-After and a message saying when to try again | ✅ Working (numbers in FEATURE_MAP X.15; `app.rate-limits.*` changes them) |
 | Errors and server status: a code with every server error, a crash page instead of a blank one, and `/admin` with the state of database, storage, disk and email and the errors of the last 30 days | ✅ Working (`/admin` for the usernames in `app.admin.usernames`) |
 | Forgot password: a single-use link by email (30 minutes) sets a new one and signs out every device; the same answer whether or not the address has an account | ✅ Working ("Forgot your password?" on the login page; needs email set up) |
-| Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (top of the campaign workspace) |
+| Campaign search (sessions, quests, NPCs, locations, characters; jump to the result) | ✅ Working (on the campaign's overview) |
 | What's new since the last session (new and changed sessions, quests, NPCs, places; handouts given; loot; awards; others' shared journal entries) | ✅ Working (under the search on the campaign page) |
 | Export a campaign as a JSON file and import it as a new campaign; print or save as PDF the session log, quests, NPCs and places | ✅ Working (Export and Print on the campaign page, Import on the campaigns page) |
 | Session zero (tone, house rules and expectations a GM writes; each member accepts it, and a change asks again) | ✅ Working (above the lines and veils on the campaign page) |
-| Live session (`/c/{id}/{name}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the workspace banner or **Play live** on a session log entry |
+| Live session (`/c/{id}/{name}/live`: real-time chat over WebSocket, drawn dice, a dice tray, `/roll` `/gmroll` `/selfroll`, inline `[[rolls]]`, whispers, emotes, speak as a character or NPC, private / public / DM notes) | ✅ Working: the GM starts it from the overview's banner or **Play live** on a session log entry |
 | Live tabletop (maps, tokens) | 🔨 In progress on `feature/live-tabletop`: milestones 1 (dice and chat 2.0), 2 (map uploads: a GM-only Maps panel in the campaign) and 3 (the tabletop screen: party panel, shared map with pan and zoom, chat dock) done; see [LIVE_TABLETOP_PLAN.md](LIVE_TABLETOP_PLAN.md) |
 | Party view (the live page's left panel: defense, hit points, summary and conditions of every character for the GM, of their own for a player, from the sheets of any system; damage, healing, conditions and a rest for the whole party) and tokens that show their character's sheet | ✅ Working |
 | Fog of war (per map, off until a GM turns it on; the GM reveals and hides with a rectangle or a brush; tokens in the fog, their turns and what a GM points at there are kept on the server, but the map picture is only covered in the player's browser) | ✅ Working (the live page's **Fog of war** button) |
@@ -173,6 +173,7 @@ src/
 ├── api/client.ts            Axios instance (VITE_API_URL), JWT header, 401 → /login, getErrorMessage()
 ├── contexts/AuthContext.tsx user/token/loading, login(), logout(); restores session from localStorage
 ├── contexts/PageTitleContext.tsx  lets a page set the header title (usePageTitle)
+├── contexts/CampaignMenuContext.tsx  tells the left menu which campaign is open (useShowInMenu, useLoadForMenu)
 ├── theme/ThemeProvider.tsx  light/dark, persisted
 ├── components/              layout (AppLayout, Header + pageTitles route table, Sidebar, AuthLayout), route guards, ui/*
 └── features/
@@ -181,9 +182,9 @@ src/
     ├── notifications/       NotificationBell (in the header), NotificationSettingsSection (in Settings), useNotifications (its own connection)
     ├── characters/          MyCharacters page (/characters)
     └── campaign/
-        ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (/c/:campaignId/:slug)
-        ├── utils/           campaignPaths: builds every campaign, live and item link
-        ├── components/      CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
+        ├── pages/           CampaignDashboard (/campaigns), CampaignWorkspace (every page of a campaign but the live table and the sheets; opened pages stay mounted, hidden, so drafts survive)
+        ├── utils/           campaignPaths: builds every campaign, live and item link; campaignSections: the campaign's pages
+        ├── components/      CampaignMenu (the open campaign's pages in the left menu), CampaignDetailsForm, CampaignCard, CampaignForm, JoinCampaignForm, CampaignMembers, CampaignInvitePanel
         ├── characters/      CampaignCharacters panel, CharacterCard, CharacterForm, CharacterGmControls, CharacterSettingsForm, characterApi, types
         │   └── sheet/       CharacterSheetPage, SheetFieldView / SheetFieldInput, RollButton / FieldRoll / SheetRollBar (rolling into the live chat), PlayControls and RestForm (counting during play, rests), formula, sheetMath (as on the server) and rolls, ChangeTemplateForm, sheetApi
         ├── services/        campaignService
@@ -191,8 +192,9 @@ src/
 ```
 
 Routes: `/login` and `/register` (public; signed-in users are redirected), then `/` → `/dashboard`,
-`/campaigns`, `/c/:campaignId/:slug?` (workspace), `/c/:campaignId/:slug/{sessions|quests|npcs|locations|characters}/:itemId`
-(the workspace, scrolled to that item; picking a search result goes there), `/c/:campaignId/:slug/live`,
+`/campaigns`, `/c/:campaignId/:slug?` (the campaign's overview), `/c/:campaignId/:slug/:section` (one of its pages; `campaignSections.ts`
+lists them, in the menu's order), `/c/:campaignId/:slug/{sessions|quests|npcs|locations|characters}/:itemId`
+(that page, scrolled to the item; picking a search result goes there), `/c/:campaignId/:slug/live`,
 `/c/:campaignId/:slug/characters/:characterId/sheet`, `/characters`, `/settings`, and `*` → Not Found (all protected; signing in returns to the link). The slug
 is the campaign's name, only for reading: a missing or old one is replaced in the address bar.
 

@@ -11,8 +11,11 @@ import {
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { menuLink } from "./menuLink";
 import { useAuth } from "../../contexts/AuthContext";
 import { amIAdmin } from "../../features/admin/services/adminApi";
+import { useMenuCampaign } from "../../contexts/CampaignMenuContext";
+import CampaignMenu from "../../features/campaign/components/CampaignMenu";
 import LegalLinks from "../../features/legal/components/LegalLinks";
 
 
@@ -20,8 +23,6 @@ interface MenuItem {
     name: string;
     icon: typeof LayoutDashboard;
     path: string;
-    /** Other pages that belong to this entry, by the start of their address. */
-    alsoActiveFor?: string;
 }
 
 const menuItems: MenuItem[] = [
@@ -31,15 +32,14 @@ const menuItems: MenuItem[] = [
         path: "/dashboard"
     },
     {
-        name: "Characters",
+        name: "My characters",
         icon: Users,
         path: "/characters"
     },
     {
         name: "Campaigns",
         icon: BookOpen,
-        path: "/campaigns",
-        alsoActiveFor: "/c/"
+        path: "/campaigns"
     },
     {
         name: "Settings",
@@ -77,7 +77,9 @@ export default function Sidebar({ open, onClose }: Props) {
 
     const items = username && adminName === username ? [...menuItems, adminItem] : menuItems;
 
+    // In a campaign, its pages come below.
     const { pathname } = useLocation();
+    const campaign = useMenuCampaign(/^\/c\/([^/]+)/.exec(pathname)?.[1]);
 
     // Start narrow on tablets, so pages (the live tabletop above all) get the width.
     const [narrow, setNarrow] =
@@ -152,7 +154,8 @@ export default function Sidebar({ open, onClose }: Props) {
                     items-center
                     justify-between
                     border-b
-                    border-zinc-800
+                    border-zinc-200
+                    dark:border-zinc-800
                     px-4
                 "
             >
@@ -179,7 +182,8 @@ export default function Sidebar({ open, onClose }: Props) {
                     className="
                         rounded
                         p-2
-                        hover:bg-zinc-800
+                        hover:bg-zinc-100
+                        dark:hover:bg-zinc-800
                     "
                 >
 
@@ -196,78 +200,32 @@ export default function Sidebar({ open, onClose }: Props) {
 
 
             {/* Navigation */}
-            <nav
-                className="
-                    flex-1
-                    space-y-1
-                    p-3
-                "
-            >
-
-                {items.map((item) => {
-
-                    const Icon = item.icon;
-
-                    return (
-
+            <div className="min-h-0 flex-1 overflow-y-auto">
+                <nav aria-label="Main" className={`p-3 ${campaign ? "" : "space-y-1"}`}>
+                    {items.map(({ name, icon: Icon, path }) => (
                         <NavLink
-                            key={item.name}
-                            to={item.path}
-                            title={collapsed ? item.name : undefined}
-                            aria-label={item.name}
-                            className={({ isActive }) => `
-
-                                flex
-                                w-full
-                                items-center
-                                rounded-lg
-                                px-3
-                                py-2
-                                text-sm
-                                transition
-
-                                ${
-                                    isActive || (item.alsoActiveFor && pathname.startsWith(item.alsoActiveFor))
-                                        ? "bg-zinc-800 text-zinc-100"
-                                        : `
-                                            text-zinc-400
-                                            hover:bg-zinc-800
-                                            hover:text-zinc-100
-                                        `
-                                }
-
-                            `}
+                            key={name}
+                            to={path}
+                            title={collapsed ? name : undefined}
+                            aria-label={name}
+                            className={({ isActive }) => menuLink(isActive, campaign ? "py-1.5" : "py-2")}
                         >
-
-                            <Icon size={20}/>
-
-
-                            {!collapsed && (
-
-                                <span
-                                    className="
-                                        ml-3
-                                    "
-                                >
-                                    {item.name}
-                                </span>
-
-                            )}
-
+                            <Icon size={20} className="shrink-0" />
+                            {!collapsed && <span className="ml-3">{name}</span>}
                         </NavLink>
+                    ))}
+                </nav>
 
-                    );
-
-                })}
-
-            </nav>
+                {campaign && <CampaignMenu campaign={campaign} collapsed={collapsed} />}
+            </div>
 
 
             {/* Footer */}
             <div
                 className="
                     border-t
-                    border-zinc-800
+                    border-zinc-200
+                    dark:border-zinc-800
                     p-3
                 "
             >
@@ -299,4 +257,4 @@ export default function Sidebar({ open, onClose }: Props) {
         </>
 
     );
-}
+}

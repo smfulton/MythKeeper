@@ -1,15 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Pencil, Printer } from "lucide-react";
 
 import { getErrorMessage } from "../../../api/client";
+import NotFound from "../../../components/NotFound";
 import { useAuth } from "../../../contexts/AuthContext";
+import { useShowInMenu } from "../../../contexts/CampaignMenuContext";
 import { usePageTitle } from "../../../contexts/PageTitleContext";
-import {
-    deleteCampaign,
-    getCampaign,
-    updateCampaign
-} from "../services/campaignService";
+import { getCampaign } from "../services/campaignService";
 
+import CampaignDetailsForm from "../components/CampaignDetailsForm";
 import CampaignMembers from "../components/CampaignMembers";
 import CampaignInvitePanel from "../components/CampaignInvitePanel";
 import CampaignCharacters from "../characters/components/CampaignCharacters";
@@ -20,19 +20,21 @@ import CampaignHandouts from "../handouts/components/CampaignHandouts";
 import CampaignLoot from "../loot/components/CampaignLoot";
 import CampaignAdvancement from "../advancement/components/CampaignAdvancement";
 import CampaignJournal from "../journal/components/CampaignJournal";
-import CampaignLifecycle from "../components/CampaignLifecycle";
+import CampaignLifecycle, { ReadOnlyNotice } from "../components/CampaignLifecycle";
 import SinceLastSession from "../recent/components/SinceLastSession";
 import CampaignMaps from "../maps/components/CampaignMaps";
 import CampaignSafety from "../safety/components/CampaignSafety";
 import CampaignSessionZero from "../sessionzero/components/CampaignSessionZero";
 import RecentlyDeleted from "../trash/components/RecentlyDeleted";
 import CampaignSchedule from "../schedule/components/CampaignSchedule";
+import NextUp from "../schedule/components/NextUp";
 import XCardNotice from "../safety/components/XCardNotice";
 import CampaignQuests from "../quests/components/CampaignQuests";
 import CampaignSearch from "../search/components/CampaignSearch";
 import { searchTargetId, type SearchResultKind } from "../search/types/search";
 import { useCurrentSlug } from "../hooks/useCurrentSlug";
-import { itemPath, kindOfSection, livePath } from "../utils/campaignPaths";
+import { itemPath, kindOfSection, livePath, printPath, sectionPath } from "../utils/campaignPaths";
+import { findSection, type SectionPath } from "../utils/campaignSections";
 import LiveBanner from "../live/components/LiveBanner";
 import { startLiveSession } from "../live/services/liveApi";
 import { useCampaignLive } from "../live/hooks/useCampaignLive";
@@ -42,14 +44,23 @@ import {
     type CampaignResponse
 } from "../types/campaign";
 
-const inputClass = `
-    w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-900
-    dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100
+const card = "rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950";
+
+const smallButton = `
+    flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100
+    dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800
 `;
 
+/** Every page of a campaign but the live table and the character sheets. */
 export default function CampaignWorkspace() {
+    const { campaignId = "" } = useParams();
+    // Another campaign is another page: nothing of the last one stays.
+    return <Workspace key={campaignId} campaignId={campaignId} />;
+}
 
-    const { campaignId = "", section, itemId } = useParams();
+function Workspace({ campaignId }: { campaignId: string }) {
+
+    const { section, itemId } = useParams();
     const { state: linkState } = useLocation();
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -57,15 +68,6 @@ export default function CampaignWorkspace() {
     const [campaign, setCampaign] = useState<CampaignResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
-
-    const [editing, setEditing] = useState(false);
-    const [saving, setSaving] = useState(false);
-    const [saveError, setSaveError] = useState("");
-
-    const [name, setName] = useState("");
-    const [system, setSystem] = useState("");
-    const [initiativeEnabled, setInitiativeEnabled] = useState(true);
-    const [description, setDescription] = useState("");
 
     // NPCs, locations and quests show each other's names: a change in one refreshes the others.
     const [npcVersion, setNpcVersion] = useState(0);
@@ -98,9 +100,29 @@ export default function CampaignWorkspace() {
     const focusFor = (kind: SearchResultKind) =>
         (focusKey && itemId && focusKind === kind ? { id: itemId, key: focusKey } : null);
 
-    // The header shows the campaign's name instead of the generic "Campaign".
-    usePageTitle(campaign?.name);
+    const canManage = campaign !== null && canManageCampaign(campaign.role);
+    const page = campaign && findSection(section, canManage);
+
+    useShowInMenu(campaign);
+    usePageTitle(campaign ? (page?.path ? `${page.label} · ${campaign.name}` : campaign.name) : undefined);
     useCurrentSlug(campaign?.name);
+
+    // Pages that were opened stay, hidden: what is half written survives a look at another page.
+    const [opened, setOpened] = useState<SectionPath[]>([]);
+    if (page && !opened.includes(page.path)) {
+        setOpened([...opened, page.path]);
+    }
+
+    /** One page of the campaign, once it was opened. */
+    const show = (path: SectionPath, content: ReactNode) => opened.includes(path)
+        && <div key={path} hidden={page?.path !== path} className="space-y-6">{content}</div>;
+
+    // Every page starts at its top, but for a link to an item.
+    useEffect(() => {
+        if (!itemId) {
+            toTop();
+        }
+    }, [section, itemId]);
 
     // Scroll to the linked item and flash it, once its panel has loaded and revealed it.
     const loaded = campaign !== null;
@@ -137,7 +159,6 @@ export default function CampaignWorkspace() {
                     return;
                 }
                 setCampaign(data);
-                resetForm(data);
             })
             .catch(err => {
                 if (!cancelled) {
@@ -169,68 +190,7 @@ export default function CampaignWorkspace() {
         } catch (err) {
             setLiveError(getErrorMessage(err, "Could not start the live session."));
             setLiveStarting(false);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-        }
-    }
-
-    function resetForm(data: CampaignResponse) {
-        setName(data.name);
-        setSystem(data.system ?? "");
-        setInitiativeEnabled(data.initiativeEnabled);
-        setDescription(data.description ?? "");
-    }
-
-    async function handleSave() {
-        if (!campaign) {
-            return;
-        }
-
-        setSaving(true);
-        setSaveError("");
-
-        try {
-            const updated = await updateCampaign(campaign.id, {
-                name: name.trim(),
-                system,
-                description,
-                initiativeEnabled
-            });
-            setCampaign(updated);
-            resetForm(updated);
-            setEditing(false);
-        } catch (err) {
-            setSaveError(getErrorMessage(err, "Could not save changes."));
-        } finally {
-            setSaving(false);
-        }
-    }
-
-    function handleCancel() {
-        if (campaign) {
-            resetForm(campaign);
-        }
-        setSaveError("");
-        setEditing(false);
-    }
-
-    async function handleDelete() {
-        if (!campaign) {
-            return;
-        }
-
-        const confirmed = window.confirm(
-            `Delete "${campaign.name}"? This removes its members, invites, characters, sessions, schedule, loot, quests, NPCs and locations and cannot be undone.`
-        );
-
-        if (!confirmed) {
-            return;
-        }
-
-        try {
-            await deleteCampaign(campaign.id);
-            navigate("/campaigns", { replace: true });
-        } catch (err) {
-            setSaveError(getErrorMessage(err, "Could not delete the campaign."));
+            toTop();
         }
     }
 
@@ -254,18 +214,15 @@ export default function CampaignWorkspace() {
         );
     }
 
-    const canManage = canManageCampaign(campaign.role);
-    const isOwner = campaign.role === "OWNER";
+    if (!page) {
+        return <NotFound />;
+    }
+
+    const active = campaign.status === "ACTIVE";
+    const myUsername = user?.username ?? "";
 
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-8 p-6">
-
-            <Link
-                to="/campaigns"
-                className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-            >
-                ← All campaigns
-            </Link>
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-0 sm:p-6">
 
             {focusKey && missingKey === focusKey && (
                 <p role="status" className="rounded-md border border-zinc-300 p-3 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
@@ -275,220 +232,186 @@ export default function CampaignWorkspace() {
 
             {live.xCard && <XCardNotice key={live.xCard} campaignId={campaign.id} tapId={live.xCard} onClose={live.closeXCard} />}
 
-            <section>
-                {editing && canManage ? (
-                    <div className="space-y-4">
-                        <input
-                            value={name}
-                            maxLength={255}
-                            onChange={e => setName(e.target.value)}
-                            className={inputClass}
-                            placeholder="Campaign Name"
-                        />
-
-                        <input
-                            value={system}
-                            maxLength={100}
-                            onChange={e => setSystem(e.target.value)}
-                            className={inputClass}
-                            placeholder="Game System"
-                        />
-
-                        <textarea
-                            rows={6}
-                            value={description}
-                            onChange={e => setDescription(e.target.value)}
-                            className={inputClass}
-                            placeholder="Campaign Description"
-                        />
-
-                        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-                            <input type="checkbox" checked={initiativeEnabled} onChange={e => setInitiativeEnabled(e.target.checked)} />
-                            Use initiative and turns at the live table
-                        </label>
-
-                        {saveError && <p className="text-sm text-red-500">{saveError}</p>}
-
-                        <div className="flex flex-wrap gap-2">
-                            <button
-                                onClick={handleSave}
-                                disabled={saving || name.trim().length === 0}
-                                className="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                {saving ? "Saving..." : "Save Changes"}
-                            </button>
-
-                            <button
-                                onClick={handleCancel}
-                                className="rounded-md border border-zinc-300 px-4 py-2 dark:border-zinc-700"
-                            >
-                                Cancel
-                            </button>
-
-                            {isOwner && (
-                                <button
-                                    onClick={handleDelete}
-                                    className="ml-auto rounded-md bg-red-600 px-4 py-2 text-white hover:bg-red-500"
-                                >
-                                    Delete Campaign
-                                </button>
+            {page.path === "" && (
+                <section>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <h1 className="min-w-0 break-words text-3xl font-bold text-zinc-900 dark:text-zinc-100">{campaign.name}</h1>
+                        <span className="rounded-full bg-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                            {campaign.role}
+                        </span>
+                        <div className="ml-auto flex flex-wrap gap-2">
+                            {canManage && active && (
+                                <Link to={sectionPath(campaign, "settings")} className={smallButton}><Pencil size={16} /> Edit</Link>
                             )}
+                            <Link to={printPath(campaign)} className={smallButton}><Printer size={16} /> Print</Link>
                         </div>
                     </div>
-                ) : (
-                    <>
-                        <div className="flex flex-wrap items-center gap-3">
-                            <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">
-                                {campaign.name}
-                            </h1>
-                            <span className="rounded-full bg-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                                {campaign.role}
-                            </span>
-                        </div>
-
-                        {campaign.system && (
-                            <p className="mt-2 text-zinc-500">{campaign.system}</p>
-                        )}
-
-                        {campaign.description && (
-                            <p className="mt-4 max-w-3xl whitespace-pre-line text-zinc-600 dark:text-zinc-400">
-                                {campaign.description}
-                            </p>
-                        )}
-
-                        {saveError && <p className="mt-2 text-sm text-red-500">{saveError}</p>}
-
-                        {canManage && campaign.status === "ACTIVE" && (
-                            <button
-                                onClick={() => setEditing(true)}
-                                className="mt-4 rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500"
-                            >
-                                Edit Campaign
-                            </button>
-                        )}
-                    </>
-                )}
-            </section>
-
-            {!editing && <CampaignLifecycle campaign={campaign} onChange={setCampaign} />}
-
-            <LiveBanner
-                campaign={campaign}
-                session={liveSession}
-                canManage={canManage && campaign.status === "ACTIVE"}
-                starting={liveStarting}
-                error={liveError}
-                onStartNext={() => startLive(null)}
-            />
-
-            <CampaignSearch campaignId={campaign.id} onSelect={jumpTo} />
-
-            <SinceLastSession
-                campaignId={campaign.id}
-                version={`${live.session?.id ?? ""}-${live.entriesVersion}-${live.handoutsVersion}-${live.lootVersion}-${live.journalVersion}-${memberVersion}`}
-                onOpen={jumpTo}
-            />
-
-            <div className="grid gap-6 xl:grid-cols-3">
-
-                <div className="space-y-6 xl:col-span-2">
-                    <CampaignSchedule
-                        campaignId={campaign.id}
-                        canManage={canManage}
-                        myUsername={user?.username ?? ""}
-                        refreshKey={live.scheduleVersion + memberVersion}
-                    />
-                    <CampaignCharacters
-                        campaignId={campaign.id}
-                        canManage={canManage}
-                        myUsername={user?.username ?? ""}
-                        refreshKey={memberVersion + live.lootVersion /* also when characters change, as an award does */}
-                    />
-                    <CampaignLoot
-                        campaignId={campaign.id}
-                        canManage={canManage}
-                        version={`${live.lootVersion}-${memberVersion}`}
-                    />
-                    <CampaignAdvancement
-                        campaignId={campaign.id}
-                        version={`${live.lootVersion}-${memberVersion}`}
-                    />
-                    <CampaignJournal
-                        campaignId={campaign.id}
-                        version={`${live.journalVersion}-${memberVersion}`}
-                    />
-                    <CampaignSessions
-                        campaignId={campaign.id}
-                        canManage={canManage}
-                        myUsername={user?.username ?? ""}
-                        live={live}
-                        onPlayLive={canManage && !liveSession && !liveStarting ? session => startLive(session.id) : undefined}
-                        refreshKey={restoredVersion}
-                    />
-                    <CampaignQuests
-                        campaignId={campaign.id}
-                        canManage={canManage}
-                        refreshKey={npcVersion + locationVersion + restoredVersion}
-                        focus={focusFor("QUEST")}
-                    />
-                    <CampaignNpcs
-                        campaignId={campaign.id}
-                        canManage={canManage}
-                        refreshKey={locationVersion + restoredVersion}
-                        onChanged={() => setNpcVersion(version => version + 1)}
-                        focus={focusFor("NPC")}
-                    />
-                    <CampaignLocations
-                        campaignId={campaign.id}
-                        canManage={canManage}
-                        refreshKey={npcVersion + restoredVersion}
-                        onChanged={() => setLocationVersion(version => version + 1)}
-                        focus={focusFor("LOCATION")}
-                    />
-                    <CampaignHandouts
-                        campaignId={campaign.id}
-                        canManage={canManage}
-                        myUsername={user?.username ?? ""}
-                        refreshKey={live.handoutsVersion}
-                    />
-                    {canManage && (
-                        <CampaignMaps campaignId={campaign.id} refreshKey={locationVersion} />
+                    {campaign.system && <p className="mt-2 text-zinc-500">{campaign.system}</p>}
+                    {campaign.description && (
+                        <p className="mt-4 max-w-3xl whitespace-pre-line break-words text-zinc-600 dark:text-zinc-400">{campaign.description}</p>
                     )}
-                </div>
+                </section>
+            )}
 
-                <div className="space-y-6">
+            <ReadOnlyNotice campaign={campaign} />
+
+            {/* On the overview always; elsewhere only while there is something to join, or starting failed. */}
+            {(page.path === "" || liveSession || liveError) && (
+                <LiveBanner
+                    campaign={campaign}
+                    session={liveSession}
+                    canManage={canManage && active}
+                    starting={liveStarting}
+                    error={liveError}
+                    onStartNext={() => startLive(null)}
+                />
+            )}
+
+            {show("", (
+                <>
+                    <CampaignSearch campaignId={campaign.id} onSelect={jumpTo} />
+                    <NextUp campaign={campaign} myUsername={myUsername} refreshKey={live.scheduleVersion + memberVersion} />
+                    <SinceLastSession
+                        campaignId={campaign.id}
+                        version={`${live.session?.id ?? ""}-${live.entriesVersion}-${live.handoutsVersion}-${live.lootVersion}-${live.journalVersion}-${memberVersion}`}
+                        onOpen={jumpTo}
+                    />
+                </>
+            ))}
+
+            {show("schedule", (
+                <CampaignSchedule
+                    campaignId={campaign.id}
+                    canManage={canManage}
+                    myUsername={myUsername}
+                    refreshKey={live.scheduleVersion + memberVersion}
+                />
+            ))}
+
+            {show("sessions", (
+                <CampaignSessions
+                    campaignId={campaign.id}
+                    canManage={canManage}
+                    myUsername={myUsername}
+                    live={live}
+                    onPlayLive={canManage && !liveSession && !liveStarting ? session => startLive(session.id) : undefined}
+                    refreshKey={restoredVersion}
+                />
+            ))}
+
+            {show("characters", (
+                <CampaignCharacters
+                    campaignId={campaign.id}
+                    canManage={canManage}
+                    myUsername={myUsername}
+                    refreshKey={memberVersion + live.lootVersion /* also when characters change, as an award does */}
+                />
+            ))}
+
+            {show("loot", (
+                <CampaignLoot campaignId={campaign.id} canManage={canManage} version={`${live.lootVersion}-${memberVersion}`} />
+            ))}
+
+            {show("advancement", (
+                <CampaignAdvancement campaignId={campaign.id} version={`${live.lootVersion}-${memberVersion}`} />
+            ))}
+
+            {show("journals", (
+                <CampaignJournal campaignId={campaign.id} version={`${live.journalVersion}-${memberVersion}`} />
+            ))}
+
+            {show("quests", (
+                <CampaignQuests
+                    campaignId={campaign.id}
+                    canManage={canManage}
+                    refreshKey={npcVersion + locationVersion + restoredVersion}
+                    focus={focusFor("QUEST")}
+                />
+            ))}
+
+            {show("npcs", (
+                <CampaignNpcs
+                    campaignId={campaign.id}
+                    canManage={canManage}
+                    refreshKey={locationVersion + restoredVersion}
+                    onChanged={() => setNpcVersion(version => version + 1)}
+                    focus={focusFor("NPC")}
+                />
+            ))}
+
+            {show("locations", (
+                <CampaignLocations
+                    campaignId={campaign.id}
+                    canManage={canManage}
+                    refreshKey={npcVersion + restoredVersion}
+                    onChanged={() => setLocationVersion(version => version + 1)}
+                    focus={focusFor("LOCATION")}
+                />
+            ))}
+
+            {show("handouts", (
+                <CampaignHandouts
+                    campaignId={campaign.id}
+                    canManage={canManage}
+                    myUsername={myUsername}
+                    refreshKey={live.handoutsVersion}
+                />
+            ))}
+
+            {canManage && show("maps", <CampaignMaps campaignId={campaign.id} refreshKey={locationVersion} />)}
+
+            {show("session-zero", (
+                <>
                     <CampaignSessionZero
                         campaignId={campaign.id}
                         canManage={canManage}
-                        readOnly={campaign.status !== "ACTIVE"}
+                        readOnly={!active}
                         refreshKey={live.sessionZeroVersion + memberVersion}
                     />
                     <CampaignSafety campaignId={campaign.id} canManage={canManage} refreshKey={live.safetyVersion} />
+                </>
+            ))}
+
+            {show("members", (
+                <>
                     <CampaignMembers
                         campaignId={campaign.id}
                         myRole={campaign.role}
-                        myUsername={user?.username ?? ""}
+                        myUsername={myUsername}
                         onChanged={() => setMemberVersion(version => version + 1)}
                         onLeft={() => navigate("/campaigns", { replace: true })}
                     />
-                    {canManage && campaign.status === "ACTIVE" && (
+                    {canManage && <CampaignInvitePanel campaignId={campaign.id} myRole={campaign.role} />}
+                </>
+            ))}
+
+            {canManage && show("settings", (
+                <>
+                    {active && (
+                        <section className={card}>
+                            <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-zinc-100">Campaign settings</h2>
+                            <CampaignDetailsForm campaign={campaign} onSaved={setCampaign} />
+                        </section>
+                    )}
+                    <section className={card}>
+                        <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-zinc-100">Finish, hand over or copy</h2>
+                        <CampaignLifecycle campaign={campaign} onChange={setCampaign} />
+                    </section>
+                    {active && (
                         <RecentlyDeleted
                             campaignId={campaign.id}
                             refreshKey={npcVersion + locationVersion + restoredVersion}
                             onRestored={() => setRestoredVersion(version => version + 1)}
                         />
                     )}
-
-                    {canManage && (
-                        <CampaignInvitePanel
-                            campaignId={campaign.id}
-                            myRole={campaign.role}
-                        />
-                    )}
-                </div>
-            </div>
+                </>
+            ))}
 
         </div>
     );
 }
 
+/** The page scrolls inside the layout, not the window. */
+function toTop() {
+    document.querySelector("main")?.scrollTo({ top: 0 });
+}

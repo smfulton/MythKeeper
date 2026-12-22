@@ -9,7 +9,7 @@ import type { CampaignResponse } from "../../campaign/types/campaign";
 import NextSessions from "../../campaign/schedule/components/NextSessions";
 import ConfirmEmailReminder from "../components/ConfirmEmailReminder";
 import { getSummary, type UserSummary } from "../services/userService";
-import { campaignPath } from "../../campaign/utils/campaignPaths";
+import { sectionPath } from "../../campaign/utils/campaignPaths";
 
 interface StatProps {
     label: string;
@@ -89,7 +89,7 @@ export default function Dashboard() {
             {summary?.charactersToPick.map(({ campaignId, campaignName }) => (
                 <Link
                     key={campaignId}
-                    to={campaignPath({ id: campaignId, name: campaignName })}
+                    to={sectionPath({ id: campaignId, name: campaignName }, "characters")}
                     className="flex items-center justify-between gap-4 rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-indigo-900 transition-colors hover:border-indigo-500 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100"
                 >
                     <span>Pick your character for <strong className="font-semibold">{campaignName}</strong></span>
@@ -100,7 +100,7 @@ export default function Dashboard() {
             {summary?.pollsToAnswer.map(({ id, campaignId, campaignName, title }) => (
                 <Link
                     key={id}
-                    to={campaignPath({ id: campaignId, name: campaignName })}
+                    to={sectionPath({ id: campaignId, name: campaignName }, "schedule")}
                     className="flex items-center justify-between gap-4 rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-indigo-900 transition-colors hover:border-indigo-500 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100"
                 >
                     <span className="min-w-0 break-words">Which dates suit you for <strong className="font-semibold">{campaignName}</strong>? ({title})</span>

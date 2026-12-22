@@ -58,7 +58,7 @@ export default function App() {
                                 <Route path="/campaigns" element={<CampaignDashboard />} />
                                 {/* :slug is the campaign's name, for reading only: see campaignPaths */}
                                 <Route path="/c/:campaignId/:slug?" element={<CampaignWorkspace />} />
-                                <Route path="/c/:campaignId/:slug/:section/:itemId" element={<CampaignWorkspace />} />
+                                <Route path="/c/:campaignId/:slug/:section/:itemId?" element={<CampaignWorkspace />} />
                                 <Route path="/c/:campaignId/:slug/characters/:characterId/sheet" element={<CharacterSheetPage />} />
                                 <Route path="/c/:campaignId/:slug/live" element={<LiveSessionPage />} />
                                 <Route path="/characters" element={<MyCharacters />} />
