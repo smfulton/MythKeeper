@@ -67,6 +67,10 @@ public class Campaign extends PublicEntity {
     @Column(name = "initiative_enabled", nullable = false)
     private boolean initiativeEnabled = true;
 
+    /** Players may draw on the map they see. */
+    @Column(name = "players_draw", nullable = false)
+    private boolean playersDraw = true;
+
     /** The ready-made one to look around in (see SampleCampaignService). A copy of it is a normal campaign. */
     @Column(nullable = false)
     private boolean sample;

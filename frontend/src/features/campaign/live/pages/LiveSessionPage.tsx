@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Captions, CaptionsOff, Circle, Cloud, CloudFog, Cone, FileText, Grid3x3, Group as GroupIcon, Map as MapIcon, Maximize, MessageSquare, Minus, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
+import { Box, Captions, CaptionsOff, Circle, Cloud, CloudFog, Cone, FileText, Grid3x3, Group as GroupIcon, Map as MapIcon, Maximize, MessageSquare, Minus, Pencil, Play, Plus, Radio, Ruler, ScanEye, Slash, Square, Undo2, Users } from "lucide-react";
 
 import { getErrorMessage } from "../../../../api/client";
 import { useAuth } from "../../../../contexts/AuthContext";
@@ -15,6 +15,9 @@ import TableHandouts from "../../handouts/components/TableHandouts";
 import { useMapImage } from "../../maps/hooks/useMapImage";
 import { fillMapFog, getMaps, paintMapFog, setMapFog, setMapGrid } from "../../maps/services/mapApi";
 import type { CampaignMapResponse, MapFog, MapGrid } from "../../maps/types/map";
+import type { DrawSettings } from "../../maps/drawings/drawing";
+import { firstColor } from "../../maps/drawings/drawings";
+import { useMapDrawings } from "../../maps/drawings/useMapDrawings";
 import { TOKEN_DRAG_TYPE, type CombatResponse, type MapTokenResponse, type BulkTokenRequest, type PlateMode, type TokenDragData, type TokenMove, type UpdateTokenGroupRequest, type UpdateTokenRequest } from "../../maps/tokens/token";
 import { addTokens, bulkTokens, getTokens, groupTokens, moveTokens, removeToken, restoreToken, ungroupTokens, updateToken, updateTokenGroup } from "../../maps/tokens/tokenApi";
 import { endCombat, getCombat, nextTurn, previousTurn, rollInitiative, startCombat } from "../../maps/tokens/combatApi";
@@ -31,6 +34,8 @@ import { getCampaign } from "../../services/campaignService";
 import { canManageCampaign, type CampaignResponse } from "../../types/campaign";
 
 import ChatDock from "../components/table/ChatDock";
+import DrawLayer from "../components/table/DrawLayer";
+import DrawPanel from "../components/table/DrawPanel";
 import FitLayer from "../components/table/FitLayer";
 import GridLayer from "../components/table/GridLayer";
 import GridPanel from "../components/table/GridPanel";
@@ -119,9 +124,31 @@ const toolButton = `
  * Tab next token, Esc deselect, Delete remove (GM), Ctrl+Z undo (GM), Ctrl+G group the selected enemies (GM),
  * Ctrl+Shift+G ungroup them. Hold still on the map to ping;
  * the GM's L ("look here") moves everyone's view to theirs. M takes the ruler (on maps with a grid).
+ * D opens the drawing tools; while they are open, E takes the eraser and Ctrl+Z and Ctrl+Y are about my drawings.
  */
 /** A new key: names now show always by default, also for those who had the old default saved. */
 const PLATES_KEY = "mk.live.nameplates";
+/** Color, size and the rest, as this browser had them last. */
+const DRAW_KEY = "mk.live.draw";
+
+function storedDrawing(username: string | undefined): DrawSettings {
+    const first: DrawSettings = { tool: "PEN", color: firstColor(username ?? ""), size: 1, filled: false, snap: false, gmOnly: false, onlyMine: false };
+    try {
+        const { color, size, filled, snap } = JSON.parse(localStorage.getItem(DRAW_KEY) ?? "{}") as Partial<DrawSettings>;
+        return {
+            ...first,
+            color: /^#[0-9a-f]{6}$/i.test(color ?? "") ? color! : first.color,
+            size: size != null && [0, 1, 2, 3].includes(size) ? size : first.size,
+            filled: filled === true,
+            snap: snap === true
+        };
+    } catch {
+        return first;
+    }
+}
+
+const currentTime = () => Date.now();
+
 const PLATE_MODES: PlateMode[] = ["always", "never"];
 const PLATE_LABELS: Record<PlateMode, string> = { always: "on", never: "off" };
 
@@ -199,6 +226,10 @@ export default function LiveSessionPage() {
     /** GM: the fog tools, open for this map. */
     const [fogPanel, setFogPanel] = useState<string | null>(null);
     const [fogTool, setFogTool] = useState<FogTool>({ shape: "RECTANGLE", reveal: true, radius: 0.04 });
+    /** The drawing tools, open for this map. */
+    const [drawPanel, setDrawPanel] = useState<string | null>(null);
+    const [drawing, setDrawing] = useState(() => storedDrawing(myUsername));
+    const [drawingsHidden, setDrawingsHidden] = useState(false);
     const [fitting, setFitting] = useState(false);
     const [fitCount, setFitCount] = useState(3);
     const pingKey = useRef(0);
@@ -314,7 +345,8 @@ export default function LiveSessionPage() {
     const grid = draft ?? viewedMap?.grid ?? null;
     const fogOpen = isGm && !draft && viewedId != null && fogPanel === viewedId;
     const fogShape = fogOpen && viewedMap?.fog.enabled ? fogTool.shape : null;
-    const activeTool = grid && !draft && !fogOpen ? tool : null;
+    const drawOpen = !draft && !fogOpen && viewedId != null && drawPanel === viewedId;
+    const activeTool = grid && !draft && !fogOpen && !drawOpen ? tool : null;
     const visiblePings = pings.filter(p => p.mapId === viewedId);
     const visibleSelection = new Set((tokens ?? []).filter(token => selected.has(token.id)).map(token => token.id));
     const selectedTokens = (tokens ?? []).filter(token => visibleSelection.has(token.id));
@@ -322,6 +354,26 @@ export default function LiveSessionPage() {
     // Whose turn it is: a token, or a group of enemies acting together.
     const actingToken = campaign?.initiativeEnabled ? (tokens ?? []).find(token => token.id === combat?.turnTokenId) : undefined;
     const actingIds = new Set(actingToken ? (tokens ?? []).filter(token => token === actingToken || sameTurn(actingToken, token)).map(token => token.id) : []);
+
+    const board = useMapDrawings(campaignId, viewedId, tokenReload + reloadKey, fail);
+    const mayDraw = isGm || board.playersDraw;
+    const drawTool = !mayDraw && drawing.tool !== "ERASER" ? null : drawing.tool;
+
+    function changeDrawing(next: DrawSettings) {
+        setDrawing(next);
+        localStorage.setItem(DRAW_KEY, JSON.stringify(next));
+        setDrawingsHidden(false);
+    }
+
+    function toggleDrawPanel() {
+        if (!drawOpen) {
+            setGridDraft(null);
+            setFogPanel(null);
+            setFitting(false);
+            setDrawing(current => ({ ...current, tool: mayDraw ? current.tool === "ERASER" ? "PEN" : current.tool ?? "PEN" : "ERASER" }));
+        }
+        setDrawPanel(drawOpen ? null : viewedId);
+    }
 
     function applyTokens(mapId: string, change: (tokens: MapTokenResponse[]) => MapTokenResponse[]) {
         setTokenState(current => current && current.mapId === mapId ? { mapId, tokens: change(current.tokens) } : current);
@@ -335,6 +387,17 @@ export default function LiveSessionPage() {
                 ? { ...current, session: { ...current.session, activeMap: { ...shown, fog: newerFog(shown.fog, fog) } } }
                 : current;
         });
+    }
+
+    /** Follows the GM's "look here", when it's for the map on this screen and from someone else. */
+    function followView(mapId: string, x: number, y: number, zoom: number, username: string, name: string) {
+        if (mapId !== viewedIdRef.current || username === myUsername) {
+            return;
+        }
+        viewer.current?.goTo(x, y, zoom);
+        setViewNotice(`${name} moved your view`);
+        window.clearTimeout(noticeTimer.current);
+        noticeTimer.current = window.setTimeout(() => setViewNotice(""), 2_500);
     }
 
     function handleEvent(event: LiveEvent) {
@@ -414,6 +477,12 @@ export default function LiveSessionPage() {
             }
         } else if (event.type === "FOG_CHANGED" && event.mapId != null && event.fog) {
             applyFog(event.mapId, event.fog);
+        } else if (event.type === "DRAWINGS_CHANGED") {
+            if (event.mapId != null && event.drawings) {
+                board.apply(event.mapId, event.drawings);
+            } else {
+                board.reload();
+            }
         } else if (event.type === "TOKEN_REMOVED" && event.mapId != null) {
             const gone = new Set(event.removedTokenIds ?? []);
             applyTokens(event.mapId, list => list.filter(token => !gone.has(token.id)));
@@ -430,19 +499,8 @@ export default function LiveSessionPage() {
     // Reload on every (re)connect, to catch anything missed while offline.
     const connection = useLiveSocket(campaignId, handleEvent, () => setReloadKey(key => key + 1));
 
-    /** Follows the GM's "look here", when it's for the map on this screen and from someone else. */
-    function followView(mapId: string, x: number, y: number, zoom: number, username: string, name: string) {
-        if (mapId !== viewedIdRef.current || username === myUsername) {
-            return;
-        }
-        viewer.current?.goTo(x, y, zoom);
-        setViewNotice(`${name} moved your view`);
-        window.clearTimeout(noticeTimer.current);
-        noticeTimer.current = window.setTimeout(() => setViewNotice(""), 2_500);
-    }
-
     async function handlePing(fx: number, fy: number) {
-        const now = Date.now();
+        const now = currentTime();
         if (viewedId == null || now - lastPing.current < 300) {
             return;
         }
@@ -487,11 +545,13 @@ export default function LiveSessionPage() {
     function toggleFogPanel() {
         setGridDraft(null);
         setFitting(false);
+        setDrawPanel(null);
         setFogPanel(fogOpen ? null : viewedId);
     }
 
     function toggleGridPanel() {
         setFogPanel(null);
+        setDrawPanel(null);
         setFitting(false);
         setGridDraft(draft || !viewedMap ? null : {
             mapId: viewedMap.id,
@@ -872,6 +932,11 @@ export default function LiveSessionPage() {
                 }
                 return;
             }
+            if ((event.ctrlKey || event.metaKey) && drawOpen && (key === "z" || key === "y")) {
+                event.preventDefault();
+                void board.replay(key === "y" || event.shiftKey ? "redo" : "undo");
+                return;
+            }
             if ((event.ctrlKey || event.metaKey) && key === "z") {
                 if (isGm) {
                     event.preventDefault();
@@ -897,10 +962,20 @@ export default function LiveSessionPage() {
                 void handleShareView();
             } else if (key === "[") {
                 setPanelCollapsed(collapsed => !collapsed);
-            } else if (key === "m" && grid && !draft && !fogOpen) {
+            } else if (key === "m" && grid && !draft && !fogOpen && !drawOpen) {
                 setTool(current => current === "RULER" ? null : "RULER");
+            } else if (key === "d" && viewedMap && !event.repeat) {
+                toggleDrawPanel();
+            } else if (key === "e" && drawOpen) {
+                changeDrawing({ ...drawing, tool: drawTool === "ERASER" && mayDraw ? "PEN" : "ERASER" });
             } else if (key === "escape") {
-                if (activeTool) {
+                if (drawOpen) {
+                    if (drawTool) {
+                        setDrawing(current => ({ ...current, tool: null }));
+                    } else {
+                        setDrawPanel(null);
+                    }
+                } else if (activeTool) {
                     setTool(null);
                 } else if (fogShape) {
                     setFogTool(current => ({ ...current, shape: null }));
@@ -1164,6 +1239,16 @@ export default function LiveSessionPage() {
                                     {viewedMap.fog.enabled ? <CloudFog size={16} /> : <Cloud size={16} />}
                                 </button>
                             )}
+                            <button
+                                type="button"
+                                onClick={toggleDrawPanel}
+                                aria-pressed={drawOpen}
+                                aria-label="Draw on the map ( D )"
+                                title="Draw on the map ( D )"
+                                className={`${toolButton} ${drawOpen ? "ring-2 ring-indigo-500" : ""}`}
+                            >
+                                <Pencil size={16} />
+                            </button>
                             {canShareView && (
                                 <button
                                     type="button"
@@ -1297,7 +1382,7 @@ export default function LiveSessionPage() {
                         </div>
                     )}
 
-                    {viewedMap?.grid && !draft && !fogOpen && (
+                    {viewedMap?.grid && !draft && !fogOpen && !drawOpen && (
                         <div role="toolbar" aria-label="Measuring tools" className="absolute left-2 top-2 z-20 flex flex-col gap-1">
                             {MEASURE_TOOLS.map(({ shape, label, icon: Icon }) => (
                                 <button
@@ -1343,6 +1428,27 @@ export default function LiveSessionPage() {
                         />
                     )}
 
+                    {drawOpen && viewedMap && (
+                        <DrawPanel
+                            settings={{ ...drawing, tool: drawTool }}
+                            onSettings={changeDrawing}
+                            drawings={board.drawings}
+                            isGm={isGm}
+                            myUsername={myUsername}
+                            playersDraw={board.playersDraw}
+                            onPlayersDraw={allowed => void board.setPlayersDraw(allowed)}
+                            hasGrid={!!grid}
+                            hidden={drawingsHidden}
+                            onHidden={setDrawingsHidden}
+                            canUndo={board.canUndo}
+                            canRedo={board.canRedo}
+                            onReplay={step => void board.replay(step)}
+                            onClear={username => void board.clear(username)}
+                            onShow={() => void board.show()}
+                            onClose={() => setDrawPanel(null)}
+                        />
+                    )}
+
                     {isGm && selectedTokens.length > 1 && (
                         <SelectionBar
                             // A fresh bar (saves unmarked) for another selection.
@@ -1383,6 +1489,21 @@ export default function LiveSessionPage() {
                                 {tokens && <>
                                 {grid && (grid.visible || draft) && (
                                     <GridLayer grid={grid} width={viewedMap.width} height={viewedMap.height} scale={scale} />
+                                )}
+                                {!drawingsHidden && (
+                                    <DrawLayer
+                                        // A fresh layer per tool, so a half-written text never stays.
+                                        key={drawOpen ? drawTool ?? "none" : "none"}
+                                        drawings={board.drawings}
+                                        settings={drawOpen ? { ...drawing, tool: drawTool } : null}
+                                        grid={grid}
+                                        width={viewedMap.width}
+                                        height={viewedMap.height}
+                                        scale={scale}
+                                        eraseOnly={isGm && !drawing.onlyMine ? undefined : myUsername}
+                                        onDraw={board.add}
+                                        onErase={board.erase}
+                                    />
                                 )}
                                 <TokenLayer
                                     pictureOf={token => tokenPicture(campaignId, token)}

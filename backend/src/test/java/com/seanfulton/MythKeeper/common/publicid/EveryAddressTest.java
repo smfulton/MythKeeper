@@ -59,7 +59,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>If it fails for a new address: give a request with a body an example in {@link #BODIES}, and a new kind of id
  * a value in {@link #furnish}.
  */
-@SpringBootTest(properties = {"app.storage.dir=target/test-uploads", "app.rate-limits.chat=0", "app.rate-limits.chat-steady=0",
+@SpringBootTest(properties = {"app.storage.dir=target/test-uploads", "app.rate-limits.chat=0", "app.rate-limits.draw=0", "app.rate-limits.chat-steady=0",
         "app.rate-limits.notify=0", "app.rate-limits.upload=0", "app.rate-limits.heavy=0", "app.rate-limits.join=0",
         "app.rate-limits.password=0", "app.rate-limits.register=0", "app.rate-limits.password-reset=0", "app.rate-limits.client-error=0"})
 @AutoConfigureMockMvc
@@ -135,6 +135,10 @@ class EveryAddressTest {
             Map.entry("PUT /maps/{CampaignMap}/fog", "{'enabled': true}"),
             Map.entry("POST /maps/{CampaignMap}/fog/paint", "{'reveal': true, 'shape': 'RECTANGLE', 'points': [{'x': 0.1, 'y': 0.1}, {'x': 0.9, 'y': 0.9}]}"),
             Map.entry("POST /maps/{CampaignMap}/fog/fill", "{'reveal': true}"),
+            Map.entry("POST /maps/{CampaignMap}/drawings", "{'color': '#ff0000', 'size': 0.01, 'lines': [[0.1, 0.1, 0.9, 0.9]]}"),
+            Map.entry("POST /maps/{CampaignMap}/drawings/erase", "{'points': [0.5, 0.5], 'radius': 0.05}"),
+            Map.entry("POST /maps/{CampaignMap}/drawings/clear", "{'username': '{Username}'}"),
+            Map.entry("PUT /players-draw", "{'allowed': false}"),
             Map.entry("POST /maps/{CampaignMap}/combat/roll", "{'tokenIds': ['{MapToken}'], 'dice': '1d20'}"),
             Map.entry("POST /maps/{CampaignMap}/combat/next", "{'turnTokenId': '{MapToken}'}"),
             Map.entry("POST /maps/{CampaignMap}/tokens", "{'kind': 'NPC', 'npcId': '{Npc}', 'x': 0.5, 'y': 0.5}"),

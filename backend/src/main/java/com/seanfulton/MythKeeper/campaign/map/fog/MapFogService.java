@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.seanfulton.MythKeeper.campaign.live.service.LiveSessionService;
+import com.seanfulton.MythKeeper.campaign.map.drawing.MapDrawingResponse;
+import com.seanfulton.MythKeeper.campaign.map.drawing.MapDrawingService;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.repository.CampaignMapRepository;
 import com.seanfulton.MythKeeper.campaign.map.token.service.MapTokenService;
@@ -31,6 +33,7 @@ public class MapFogService {
 
     private final CampaignMapRepository mapRepository;
     private final MapTokenService tokenService;
+    private final MapDrawingService drawingService;
     private final LiveSessionService liveSessionService;
 
     @Transactional
@@ -80,12 +83,14 @@ public class MapFogService {
         CampaignMap map = mapRepository.lockByIdAndCampaign(mapId, access.campaign())
                 .orElseThrow(() -> new NotFoundException("Map not found"));
         Map<Long, TokenSight> before = tokenService.sights(map);
+        Map<Long, MapDrawingResponse> drawn = drawingService.inTheLight(map);
         change.accept(map);
         map.setFogVersion(map.getFogVersion() + 1);
         CampaignMap saved = mapRepository.save(map);
         MapFog fog = MapFog.of(saved);
         liveSessionService.fogChanged(saved, fog);
         tokenService.sightsChanged(saved, before);
+        drawingService.fogChanged(saved, drawn);
         return fog;
     }
 }

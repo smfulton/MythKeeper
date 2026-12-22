@@ -15,6 +15,9 @@ public enum Limit {
     /** The same over a longer time: nobody keeps up a burst. */
     CHAT_STEADY("chat-steady", 300, Duration.ofMinutes(10), "You're sending messages too fast."),
 
+    /** Strokes, erasing and undoing on maps; quick hatching is a few a second. */
+    DRAW("draw", 300, Duration.ofMinutes(1), "You're drawing very fast."),
+
     /** Whispers, chat lines with an @, and handouts shown again: each can notify people. */
     NOTIFY("notify", 20, Duration.ofMinutes(1), "That notifies people, so only so many a minute."),
 
