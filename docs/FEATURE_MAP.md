@@ -938,7 +938,7 @@ Built on `feature/notifications`, with the email service (X.12). The bell at the
 
 - **What there is:** a session reminder; a session planned, moved or cancelled, and a new poll; a handout shown to me; an @mention or whisper in the live chat; my turn in combat; and, for GMs, someone
   who joined with an invite code. Nobody is told what they did themself.
-- **Invites:** a code isn't addressed to anyone, so there is nobody to notify of one. What makes sense today is the other end, "Pip joined". An invite sent to a person is 8.8.
+- **Invites:** a code isn't addressed to anyone, so there is nobody to notify of one. What makes sense today is the other end, "Pip joined". An invite sent to a person by email is what is left of 8.8.
 - **Secrets:** a notification is stored as a pointer (this handout, this chat line), without text. What it says is read from there each time, by the same rules as the thing itself (`NotificationReader`).
   A handout that is taken back, a GM-only chat line after a DM became a player, a session log entry that was made GM-only, a hidden token's turn: no longer shown, not counted, not emailed.
   The rows go with the thing, the membership and the campaign (foreign keys).
@@ -1081,7 +1081,7 @@ Built on `feature/session-zero`. The Session zero panel above the lines and veil
 | 8.5 | 💡 Two-factor sign-in | Authenticator app codes |
 | 8.6 | **Profile** | Avatar (3.2), pronouns. The time zone is done (7.2) |
 | 8.7 | ✅ **Delete my account & download my data** | Settings → Your data and account. **Download:** a ZIP with `my-data.json` (profile, devices, characters, journals, answers, own chat messages) and each owned campaign as an importable file; no uploads yet. **Delete:** asks for the password. Owned campaigns others play in must be handed over or deleted first; those nobody else is in go too, after being listed. The `app_user` row is really deleted: private things cascade, authorship becomes null ("Deleted user"), characters stay unclaimed. Names in log lines are replaced in the campaigns they were still in, unless someone there has the same name. **A new table that points at `app_user` must choose CASCADE or SET NULL, and new personal data belongs in `AccountExportService`** |
-| 8.8 | **Invite by email or link** | Besides codes; a join link that works after sign-up |
+| 8.8 | ✅ **Invite by link** | On `feature/join-links`. An invite code as a link (`/join#CODE`) and a QR code. The page says who invites to what, signed in or not, and nothing else about the campaign; signing in or up leads back to it (a new account is signed in at once). The code is after the `#` and sent in a request body, so no log has it. The table screen can show a QR code too (4.21): its invite is for a player and lasts at most a day. **Left:** sending invites by email, which needs a mail server (X.12) |
 | 8.9 | **Onboarding** | A first-run guide: create or join a campaign, make a character, try `/roll` |
 | 8.10 | 💡 Looking for group | Public campaign listings players can apply to |
 
@@ -1169,7 +1169,8 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
-    Since then: ✅ **4.21 table screen**, on `feature/table-screen`.
+    Since then: ✅ **8.8 join links**, on `feature/join-links`. Next: 8.9 the first-run guide.
+    Before that: ✅ **4.21 table screen**, on `feature/table-screen`.
     Before that: ✅ **5.11 sheet beside the map**, on `feature/sheet-beside-map`.
     Before that: ✅ **look-and-feel pass** (one look for buttons, inputs and panels; phone layouts; no light flash in dark mode), on `feature/look-and-feel`.
     Before that: ✅ **campaign menu** (not in the map before: every part of a campaign is a page of its own, listed in the left menu, and the campaign opens on an overview), on `feature/campaign-menu`.

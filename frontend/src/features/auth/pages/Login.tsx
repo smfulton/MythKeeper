@@ -148,6 +148,8 @@ export default function Login() {
 
                 <Link
                     to="/register"
+                    // Where they came from, and why.
+                    state={state}
                     className="
                         ml-1
 

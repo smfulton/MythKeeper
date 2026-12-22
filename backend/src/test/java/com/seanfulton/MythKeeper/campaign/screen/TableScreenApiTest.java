@@ -228,6 +228,49 @@ class TableScreenApiTest {
     }
 
     @Test
+    void anInviteLink_saysWhoInvites_beforeSigningIn_andNothingElse() throws Exception {
+        String code = JsonPath.read(send(gm, post(base() + "/invites"), "{'role': 'PLAYER'}").andReturn().getResponse().getContentAsString(), "$.inviteCode");
+        String body = "{\"inviteCode\": \"" + code.toLowerCase() + "\"}";
+        mvc.perform(post("/api/v1/invitations").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.campaignName").value("The Sunken Crown")).andExpect(jsonPath("$.invitedBy").value(gm.getDisplayName()))
+                .andExpect(jsonPath("$.asGm").value(false)).andExpect(jsonPath("$.campaignId").value(nullValue()))
+                .andExpect(content().string(not(containsString(gm.getUsername() + "\""))));
+        send(player, post("/api/v1/invitations"), "{'inviteCode': '" + code + "'}").andExpect(jsonPath("$.campaignId").value(campaign.getPublicId()));
+
+        em.createQuery("update CampaignInvite i set i.expiresAt = :past where i.inviteCode = :code")
+                .setParameter("past", java.time.LocalDateTime.now().minusMinutes(1)).setParameter("code", code).executeUpdate();
+        em.clear();
+        String expired = mvc.perform(post("/api/v1/invitations").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/v1/invitations").contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\": \"NOTACODE22\"}"))
+                .andExpect(status().isNotFound()).andExpect(content().string(expired));
+    }
+
+    @Test
+    void theRoom_seesAnInviteForADay_untilItIsPutAwayOrRevoked() throws Exception {
+        String longLived = JsonPath.read(send(gm, post(base() + "/invites"), "{'expiresInDays': 30}").andReturn().getResponse().getContentAsString(), "$.inviteCode");
+        String screen = newLink();
+        watch(screen).andExpect(jsonPath("$.inviteCode").value(nullValue()));
+        send(player, put(screen() + "/invite"), "{'shown': true}").andExpect(status().isForbidden());
+        send(gm, put(screen() + "/invite"), "{'shown': true}").andExpect(status().isOk()).andExpect(jsonPath("$.invite").value(true));
+        String shown = JsonPath.read(watch(screen).andReturn().getResponse().getContentAsString(), "$.inviteCode");
+        assertNotEquals(longLived, shown);
+
+        // The same one again, not another every time.
+        send(gm, put(screen() + "/invite"), "{'shown': false}").andExpect(jsonPath("$.invite").value(false));
+        watch(screen).andExpect(jsonPath("$.inviteCode").value(nullValue()));
+        send(gm, put(screen() + "/invite"), "{'shown': true}");
+        watch(screen).andExpect(jsonPath("$.inviteCode").value(shown));
+
+        List<String> ids = JsonPath.read(mvc.perform(as(gm, get(base() + "/invites"))).andReturn().getResponse().getContentAsString(),
+                "$[?(@.inviteCode == '" + shown + "')].id");
+        mvc.perform(as(gm, delete(base() + "/invites/" + ids.get(0)))).andExpect(status().isNoContent());
+        em.flush();
+        em.clear();
+        watch(screen).andExpect(status().isOk()).andExpect(jsonPath("$.inviteCode").value(nullValue()));
+    }
+
+    @Test
     void theXCard_isNeverSent() {
         assertEquals(Optional.empty(), ScreenView.of(LiveEvent.xCard("campaign", "tap")));
     }

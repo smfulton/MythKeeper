@@ -27,6 +27,9 @@ public enum Limit {
     /** Every try counts, also one that works. */
     JOIN("join", 10, Duration.ofMinutes(15), "Too many invite codes tried."),
 
+    /** Opening an invite link, which a whole table may do from one living room. */
+    INVITATION("invitation", 60, Duration.ofMinutes(15), "Too many invite links opened."),
+
     /** Checks of the password by someone already signed in, who may have found the device unlocked. */
     PASSWORD("password", 10, Duration.ofMinutes(15), "Too many tries."),
 

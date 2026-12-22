@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.seanfulton.MythKeeper.campaign.entity.Campaign;
 import com.seanfulton.MythKeeper.campaign.screen.dto.ScreenHandoutRequest;
+import com.seanfulton.MythKeeper.campaign.screen.dto.ScreenInviteRequest;
 import com.seanfulton.MythKeeper.campaign.screen.dto.TableScreenResponse;
 import com.seanfulton.MythKeeper.campaign.screen.dto.TableScreenSettingsRequest;
 import com.seanfulton.MythKeeper.campaign.screen.service.TableScreenService;
@@ -76,6 +77,17 @@ public class TableScreenController {
             Authentication authentication
     ) {
         return screenService.showHandout(request.handoutId(), access(campaignId, authentication));
+    }
+
+    @Operation(summary = "Show the QR code of an invite over everything, or put it away; the invite is for a player and lasts at most a day")
+    @PutMapping("/invite")
+    public TableScreenResponse showInvite(
+            @PathVariable @PublicId(Campaign.class) Long campaignId,
+            @RequestBody ScreenInviteRequest request,
+            Authentication authentication
+    ) {
+        return screenService.showInvite(request.shown(), access(campaignId, authentication),
+                userService.getUserEntityByUsername(authentication.getName()));
     }
 
     private CampaignAccess access(Long campaignId, Authentication authentication) {

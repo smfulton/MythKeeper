@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { getErrorMessage } from "../../../api/client";
+import { codeIn } from "../invites/invitation";
 import { joinCampaign } from "../services/campaignService";
 
 interface Props {
@@ -16,7 +17,7 @@ export default function JoinCampaignForm({ onJoined }: Props) {
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
 
-        const code = inviteCode.trim().toUpperCase();
+        const code = codeIn(inviteCode);
         if (!code) {
             return;
         }
@@ -42,9 +43,9 @@ export default function JoinCampaignForm({ onJoined }: Props) {
                 <input
                     value={inviteCode}
                     onChange={e => setInviteCode(e.target.value)}
-                    placeholder="Invite code"
-                    maxLength={32}
-                    className="field uppercase placeholder:normal-case"
+                    placeholder="Invite code or link"
+                    maxLength={300}
+                    className="field"
                 />
 
                 <button

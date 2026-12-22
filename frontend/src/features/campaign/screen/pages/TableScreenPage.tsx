@@ -19,6 +19,7 @@ import RollingDice from "../../../dice/RollingDice";
 import ScreenCover from "../components/ScreenCover";
 import ScreenDice from "../components/ScreenDice";
 import ScreenHandout from "../components/ScreenHandout";
+import ScreenInvite from "../components/ScreenInvite";
 import ScreenInitiative from "../components/ScreenInitiative";
 import { useRecentlyMoved, useScreenAwake } from "../hooks/useScreenAwake";
 import { getScreenState, isGone, screenAuthorization, screenMapPicture, screenTokenPicture, setScreenCode, type ScreenState } from "../services/screenApi";
@@ -274,6 +275,7 @@ function Screen({ code }: { code: string }) {
             {state?.initiative && combat && tokens.some(token => token.initiative != null) && <ScreenInitiative tokens={tokens} combat={combat} />}
 
             {cover && <ScreenCover {...cover} />}
+            {state?.inviteCode && !gone && <ScreenInvite campaignName={state.campaignName} code={state.inviteCode} />}
 
             {state && !gone && connection === "disconnected" && (
                 <p role="status" className="absolute left-1/2 top-3 z-60 -translate-x-1/2 rounded-full bg-amber-400 px-4 py-1 font-medium text-amber-950">Reconnecting…</p>

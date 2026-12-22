@@ -1,6 +1,7 @@
 package com.seanfulton.MythKeeper.campaign.entity;
 
 import com.seanfulton.MythKeeper.common.publicid.PublicEntity;
+import com.seanfulton.MythKeeper.user.entity.User;
 
 import jakarta.persistence.*;
 
@@ -39,6 +40,11 @@ public class CampaignInvite extends PublicEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private CampaignRole role = CampaignRole.PLAYER;
+
+    /** Named to whoever opens the link; null for older invites and once the account is deleted. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by")
+    private User createdBy;
 
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;

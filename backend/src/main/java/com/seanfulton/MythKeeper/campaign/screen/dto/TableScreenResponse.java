@@ -5,6 +5,7 @@ package com.seanfulton.MythKeeper.campaign.screen.dto;
  *
  * @param code goes into the link; null while the screen is switched off
  * @param handoutId the handout it shows over the map, or null
+ * @param invite the QR code to join the campaign covers it
  * @param watching how many screens are connected now
  */
 public record TableScreenResponse(
@@ -14,5 +15,6 @@ public record TableScreenResponse(
         boolean followTurn,
         boolean curtain,
         String handoutId,
+        boolean invite,
         int watching
 ) {}

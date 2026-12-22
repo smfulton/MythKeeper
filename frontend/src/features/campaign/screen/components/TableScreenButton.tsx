@@ -4,7 +4,7 @@ import { Check, Copy, ExternalLink, MonitorPlay, RefreshCw } from "lucide-react"
 import { getErrorMessage } from "../../../../api/client";
 import Dialog from "../../../../components/ui/Dialog";
 import type { TableScreenControl } from "../hooks/useTableScreen";
-import { changeTableScreen, newScreenLink, screenLink, showOnScreen, switchScreenOff, type TableScreenSettings } from "../services/tableScreenApi";
+import { changeTableScreen, newScreenLink, screenLink, showInviteOnScreen, showOnScreen, switchScreenOff, type TableScreenSettings } from "../services/tableScreenApi";
 
 interface Props {
     campaignId: string;
@@ -156,6 +156,25 @@ export default function TableScreenButton({ campaignId, control, className }: Pr
                                     <p className="text-xs text-zinc-500">To show a handout, use its screen button in the Handouts window.</p>
                                 )}
 
+                                <div className={`flex items-center justify-between gap-3 rounded-lg p-2.5 ${screen.invite ? "bg-indigo-50 dark:bg-indigo-950/40" : "border border-zinc-200 dark:border-zinc-800"}`}>
+                                    <span>
+                                        <span className="font-medium">{screen.invite ? "The join code covers the screen" : "Join code"}</span>
+                                        <span className="block text-xs text-zinc-500">
+                                            {onlyHere
+                                                ? "A QR code for new players. Phones can't open it while MythKeeper runs on localhost"
+                                                : "A QR code for new players in the room. Its invite lasts a day at most"}
+                                        </span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void run(async () => setScreen(await showInviteOnScreen(campaignId, !screen.invite)), "Could not change the join code.")}
+                                        className="btn btn-sm btn-secondary shrink-0"
+                                    >
+                                        {screen.invite ? "Put it away" : "Show it"}
+                                    </button>
+                                </div>
+
                                 <div className="flex flex-wrap justify-between gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
                                     <button
                                         type="button"
@@ -174,7 +193,7 @@ export default function TableScreenButton({ campaignId, control, className }: Pr
                                         disabled={busy}
                                         onClick={() => void run(async () => {
                                             await switchScreenOff(campaignId);
-                                            setScreen({ ...screen, code: null, handoutId: null, watching: 0 });
+                                            setScreen({ ...screen, code: null, handoutId: null, invite: false, watching: 0 });
                                         }, "Could not switch it off.")}
                                         className="btn btn-sm btn-danger"
                                     >
