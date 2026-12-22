@@ -72,11 +72,6 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler(GoneException.class)
-    public ResponseEntity<ApiError> handleGone(GoneException exception) {
-        return error(HttpStatus.GONE, exception.getMessage());
-    }
-
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiError> handleBadRequest(BadRequestException exception) {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage());

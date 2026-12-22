@@ -229,7 +229,7 @@ public class LiveSessionService {
 
         GameSession gameSession = request.gameSessionId() != null
                 ? gameSessionRepository.findByIdAndCampaign(request.gameSessionId(), campaign)
-                        .orElseThrow(() -> new BadRequestException("Session not found in this campaign: " + request.gameSessionId()))
+                        .orElseThrow(() -> new BadRequestException("Session not found in this campaign"))
                 : newGameSession(campaign, request.title(), user);
         if (gameSession.getVisibility() == Visibility.GM_ONLY) {
             // Players would see its title, and /pubnote writes into its summary.
@@ -273,7 +273,7 @@ public class LiveSessionService {
         LiveSession session = requireRunning(campaign);
 
         CampaignMap map = mapId == null ? null : mapRepository.findByIdAndCampaign(mapId, campaign)
-                .orElseThrow(() -> new BadRequestException("Map not found in this campaign: " + mapId));
+                .orElseThrow(() -> new BadRequestException("Map not found in this campaign"));
         CampaignMap current = session.getActiveMap();
         if (map == null ? current == null : current != null && current.getId().equals(map.getId())) {
             return toResponse(session); // already showing it: no event, no chat line

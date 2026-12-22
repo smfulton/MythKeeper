@@ -155,11 +155,12 @@ run N+1 queries.
 (`common/publicid`). Responses, events, topics and links use only that. A path variable, request
 parameter or body field marked `@PublicId(Npc.class) Long npcId` takes the public id and arrives as the
 database id, or as one that no row has, so services check access first and then answer 404 as usual.
-Users are known by username. `NoDatabaseIdsTest` fails when an endpoint shows or takes a numeric id.
+Users are known by username. `NoDatabaseIdsTest` fails when an endpoint shows or takes a numeric id,
+and `EveryAddressTest` when a real answer holds one, or tells an outsider that something exists. Keep ids out of error messages.
 
 **Errors.** All errors return `{"message": "..."}` (`ApiError`), with these status codes:
 400 for validation, malformed JSON, a bad path value, or a broken business rule; 401 for bad credentials or a
-missing/invalid token; 403 for something you can see but may not change; 404 when not found or not visible to you; 410 when an invite has expired; 405 when the method is not
+missing/invalid token; 403 for something you can see but may not change; 404 when not found or not visible to you; 405 when the method is not
 supported; 409 for duplicates; 500 for anything else, which is also logged.
 
 ### Frontend (`frontend/`)
@@ -259,7 +260,7 @@ Every `{id}` below, and every id in a body, is a public id (text).
 | GET | `/campaigns/{id}/invites` | OWNER/DM; active (unexpired) invites |
 | POST | `/campaigns/{id}/invites` | OWNER/DM; optional `{role, expiresInDays(1–30)}`, defaults PLAYER / 7 days; DM invites owner only |
 | DELETE | `/campaigns/{id}/invites/{inviteId}` | OWNER/DM (DM invites: owner only) → **204** |
-| POST | `/campaigns/join` | `{inviteCode}` (case-insensitive); expired → **410** |
+| POST | `/campaigns/join` | `{inviteCode}` (case-insensitive); wrong or expired → the same **404** |
 | GET | `/campaigns/{id}/characters` | Includes `creatureSize` (TINY / SMALL / MEDIUM / LARGE / HUGE / GARGANTUAN), `claimStatus` (UNCLAIMED / PENDING / CLAIMED), who plays it, who it is reserved for, who asked for it, and for the caller `editable`, `claimable`, `canRelease`, `canDelete`. `summary` is the line its sheet's template makes |
 | POST | `/campaigns/{id}/characters` | → **201**. OWNER/DM: unclaimed, or for `ownerUsername`. Player: for themselves; over the limit → 409, turned off → 403. `creatureSize` defaults to MEDIUM |
 | GET | `/campaigns/{id}/characters/{cid}` | |

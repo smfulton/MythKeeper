@@ -178,7 +178,7 @@ public class CampaignMapService {
             return null;
         }
         return locationRepository.findByIdAndCampaign(locationId, campaign)
-                .orElseThrow(() -> new BadRequestException("Location not found in this campaign: " + locationId));
+                .orElseThrow(() -> new BadRequestException("Location not found in this campaign"));
     }
 
     /** The typed name, or the file name without its extension, or "Map". */

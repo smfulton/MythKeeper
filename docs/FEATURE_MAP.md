@@ -41,7 +41,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | # | Feature | Scope | Size |
 |---|---|---|---|
 | 1.1 | ✅ **Member management** | OWNER can promote/demote DM, remove a member; a member can leave. `PATCH/DELETE /campaigns/{id}/members/{username}` | M |
-| 1.2 | ✅ **Invite management** | List active invites, revoke, choose role (PLAYER/DM) and expiry; expired → 410 | S |
+| 1.2 | ✅ **Invite management** | List active invites, revoke, choose role (PLAYER/DM) and expiry; expired codes answer like wrong ones | S |
 | 1.3 | ✅ **Dashboard stats** | `GET /users/me/summary` (campaigns, my characters, visible sessions, visible active quests) | S |
 | 1.4 | ✅ **Header titles & breadcrumbs** | Per-route title, campaign name, breadcrumb, browser tab title | S |
 | 1.5 | ✅ **My Characters page** | `/characters` across all my campaigns (enables the sidebar item); `GET /users/me/characters` | S |
@@ -1151,7 +1151,7 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
     Since then: ✅ **4.20 nameplates and enemy groups**, on `feature/token-groups`, and its round 2, on `feature/token-groups-round2`.
 22. Before inviting people outside your group: **X.14 deployment, X.18 legal pages, 8.1–8.3, 8.7, X.13 observability, X.15 rate limiting, and X.21 checked end to end**.
     Done: ✅ **8.1 password reset**, on `feature/password-reset`, and ✅ **sign-in throttling** (from X.7), on `feature/login-throttling`, and ✅ **recently deleted** (not in the map before: deleted NPCs, quests, locations and sessions come back for 30 days), on `feature/recently-deleted`, and ✅ **X.18 legal pages**, on `feature/legal-pages`, and ✅ **8.3 signed-in devices**, on `feature/signed-in-devices`, and ✅ **8.2 change email**, on `feature/change-email`, and ✅ **8.7 delete account and download data**, on `feature/delete-account`. X.14 deployment waits for a choice of host and domain.
-    Also ✅ **X.15 rate limiting**, on `feature/rate-limits`, and ✅ **X.13 observability**, on `feature/observability`.
+    Also ✅ **X.15 rate limiting**, on `feature/rate-limits`, and ✅ **X.13 observability**, on `feature/observability`, and ✅ **X.21 checked end to end**, on `feature/public-id-check`. Left: X.14, and after it hiding "Email already exists" at sign-up.
 
 ### X.13 Observability: details
 

@@ -117,7 +117,7 @@ public class LocationService {
             return null;
         }
         return repository.findByIdAndCampaign(parentId, campaign)
-                .orElseThrow(() -> new BadRequestException("Parent location not found in this campaign: " + parentId));
+                .orElseThrow(() -> new BadRequestException("Parent location not found in this campaign"));
     }
 
     /** Walks up from the new parent; reaching the location itself would create a loop. */

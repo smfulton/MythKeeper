@@ -4,6 +4,6 @@ public class InviteNotFoundException
         extends RuntimeException {
 
     public InviteNotFoundException() {
-        super("Invalid invite code");
+        super("This code is wrong or has expired. Ask your GM for a new one.");
     }
 }
