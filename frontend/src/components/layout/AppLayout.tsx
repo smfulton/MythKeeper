@@ -4,6 +4,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 import ErrorBoundary from "../../errors/ErrorBoundary";
 import { PageTitleProvider } from "../../contexts/PageTitleContext";
+import { CampaignMenuProvider } from "../../contexts/CampaignMenuContext";
 
 export default function AppLayout() {
     const { pathname } = useLocation();
@@ -19,6 +20,7 @@ export default function AppLayout() {
 
     return (
         <PageTitleProvider>
+        <CampaignMenuProvider>
             <div
                 className="
                     flex
@@ -30,6 +32,7 @@ export default function AppLayout() {
 
                     dark:bg-zinc-950
                     dark:text-zinc-100
+                    dark:scheme-dark
                 "
             >
 
@@ -51,6 +54,7 @@ export default function AppLayout() {
             </div>
 
         </div>
+        </CampaignMenuProvider>
         </PageTitleProvider>
     );
 }

@@ -5,7 +5,7 @@ import type { CampaignMapResponse } from "../../../maps/types/map";
 
 interface Props {
     /** The campaign's page, where maps are uploaded. */
-    campaignLink: string;
+    mapsLink: string;
     maps: CampaignMapResponse[];
     /** The map the GM is looking at (their preview, or what the players see). */
     viewedId: string | null;
@@ -22,11 +22,11 @@ interface Props {
  * GM only. Picking a map previews it on your own screen; "Show to players" puts it on
  * everyone's. So you can look ahead without moving the table.
  */
-export default function MapPicker({ campaignLink, maps, viewedId, activeId, busy, canShow, onView, onShow }: Props) {
+export default function MapPicker({ mapsLink, maps, viewedId, activeId, busy, canShow, onView, onShow }: Props) {
     if (maps.length === 0) {
         return (
             <Link
-                to={campaignLink}
+                to={mapsLink}
                 className="flex items-center gap-1 rounded-md border border-dashed border-zinc-300 px-2 py-1 text-xs text-zinc-500 hover:text-zinc-900 dark:border-zinc-700 dark:hover:text-zinc-100"
             >
                 <MapIcon size={14} /> Upload maps in the campaign

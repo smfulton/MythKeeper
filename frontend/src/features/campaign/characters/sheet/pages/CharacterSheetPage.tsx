@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, BedDouble, FileUp, Pencil, Replace } from "lucide-react";
 
 import { getErrorMessage } from "../../../../../api/client";
+import { useLoadForMenu } from "../../../../../contexts/CampaignMenuContext";
 import { usePageTitle } from "../../../../../contexts/PageTitleContext";
 import { useCurrentSlug } from "../../../hooks/useCurrentSlug";
 import type { Edge } from "../../../live/components/dice/trayCommand";
@@ -59,6 +60,7 @@ function CharacterSheet({ campaignId, characterId }: { campaignId: string; chara
     const reloading = useRef({ number: 0, waiting: false });
 
     useCurrentSlug(sheet?.campaignName);
+    useLoadForMenu(campaignId);
     usePageTitle(sheet ? sheet.characterName : undefined);
 
     useEffect(() => {

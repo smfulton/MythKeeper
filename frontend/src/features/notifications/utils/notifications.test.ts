@@ -25,11 +25,13 @@ describe("textOf", () => {
 });
 
 describe("linkOf", () => {
-    it("leads to the live table, the session's log or the campaign", () => {
+    it("leads to the live table, the session's log or the page it is about", () => {
         expect(linkOf(notification({ kind: "YOUR_TURN" }))).toBe("/c/abc/the-hollow-king/live");
         expect(linkOf(notification({ kind: "MENTIONED" }))).toBe("/c/abc/the-hollow-king/live");
         expect(linkOf(notification({ kind: "MENTIONED", sessionId: "s1" }))).toBe("/c/abc/the-hollow-king/sessions/s1");
-        expect(linkOf(notification({ kind: "HANDOUT_SHOWN" }))).toBe("/c/abc/the-hollow-king");
+        expect(linkOf(notification({ kind: "HANDOUT_SHOWN" }))).toBe("/c/abc/the-hollow-king/handouts");
+        expect(linkOf(notification({ kind: "MEMBER_JOINED" }))).toBe("/c/abc/the-hollow-king/members");
+        expect(linkOf(notification({ kind: "POLL_OPENED" }))).toBe("/c/abc/the-hollow-king/schedule");
     });
 });
 

@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { campaignPath } from "../../utils/campaignPaths";
+import { sectionPath } from "../../utils/campaignPaths";
 import type { NextSession } from "../types/schedule";
 import { ATTENDANCES, daysUntil, formatWhen } from "../utils/schedule";
 
-/** The dashboard's next sessions, across every campaign. Answering happens on the campaign's page. */
+/** The dashboard's next sessions, across every campaign. Answering happens on the campaign's schedule. */
 export default function NextSessions({ sessions }: { sessions: NextSession[] }) {
     const [now] = useState(() => Date.now());
 
@@ -16,7 +16,7 @@ export default function NextSessions({ sessions }: { sessions: NextSession[] }) 
                 {sessions.map(session => (
                     <li key={session.id}>
                         <Link
-                            to={campaignPath({ id: session.campaignId, name: session.campaignName })}
+                            to={sectionPath({ id: session.campaignId, name: session.campaignName }, "schedule")}
                             className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition-colors hover:border-indigo-400 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-indigo-500"
                         >
                             <span className="min-w-0">

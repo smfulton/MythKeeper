@@ -20,16 +20,17 @@ const ROUTES: { pattern: RegExp; meta: PageMeta }[] = [
         meta: { title: "Campaigns", subtitle: "Campaigns you run or play in" }
     },
     {
-        pattern: /^\/c\/[^/]+(\/[^/]+(\/(sessions|quests|npcs|locations|characters)\/[^/]+)?)?\/?$/,
-        meta: { title: "Campaign", breadcrumbs: [{ label: "Campaigns", to: "/campaigns" }] }
-    },
-    {
         pattern: /^\/c\/[^/]+\/[^/]+\/live\/?$/,
         meta: { title: "Live session", breadcrumbs: [{ label: "Campaigns", to: "/campaigns" }] }
     },
     {
         pattern: /^\/c\/[^/]+\/[^/]+\/characters\/[^/]+\/sheet\/?$/,
         meta: { title: "Character sheet", breadcrumbs: [{ label: "Campaigns", to: "/campaigns" }] }
+    },
+    {
+        // Every other page of a campaign; it names itself.
+        pattern: /^\/c\/[^/]+(\/[^/]+){0,3}\/?$/,
+        meta: { title: "Campaign", breadcrumbs: [{ label: "Campaigns", to: "/campaigns" }] }
     },
     {
         pattern: /^\/characters\/?$/,

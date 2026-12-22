@@ -1,7 +1,8 @@
 import type { SearchResultKind } from "../search/types/search";
+import type { SectionPath } from "./campaignSections";
 
 /** The part of a campaign's link that names an item, for each kind of item. */
-const SECTIONS: Record<SearchResultKind, string> = {
+const SECTIONS: Record<SearchResultKind, SectionPath> = {
     SESSION: "sessions",
     QUEST: "quests",
     NPC: "npcs",
@@ -24,16 +25,21 @@ export function slugify(name: string): string {
     return slug || "campaign";
 }
 
-/** A campaign's page. The app finds the campaign by its id and ignores the name in the link. */
+/** A campaign's first page, the overview. The app finds the campaign by its id and ignores the name in the link. */
 export function campaignPath(campaign: { id: string; name: string }): string {
     return `/c/${campaign.id}/${slugify(campaign.name)}`;
+}
+
+/** One of the campaign's pages. */
+export function sectionPath(campaign: { id: string; name: string }, section: SectionPath): string {
+    return section === "" ? campaignPath(campaign) : `${campaignPath(campaign)}/${section}`;
 }
 
 export function livePath(campaign: { id: string; name: string }): string {
     return `${campaignPath(campaign)}/live`;
 }
 
-/** A link straight to one item in the campaign's workspace. */
+/** A link straight to one item on its page. */
 export function itemPath(campaign: { id: string; name: string }, kind: SearchResultKind, itemId: string): string {
     return `${campaignPath(campaign)}/${SECTIONS[kind]}/${itemId}`;
 }
