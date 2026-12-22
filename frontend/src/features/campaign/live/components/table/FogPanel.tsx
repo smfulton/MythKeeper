@@ -74,7 +74,7 @@ export default function FogPanel({ enabled, tool, onTool, busy, onEnable, onFill
                         </label>
                     )}
                     <p>{tool.shape
-                        ? `Drag on the map to ${tool.reveal ? "reveal" : "hide"}. Press the tool again (or Esc) to move the map.`
+                        ? `Drag on the map to ${tool.reveal ? "reveal" : "hide"}. Right-drag, or press the tool again (or Esc), to move the map.`
                         : "Pick a tool, then drag on the map."}</p>
                     <div className="flex gap-1">
                         <button type="button" onClick={() => onFill(true)} disabled={busy} className={`${button} ${plain}`}>Reveal all</button>

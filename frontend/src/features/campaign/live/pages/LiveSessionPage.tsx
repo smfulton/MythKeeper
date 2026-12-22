@@ -1292,7 +1292,7 @@ export default function LiveSessionPage() {
                                     onClick={() => setTool(current => current === shape ? null : shape)}
                                     aria-pressed={tool === shape}
                                     aria-label={`Measure: ${label}`}
-                                    title={`Measure: ${label}. Drag on the map (Shift for whole squares); Esc puts it away`}
+                                    title={`Measure: ${label}. Drag on the map (Shift for whole squares); right-drag moves the map, Esc puts the tool away`}
                                     className={`${toolButton} bg-white shadow dark:bg-zinc-950 ${tool === shape ? "ring-2 ring-indigo-500" : ""}`}
                                 >
                                     <Icon size={16} />
