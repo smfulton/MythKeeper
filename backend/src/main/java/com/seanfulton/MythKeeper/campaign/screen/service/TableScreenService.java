@@ -24,6 +24,8 @@ import com.seanfulton.MythKeeper.campaign.live.repository.LiveSessionRepository;
 import com.seanfulton.MythKeeper.campaign.live.service.LiveDelivery;
 import com.seanfulton.MythKeeper.campaign.live.websocket.LiveConnections;
 import com.seanfulton.MythKeeper.campaign.map.dto.MapGrid;
+import com.seanfulton.MythKeeper.campaign.map.drawing.MapDrawingResponse;
+import com.seanfulton.MythKeeper.campaign.map.drawing.MapDrawingService;
 import com.seanfulton.MythKeeper.campaign.map.entity.CampaignMap;
 import com.seanfulton.MythKeeper.campaign.map.fog.MapFog;
 import com.seanfulton.MythKeeper.campaign.map.service.CampaignMapService;
@@ -66,6 +68,7 @@ public class TableScreenService {
     private final HandoutService handoutService;
     private final CampaignMapService mapService;
     private final MapTokenService tokenService;
+    private final MapDrawingService drawingService;
     private final CombatService combatService;
     private final CampaignInviteService inviteService;
     private final LiveConnections connections;
@@ -173,6 +176,7 @@ public class TableScreenService {
                 map == null ? null : new LiveMapResponse(map.getPublicId(), map.getName(), map.getWidth(), map.getHeight(),
                         MapGrid.of(map), MapFog.of(map)),
                 map == null ? List.of() : ScreenView.tokens(tokenService.list(map.getId(), access, nobody)),
+                map == null ? List.of() : drawingService.seenByPlayers(map).stream().map(MapDrawingResponse::withoutUsername).toList(),
                 map == null || !campaign.isInitiativeEnabled() ? null : combatService.get(map.getId(), access, nobody),
                 handout == null ? null : new ScreenHandout(handout.getTitle(), handout.getBody(), handout.getImageId()),
                 showsInvite(screen) ? screen.getInvite().getInviteCode() : null);

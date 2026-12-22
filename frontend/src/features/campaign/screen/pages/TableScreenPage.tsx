@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Maximize, Minimize } from "lucide-react";
 
+import DrawingLayer from "../../live/components/table/DrawingLayer";
 import FogLayer from "../../live/components/table/FogLayer";
 import GridLayer from "../../live/components/table/GridLayer";
 import MapViewer, { type MapViewerHandle } from "../../live/components/table/MapViewer";
@@ -12,6 +13,7 @@ import { useScreenSocket } from "../../live/hooks/useLiveSocket";
 import type { LiveEvent, LiveMeasure, LiveMessageResponse, LivePing } from "../../live/types/live";
 import { newerFog } from "../../live/utils/fog";
 import { placeTokens, upsertTokens } from "../../live/utils/tabletop";
+import { applyChange } from "../../maps/drawings/drawings";
 import type { MapTokenResponse } from "../../maps/tokens/token";
 import type { MapImageState } from "../../maps/hooks/useMapImage";
 import { usePicture } from "../../pictures/usePicture";
@@ -140,6 +142,15 @@ function Screen({ code }: { code: string }) {
             const fog = event.fog;
             setState(current => current?.map && current.map.id === event.mapId
                 ? { ...current, map: { ...current.map, fog: newerFog(current.map.fog, fog) } } : current);
+        } else if (event.type === "DRAWINGS_CHANGED" && event.drawings) {
+            const change = event.drawings;
+            setState(current => {
+                if (!current?.map || current.map.id !== event.mapId) {
+                    return current;
+                }
+                const board = applyChange({ drawings: current.drawings, gone: current.goneDrawings ?? {} }, change);
+                return { ...current, drawings: board.drawings, goneDrawings: board.gone };
+            });
         } else if (event.type === "PING" && event.signal) {
             const ping: LivePing = { ...event.signal, key: ++signalKey.current };
             setPings(current => [...current.slice(-19), ping]);
@@ -236,6 +247,7 @@ function Screen({ code }: { code: string }) {
                             <div className="pointer-events-none">
                                 {map.fog.enabled && <FogLayer fog={map.fog} width={map.width} height={map.height} seeThrough={false} />}
                                 {map.grid?.visible && <GridLayer grid={map.grid} width={map.width} height={map.height} scale={scale} />}
+                                <DrawingLayer drawings={state?.drawings ?? []} width={map.width} height={map.height} />
                                 <TokenLayer
                                     pictureOf={screenTokenPicture}
                                     tokens={tokens}

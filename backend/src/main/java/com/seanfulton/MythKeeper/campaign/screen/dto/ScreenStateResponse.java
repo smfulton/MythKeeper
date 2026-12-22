@@ -3,6 +3,7 @@ package com.seanfulton.MythKeeper.campaign.screen.dto;
 import java.util.List;
 
 import com.seanfulton.MythKeeper.campaign.live.dto.LiveMapResponse;
+import com.seanfulton.MythKeeper.campaign.map.drawing.MapDrawingResponse;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.CombatResponse;
 import com.seanfulton.MythKeeper.campaign.map.token.dto.MapTokenResponse;
 
@@ -24,6 +25,7 @@ public record ScreenStateResponse(
         boolean live,
         LiveMapResponse map,
         List<MapTokenResponse> tokens,
+        List<MapDrawingResponse> drawings,
         CombatResponse combat,
         ScreenHandout handout,
         String inviteCode

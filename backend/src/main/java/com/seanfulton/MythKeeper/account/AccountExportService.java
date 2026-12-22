@@ -99,6 +99,10 @@ public class AccountExportService {
         data.put("journal", jdbc.queryForList("""
                 select c.name as campaign, j.title, j.body, j.shared, j.created_at as "createdAt", j.updated_at as "updatedAt"
                 from journal_entry j join campaign c on c.id = j.campaign_id where j.author_id = ? order by j.created_at""", id));
+        data.put("mapDrawings", jdbc.queryForList("""
+                select c.name as campaign, d.color, d.state as "drawing", d.created_at as "createdAt"
+                from map_drawing d join campaign_map m on m.id = d.map_id join campaign c on c.id = m.campaign_id
+                where d.author_id = ? and d.state is not null order by d.id""", id));
         data.put("sessionAnswers", jdbc.queryForList("""
                 select c.name as campaign, s.title, s.starts_at as "startsAt", a.answer
                 from scheduled_session_answer a join scheduled_session s on s.id = a.session_id join campaign c on c.id = a.campaign_id

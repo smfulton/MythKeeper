@@ -72,6 +72,8 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
         viewRef.current = view;
     }, [view]);
     const pointers = useRef(new Map<number, { x: number; y: number }>());
+    /** Fingers that a tool has, but gives up once a second one comes to pinch (data-yields-touch). */
+    const lent = useRef(new Map<number, { x: number; y: number }>());
     const press = useRef<{ x: number; y: number; moved: boolean; box: boolean; additive: boolean } | null>(null);
     const [box, setBox] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
     const fitted = useRef(false);
@@ -243,6 +245,8 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
             return;
         }
         event.currentTarget.setPointerCapture(event.pointerId);
+        lent.current.forEach((finger, id) => pointers.current.set(id, finger));
+        lent.current.clear();
         pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
         setGliding(false);
         cancelHold();
@@ -333,6 +337,18 @@ export default function MapViewer({ image, width, height, name, overlay, onBackg
     return (
         <div
             ref={frame}
+            onPointerDownCapture={event => {
+                if (event.pointerType !== "mouse" && (event.target as Element).closest("[data-yields-touch]")) {
+                    lent.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                }
+            }}
+            onPointerMoveCapture={event => {
+                if (lent.current.has(event.pointerId)) {
+                    lent.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                }
+            }}
+            onPointerUpCapture={event => lent.current.delete(event.pointerId)}
+            onPointerCancelCapture={event => lent.current.delete(event.pointerId)}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}

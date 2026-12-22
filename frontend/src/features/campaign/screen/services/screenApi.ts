@@ -2,6 +2,7 @@ import axios from "axios";
 
 import { API_BASE_URL } from "../../../../api/client";
 import type { LiveMapResponse } from "../../live/types/live";
+import type { MapDrawing } from "../../maps/drawings/drawing";
 import type { CombatResponse, MapTokenResponse } from "../../maps/tokens/token";
 import type { Picture } from "../../pictures/picture";
 
@@ -17,6 +18,9 @@ export interface ScreenState {
     live: boolean;
     map: LiveMapResponse | null;
     tokens: MapTokenResponse[];
+    drawings: MapDrawing[];
+    /** Kept here only: which drawings are gone since. */
+    goneDrawings?: Record<string, number>;
     /** Null without a map, and when the campaign doesn't use initiative. */
     combat: CombatResponse | null;
     handout: { title: string; body: string | null; imageId: string | null } | null;

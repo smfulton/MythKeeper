@@ -23,6 +23,9 @@ public final class ScreenView {
             case STARTED, ENDED, MAP_CHANGED, FOG_CHANGED, COMBAT_CHANGED, TOKEN_REMOVED, SCREEN_CHANGED -> event;
             case TOKEN_ADDED, TOKEN_MOVED, TOKEN_UPDATED ->
                     LiveEvent.tokens(event.type(), event.campaignId(), event.mapId(), tokens(event.tokens()));
+            // Without drawings only the players' switch changed, and nobody draws on the screen.
+            case DRAWINGS_CHANGED -> event.drawings() == null ? null
+                    : LiveEvent.drawings(event.campaignId(), event.mapId(), event.drawings().withoutUsernames());
             case PING, MEASURE, VIEW -> LiveEvent.signal(event.type(), event.campaignId(), event.signal().withoutUsername());
             case MESSAGE -> isPublicRoll(event.message())
                     ? new LiveEvent(event.type(), event.campaignId(), null, event.message().withoutUsernames()) : null;

@@ -1,4 +1,5 @@
 import type { DiceSkin } from "../../../dice/skin";
+import type { DrawingChange } from "../../maps/drawings/drawing";
 import type { MapFog, MapGrid } from "../../maps/types/map";
 import type { CombatResponse, MapTokenResponse } from "../../maps/tokens/token";
 
@@ -132,7 +133,7 @@ export interface LiveEvent {
      * SCREEN_CHANGED carries nothing: load the table screen again. Only GMs and the screen itself get it.
      * LOOT_CHANGED carries nothing: load the loot again. It comes on the personal queue when only GMs may notice.
      */
-    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "CHARACTERS_CHANGED" | "HANDOUTS_CHANGED" | "HANDOUT_SHOWN" | "SAFETY_CHANGED" | "SCHEDULE_CHANGED" | "LOOT_CHANGED" | "JOURNAL_CHANGED" | "SESSION_ZERO_CHANGED" | "SCREEN_CHANGED" | "X_CARD" | "PING" | "VIEW" | "MEASURE";
+    type: "STARTED" | "ENDED" | "MESSAGE" | "MAP_CHANGED" | "TOKEN_ADDED" | "TOKEN_MOVED" | "TOKEN_UPDATED" | "TOKEN_REMOVED" | "COMBAT_CHANGED" | "FOG_CHANGED" | "DRAWINGS_CHANGED" | "CHARACTERS_CHANGED" | "HANDOUTS_CHANGED" | "HANDOUT_SHOWN" | "SAFETY_CHANGED" | "SCHEDULE_CHANGED" | "LOOT_CHANGED" | "JOURNAL_CHANGED" | "SESSION_ZERO_CHANGED" | "SCREEN_CHANGED" | "X_CARD" | "PING" | "VIEW" | "MEASURE";
     campaignId: string;
     session?: LiveSessionResponse | null;
     message?: LiveMessageResponse | null;
@@ -143,6 +144,8 @@ export interface LiveEvent {
     combat?: CombatResponse;
     /** FOG_CHANGED: the fog of war of the map mapId. */
     fog?: MapFog;
+    /** DRAWINGS_CHANGED: what changed on the map mapId; missing when players may, or may not, draw now: load them again. */
+    drawings?: DrawingChange;
     handoutId?: string;
     /** X_CARD: a random id for this tap. Nothing says who tapped. */
     tapId?: string;

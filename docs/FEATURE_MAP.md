@@ -81,7 +81,7 @@ Phase 8 Accounts & community, and Phase X Platform, run alongside every phase
 | 4.3 | ✅ **Initiative tracker** | Built on `feature/initiative`. In the tabletop's left panel: roll initiative for tokens (using the sheet's `initiative` role once Phase 5 exists, a typed roll before that), sort, current turn highlighted on the map, round counter, condition durations, "end turn" for players. Some systems have no initiative order, so the tracker can be switched off per campaign |
 | 4.8 | ✅ **Grid & measuring** | Built on `feature/grid-measuring`; hex grids are still open. Square grid (hex later), cell size and offset fitted to the map, snapping, scale (5 ft per square), ruler, area shapes (cone, circle, line, cube), token sizes (the size column exists from 4.7). Dragging with the right or middle button moves the map whatever tool is on, over tokens too (`feature/right-drag-map`) |
 | 4.9 | ✅ **Fog of war** | Built on `feature/fog-of-war`. The GM reveals and hides areas by hand; players see only revealed areas. What is in the fog stays on the server, except the picture itself, which is only covered in the browser. See the details below |
-| 4.10 | **Drawing & text on the map** | Freehand, shapes and text; GM-only or shared; clear all |
+| 4.10 | ✅ **Drawing & text on the map** | Built on `feature/map-drawing`. GMs and players draw freehand, shapes and text in their own color; an eraser rubs out parts; undo; GM-only drawings. See the details below |
 | 4.11 | ✅ **Custom token images** | Built on `feature/token-images`. A character or NPC has one picture that all its tokens show; enemies get one on the map, alone or as a group. The code stays on a label in the group's colour. See the details below |
 | 4.12 | ✅ **Handouts** | Built on `feature/handouts`. The GM shows a picture, a text or both to everyone or to chosen players; it opens on their live page and stays in their handouts list. See the details below |
 | 4.13 | ✅ **Safety tools** | Built on `feature/safety-tools`. Lines and veils that the whole table reads and adds to, and an anonymous X-card on the live page that only tells the GMs "someone tapped it". See the details below |
@@ -249,6 +249,19 @@ Built on `feature/fog-of-war`. The **Fog of war** button above the map (owner an
 - **Data (V27):** `campaign_map` + fog_enabled, fog_revealed (a bitmap, 512 cells along the longer side, whatever the grid) and
   fog_version, so that pages keep the newest of two copies.
 - **Tests:** the bitmap and its shapes on both sides, and over HTTP every path above as GM, as the token's player and as another player.
+
+### 4.10 Drawing on the map: details
+
+Built on `feature/map-drawing`. The pencil in the live page's top bar (shortcut D) opens the tools: pen, highlighter, line, arrow, rectangle, circle, text and eraser (E).
+
+- **Colors:** twelve and any other. Everyone starts with a steady one of their own; a letter on a color tells who else draws in it. Color and size are remembered in the browser.
+- **Who may what:** GMs draw on every map, players on the one the table sees. The eraser cuts away what is under it: a GM's takes everyone's (or "only mine"), a player's only what they drew themselves. It goes by who drew it, not by the color. A text goes as a whole. "Erase all mine" for everyone; a GM can also erase one person's or everything.
+- **Undo and redo** (Ctrl+Z, Ctrl+Y while the tools are open) are each person's own, for 50 steps a map, also after a reload, and bring back what was erased or cleared. What someone else changed since is left alone.
+- **GM extras:** draw for the GMs alone (dashed) and show it to the players later; stop players from drawing, for the whole campaign (they can still erase their own).
+- **Fog:** players and the table screen get only the parts of a GM's drawing that are in the light, and the rest as it is revealed; a text once all of it is. A player's drawing goes to everyone whole.
+- **How it is kept:** every shape is saved as lines (and an area when filled), so an eraser can cut anything. The server does the cutting (`DrawingGeometry`), so everyone sees the same.
+- **Limits:** 1,500 drawings on a map, 400 a player, 1,000 points each.
+- **Not part of it:** moving or recoloring a drawing, and drawings in a campaign's export or template.
 
 ### 4.11 Custom token images: details
 
@@ -1169,7 +1182,8 @@ Built on `feature/password-reset`. "Forgot your password?" on the login page.
 21. ✅ **7.1 scheduling**, on `feature/scheduling`, and **7.2 notifications** (with X.12 email), on `feature/notifications`, and
     **7.3 party loot**, on `feature/party-loot`, and **7.4 XP and milestones**, on `feature/xp-milestones`, and **7.5 player journals**, on `feature/player-journals`, and **7.6 campaign lifecycle**, on `feature/campaign-lifecycle`, and **7.7 "Since last session"**, on `feature/since-last-session`, and **7.8 export & backup**, on `feature/export-backup`, and **7.9 session zero**, on `feature/session-zero`.
     Phase 7 is done but for 7.10 campaign templates, an idea.
-    Since then: ✅ **sample campaign**, on `feature/sample-campaign`.
+    Since then: ✅ **4.10 drawing on the map**, on `feature/map-drawing`.
+    Before that: ✅ **sample campaign**, on `feature/sample-campaign`.
     Before that: ✅ **8.9 first steps**, on `feature/first-steps`.
     Before that: ✅ **8.8 join links**, on `feature/join-links`.
     Before that: ✅ **4.21 table screen**, on `feature/table-screen`.
@@ -1204,6 +1218,7 @@ Built on `feature/rate-limits`. A controller method says `@RateLimited(Limit.…
 |---|---|---|
 | `chat` | 20 in 10 seconds | Chat lines, commands and sheet rolls together |
 | `chat-steady` | 300 in 10 minutes | The same |
+| `draw` | 300 a minute | Drawing, erasing and undoing on maps |
 | `notify` | 20 a minute | Whispers, chat lines with an `@`, showing a handout again |
 | `upload` | 150 an hour | Maps, pictures, handouts (editing a handout too) |
 | `heavy` | 10 in 10 minutes | Campaign export, import and copy; the data download |
