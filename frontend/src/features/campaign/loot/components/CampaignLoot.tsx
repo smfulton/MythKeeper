@@ -12,7 +12,7 @@ interface Props {
 export default function CampaignLoot({ campaignId, canManage, version }: Props) {
     const data = useLoot(campaignId, version);
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Party Loot</h2>
             <p className="mb-4 text-sm text-zinc-500">
                 What the party found and who carries it; everyone sees this. Money and equipment on a character sheet are kept apart from it.

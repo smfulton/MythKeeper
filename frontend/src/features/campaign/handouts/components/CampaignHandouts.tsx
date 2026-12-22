@@ -19,7 +19,7 @@ export default function CampaignHandouts({ campaignId, canManage, myUsername, re
     const opened = data.handouts?.find(handout => handout.id === openId);
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Handouts</h2>
             <p className="mb-4 text-sm text-zinc-500">
                 {canManage ? "Players see only what you showed them" : "What your GM showed you"}

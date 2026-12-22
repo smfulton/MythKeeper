@@ -104,11 +104,11 @@ export default function MyCharacters() {
     const groups = groupByCampaign(characters);
 
     return (
-        <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-0 sm:p-6">
 
             <section>
                 <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">My Characters</h1>
-                <p className="text-zinc-600 dark:text-zinc-400">
+                <p className="mt-1 text-zinc-600 dark:text-zinc-400">
                     {characters.length === 1 ? "1 character" : `${characters.length} characters`}
                     {groups.length > 1 && ` in ${groups.length} campaigns`}.
                     {" "}To add one, open a campaign.
@@ -136,7 +136,7 @@ export default function MyCharacters() {
             {groups.map(group => (
                 <section
                     key={group.campaignId}
-                    className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+                    className="card"
                 >
                     <div className="mb-4 flex items-center justify-between gap-3">
                         <h2 className="truncate text-lg font-semibold text-zinc-900 dark:text-zinc-100">
@@ -151,7 +151,7 @@ export default function MyCharacters() {
                         </Link>
                     </div>
 
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {group.characters.map(character =>
                             editingId === character.id ? (
                                 <div key={character.id} className="md:col-span-2">

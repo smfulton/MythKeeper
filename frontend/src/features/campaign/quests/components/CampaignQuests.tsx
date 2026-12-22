@@ -122,7 +122,7 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
     const shown = filter === "ALL" ? quests : quests.filter(quest => quest.status === filter);
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
 
             <div className="flex items-center justify-between">
                 <div>
@@ -138,7 +138,7 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
                             setCreating(true);
                             setEditingId(null);
                         }}
-                        className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
+                        className="btn btn-primary"
                     >
                         <Plus size={16} />
                         Add Quest
@@ -196,7 +196,7 @@ export default function CampaignQuests({ campaignId, canManage, refreshKey, focu
                     </p>
                 )}
 
-                <div className="grid gap-3 xl:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                     {shown.map(quest =>
                         editingId === quest.id ? (
                             <div key={quest.id} className="xl:col-span-2">

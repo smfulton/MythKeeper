@@ -107,7 +107,7 @@ export default function PartyRest({ choice, onClose }: Props) {
                     type="button"
                     onClick={() => void handleRest()}
                     disabled={saving || chosen.length === 0}
-                    className="rounded bg-indigo-600 px-2 py-1 text-white hover:bg-indigo-500 disabled:opacity-50"
+                    className="btn btn-sm btn-primary"
                 >
                     {saving ? "Resting..." : `Rest (${chosen.length})`}
                 </button>
@@ -115,7 +115,7 @@ export default function PartyRest({ choice, onClose }: Props) {
                     type="button"
                     onClick={onClose}
                     disabled={saving}
-                    className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                    className="btn btn-sm btn-secondary"
                 >
                     Close
                 </button>

@@ -50,7 +50,7 @@ export default function CharacterSettingsForm({ initial, onSubmit, onCancel }: P
                     required
                     value={settings.maxPerPlayer}
                     onChange={event => setSettings({ ...settings, maxPerPlayer: Number(event.target.value) })}
-                    className="w-20 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="field field-sm w-20"
                 />
             </label>
 
@@ -75,14 +75,14 @@ export default function CharacterSettingsForm({ initial, onSubmit, onCancel }: P
                 <button
                     type="submit"
                     disabled={submitting}
-                    className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:opacity-50"
+                    className="btn btn-primary"
                 >
                     {submitting ? "Saving..." : "Save Settings"}
                 </button>
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className="btn btn-secondary"
                 >
                     Cancel
                 </button>

@@ -142,26 +142,6 @@ export default function Register() {
             <Button
                 type="submit"
                 disabled={loading}
-                className="
-                    w-full
-
-                    rounded-lg
-
-                    bg-indigo-600
-
-                    py-3
-
-                    font-medium
-
-                    text-white
-
-                    transition-colors
-
-                    hover:bg-indigo-500
-
-                    disabled:cursor-not-allowed
-                    disabled:opacity-50
-                "
             >
 
                 {
@@ -190,23 +170,12 @@ export default function Register() {
 
 
 
-            <button
-                type="button"
-                onClick={() => navigate("/login")}
-                className="
-                    w-full
-
-                    text-sm
-
-                    text-zinc-600
-
-                    hover:text-indigo-500
-
-                    dark:text-zinc-400
-                "
-            >
-                Already have an account? Login
-            </button>
+            <div className="text-center text-sm">
+                <span className="text-zinc-600 dark:text-zinc-400">Already have an account?</span>
+                <Link to="/login" className="ml-1 font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                    Login
+                </Link>
+            </div>
 
 
         </form>

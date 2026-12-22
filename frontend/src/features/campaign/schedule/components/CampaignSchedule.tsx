@@ -84,7 +84,7 @@ export default function CampaignSchedule({ campaignId, canManage, myUsername, re
     }
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Schedule</h2>
             <p className="mb-4 text-sm text-zinc-500">When you play next, and who is coming. Times are yours ({zoneName()}).</p>
 
@@ -178,7 +178,7 @@ export default function CampaignSchedule({ campaignId, canManage, myUsername, re
                                                     onClick={() => void act(() => pickPollDate(campaignId, poll.id, option.id), "Could not pick this date.")}
                                                     aria-label={`Pick ${when}`}
                                                     title="Plan the session on this date and end the poll"
-                                                    className="flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-xs text-white hover:bg-indigo-500 disabled:opacity-50"
+                                                    className="btn btn-xs btn-primary"
                                                 >
                                                     <Check size={14} /> Pick
                                                 </button>
@@ -198,10 +198,10 @@ export default function CampaignSchedule({ campaignId, canManage, myUsername, re
                     <ScheduleForm key="new-poll" kind="poll" plan={null} campaignId={campaignId} onSaved={saved} onCancel={close} />
                 ) : (
                     <div className="flex flex-wrap gap-2 text-sm">
-                        <button type="button" onClick={() => setForm("new-session")} className="rounded-md bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-500">
+                        <button type="button" onClick={() => setForm("new-session")} className="btn btn-primary">
                             Plan a session
                         </button>
-                        <button type="button" onClick={() => setForm("new-poll")} className="rounded-md border border-zinc-300 px-3 py-2 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+                        <button type="button" onClick={() => setForm("new-poll")} className="btn btn-secondary">
                             Ask which dates suit
                         </button>
                     </div>

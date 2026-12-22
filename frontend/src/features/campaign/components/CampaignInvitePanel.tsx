@@ -25,10 +25,7 @@ const EXPIRY_OPTIONS = [
     { days: 30, label: "30 days" }
 ];
 
-const selectClass = `
-    rounded-md border border-zinc-300 bg-white px-2 py-2 text-sm text-zinc-900
-    dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100
-`;
+const selectClass = "field text-sm";
 
 export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
 
@@ -98,7 +95,7 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
     }
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
 
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                 Invite Players
@@ -134,7 +131,7 @@ export default function CampaignInvitePanel({ campaignId, myRole }: Props) {
                 <button
                     onClick={handleCreate}
                     disabled={creating}
-                    className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn btn-primary"
                 >
                     {creating ? "Creating..." : "Generate Invite"}
                 </button>

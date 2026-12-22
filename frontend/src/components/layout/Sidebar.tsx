@@ -232,20 +232,7 @@ export default function Sidebar({ open, onClose }: Props) {
 
                 {!collapsed && (
 
-                    <p
-                        className="
-                            text-xs
-                            text-zinc-500
-                        "
-                    >
-                        MythKeeper v0.1
-                    </p>
-
-                )}
-
-                {!collapsed && (
-
-                    <LegalLinks className="mt-1" />
+                    <LegalLinks />
 
                 )}
 

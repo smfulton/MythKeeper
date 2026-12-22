@@ -126,7 +126,7 @@ export default function CampaignSearch({ campaignId, onSelect }: Props) {
     const current = active && searchedFor === trimmed;
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
             <div className="relative">
                 <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
                 <input

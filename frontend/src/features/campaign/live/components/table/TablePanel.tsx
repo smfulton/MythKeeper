@@ -453,7 +453,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
         );
     }
 
-    const input = "rounded border border-zinc-300 bg-white px-1.5 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+    const input = "field field-sm text-xs";
 
     async function submit(event: React.FormEvent) {
         event.preventDefault();

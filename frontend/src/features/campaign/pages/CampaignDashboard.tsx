@@ -55,9 +55,9 @@ export default function CampaignDashboard() {
     }
 
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-8 p-6">
+        <div className="mx-auto w-full max-w-7xl space-y-8 p-0 sm:p-6">
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">
                         My Campaigns
@@ -71,10 +71,7 @@ export default function CampaignDashboard() {
                 <ImportCampaignButton />
                 <button
                     onClick={() => setShowCreate(!showCreate)}
-                    className="
-                        rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white
-                        hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300
-                    "
+                    className={`btn ${showCreate ? "btn-secondary" : "btn-primary"}`}
                 >
                     {showCreate ? "Cancel" : "New Campaign"}
                 </button>
@@ -83,7 +80,7 @@ export default function CampaignDashboard() {
 
             {showCreate && <CampaignForm onCreate={handleCreate} />}
 
-            <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+            <section className="card">
                 <h2 className="mb-1 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                     Join a campaign
                 </h2>
@@ -110,7 +107,7 @@ export default function CampaignDashboard() {
                     </div>
                 )}
 
-                <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {byStatus(campaigns).active.map(campaign => (
                         <CampaignCard key={campaign.id} campaign={campaign} />
                     ))}
@@ -119,7 +116,7 @@ export default function CampaignDashboard() {
                 {byStatus(campaigns).putAway.length > 0 && (
                     <>
                         <h2 className="mt-8 text-lg font-semibold text-zinc-900 dark:text-zinc-100">Completed and archived</h2>
-                        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {byStatus(campaigns).putAway.map(campaign => (
                                 <CampaignCard key={campaign.id} campaign={campaign} />
                             ))}

@@ -85,7 +85,7 @@ export default function SessionChatLog({ campaignId, sessionId, myUsername, inco
                             type="button"
                             onClick={() => void loadOlder()}
                             disabled={loadingOlder}
-                            className="w-full rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                            className="btn btn-sm btn-secondary w-full"
                         >
                             {loadingOlder ? "Loading..." : "Show earlier messages"}
                         </button>

@@ -174,7 +174,8 @@ src/
 ├── contexts/AuthContext.tsx user/token/loading, login(), logout(); restores session from localStorage
 ├── contexts/PageTitleContext.tsx  lets a page set the header title (usePageTitle)
 ├── contexts/CampaignMenuContext.tsx  tells the left menu which campaign is open (useShowInMenu, useLoadForMenu)
-├── theme/ThemeProvider.tsx  light/dark, persisted
+├── index.css                the shared looks: btn (btn-primary, btn-secondary, btn-danger, btn-sm, btn-xs), field, card
+├── theme/ThemeProvider.tsx  light/dark, persisted; public/theme.js sets it before the first paint
 ├── components/              layout (AppLayout, Header + pageTitles route table, Sidebar, AuthLayout), route guards, ui/*
 └── features/
     ├── auth/                Login, Register pages + authService

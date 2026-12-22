@@ -44,20 +44,13 @@ export default function JoinCampaignForm({ onJoined }: Props) {
                     onChange={e => setInviteCode(e.target.value)}
                     placeholder="Invite code"
                     maxLength={32}
-                    className="
-                        rounded-md border border-zinc-300 bg-white px-3 py-2 uppercase
-                        text-zinc-900 placeholder:normal-case placeholder:text-zinc-400
-                        dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100
-                    "
+                    className="field uppercase placeholder:normal-case"
                 />
 
                 <button
                     type="submit"
                     disabled={loading || inviteCode.trim().length === 0}
-                    className="
-                        rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500
-                        disabled:cursor-not-allowed disabled:opacity-50
-                    "
+                    className="btn btn-primary"
                 >
                     {loading ? "Joining..." : "Join"}
                 </button>

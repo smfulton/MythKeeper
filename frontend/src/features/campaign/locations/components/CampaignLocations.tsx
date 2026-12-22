@@ -180,7 +180,7 @@ export default function CampaignLocations({ campaignId, canManage, refreshKey, o
             : "New location";
 
     return (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="card">
 
             <div className="flex items-center justify-between">
                 <div>
@@ -193,7 +193,7 @@ export default function CampaignLocations({ campaignId, canManage, refreshKey, o
                 {canManage && !form && (
                     <button
                         onClick={() => setForm({ mode: "create", parentId: null })}
-                        className="flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500"
+                        className="btn btn-primary"
                     >
                         <Plus size={16} />
                         Add Location

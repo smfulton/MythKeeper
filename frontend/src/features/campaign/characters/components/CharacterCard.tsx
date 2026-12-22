@@ -55,7 +55,7 @@ export default function CharacterCard({
                     onChange={image => setCharacterPicture(character.campaignId, character.id, image).then(onChanged)}
                 />
                 <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                    <h3 className="break-words font-medium text-zinc-900 dark:text-zinc-100">
                         {character.name}
                     </h3>
                     <p className="text-sm text-zinc-500">
@@ -96,7 +96,7 @@ export default function CharacterCard({
                             onClick={onClaim}
                             disabled={busy}
                             aria-label={`Claim ${character.name}`}
-                            className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-500 disabled:opacity-50"
+                            className="btn btn-sm btn-primary"
                         >
                             Claim
                         </button>

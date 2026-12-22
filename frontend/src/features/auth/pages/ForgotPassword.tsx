@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { getErrorMessage } from "../../../api/client";
+import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
 import { requestPasswordReset } from "../services/authService";
 
@@ -45,10 +46,9 @@ export default function ForgotPassword() {
             </p>
             <Input type="email" placeholder="Email" aria-label="Email" autoComplete="email" required
                 value={email} onChange={e => setEmail(e.target.value)} />
-            <button type="submit" disabled={busy}
-                className="w-full rounded-lg bg-indigo-600 py-3 font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50">
+            <Button type="submit" disabled={busy}>
                 {busy ? "Sending…" : "Send the link"}
-            </button>
+            </Button>
             {error && <p className="text-center text-sm text-red-500">{error}</p>}
             <p className="text-center text-sm">
                 <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">Back to sign in</Link>

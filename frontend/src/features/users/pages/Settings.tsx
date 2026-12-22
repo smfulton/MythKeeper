@@ -10,17 +10,13 @@ import DevicesSection from "../components/DevicesSection";
 import EmailSection from "../components/EmailSection";
 import { changePassword, getCurrentUser, updateProfile } from "../services/userService";
 
-const inputClass = `
-    mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900
-    disabled:cursor-not-allowed disabled:opacity-60
-    dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
-`;
+const inputClass = "field mt-1 w-full";
 
 const labelText = "text-zinc-600 dark:text-zinc-400";
 
-const panelClass = "rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950";
+const panelClass = "card";
 
-const buttonClass = "rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50";
+const buttonClass = "btn btn-primary";
 
 /** Must match PasswordPolicy / ChangePasswordRequest on the server. */
 const MIN_PASSWORD_LENGTH = 8;
@@ -253,7 +249,7 @@ export default function Settings() {
     const [emailVersion, setEmailVersion] = useState(0);
 
     return (
-        <div className="mx-auto w-full max-w-2xl space-y-6 p-6">
+        <div className="mx-auto w-full max-w-2xl space-y-6 p-0 sm:p-6">
             <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">Settings</h1>
             <ProfileSection />
             <EmailSection

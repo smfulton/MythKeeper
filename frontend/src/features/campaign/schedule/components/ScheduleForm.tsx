@@ -17,10 +17,7 @@ type Props = {
     | { kind: "poll"; plan: SchedulePoll | null }
 );
 
-const inputClass = `
-    mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900
-    dark:scheme-dark dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100
-`;
+const inputClass = "field mt-1 w-full";
 
 /** Plans a session, or asks for dates; also changes one. Dates are typed in the GM's own time zone. */
 export default function ScheduleForm(props: Props) {
@@ -117,7 +114,7 @@ export default function ScheduleForm(props: Props) {
             </fieldset>
             {moved && <p role="status" className="text-amber-700 dark:text-amber-400">Moving it clears everyone&apos;s answers, and they are asked again.</p>}
 
-            <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[8rem_1fr]">
                 <label className="block">
                     <span className="text-zinc-600 dark:text-zinc-400">Hours</span>
                     <input type="number" value={hours} onChange={e => setHours(e.target.value)} min={0.25} max={24} step={0.25} required className={inputClass} />
@@ -137,7 +134,7 @@ export default function ScheduleForm(props: Props) {
                 <button type="button" onClick={onCancel} disabled={busy} className="rounded-md px-3 py-2 text-zinc-600 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800">
                     Cancel
                 </button>
-                <button type="submit" disabled={busy || !title.trim()} className="rounded-md bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-500 disabled:opacity-50">
+                <button type="submit" disabled={busy || !title.trim()} className="btn btn-primary">
                     {busy ? "Saving…" : plan ? "Save" : isPoll ? "Ask the table" : "Plan it"}
                 </button>
             </div>

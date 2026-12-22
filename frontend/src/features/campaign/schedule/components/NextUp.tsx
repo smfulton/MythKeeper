@@ -26,7 +26,7 @@ export default function NextUp({ campaign, myUsername, refreshKey }: Props) {
     const answer = next ? mine(next.answers) : null;
 
     return (
-        <section aria-labelledby="next-up" className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <section aria-labelledby="next-up" className="card">
             <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 id="next-up" className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Next session</h2>
                 <Link to={link} className="text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">Schedule</Link>

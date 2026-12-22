@@ -84,9 +84,7 @@ export default function SheetRollBar(props: Props) {
             type="button"
             onClick={() => props.onRollDamage(ofCritical)}
             disabled={busy}
-            className={`rounded-md px-3 py-1.5 text-sm disabled:opacity-50 ${ofCritical === critical
-                ? "bg-indigo-600 text-white hover:bg-indigo-500"
-                : "border border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}
+            className={`btn btn-sm ${ofCritical === critical ? "btn-primary" : "btn-secondary"}`}
         >
             {ofCritical ? "Critical damage" : "Damage"}
         </button>

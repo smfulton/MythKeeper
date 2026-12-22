@@ -10,10 +10,7 @@ interface Props {
     onSaved: (campaign: CampaignResponse) => void;
 }
 
-const inputClass = `
-    mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-900
-    dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100
-`;
+const inputClass = "field mt-1 w-full";
 
 const labelClass = "block text-sm font-medium text-zinc-700 dark:text-zinc-300";
 
@@ -93,7 +90,7 @@ export default function CampaignDetailsForm({ campaign, onSaved }: Props) {
                 <button
                     type="submit"
                     disabled={saving || !changed || name.trim().length === 0}
-                    className="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn btn-primary"
                 >
                     {saving ? "Saving..." : "Save changes"}
                 </button>
@@ -103,7 +100,7 @@ export default function CampaignDetailsForm({ campaign, onSaved }: Props) {
                     </button>
                 )}
                 {campaign.role === "OWNER" && (
-                    <button type="button" onClick={remove} className="ml-auto rounded-md bg-red-600 px-4 py-2 text-white hover:bg-red-500">
+                    <button type="button" onClick={remove} className="btn btn-danger ml-auto">
                         Delete campaign
                     </button>
                 )}
