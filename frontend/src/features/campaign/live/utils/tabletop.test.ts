@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { MapTokenResponse } from "../../maps/tokens/token";
+import type { NpcResponse } from "../../npcs/types/npc";
 import type { LiveMessageResponse } from "../types/live";
-import { PING_COLORS, aliveCount, enemiesLike, enemyEntries, groupHp, matchesSearch, initials, mergeMessages, sortEnemies, nextTokenId, nudge, pingColor, placeTokens, plateText, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
+import { PING_COLORS, aliveCount, enemiesLike, enemyEntries, groupHp, matchesNpc, matchesSearch, initials, mergeMessages, sortEnemies, nextTokenId, nudge, pingColor, placeTokens, plateText, toggleSelection, tokensInBox, upsertTokens } from "./tabletop";
 
 function token(id: string, overrides: Partial<MapTokenResponse> = {}): MapTokenResponse {
     return {
@@ -20,6 +21,25 @@ describe("mergeMessages", () => {
         const merged = mergeMessages([message("1"), message("3")], [message("2"), message("3", "again")]);
         expect(merged.map(m => m.id)).toEqual(["1", "2", "3"]);
         expect(merged[2].text).toBe("again");
+    });
+});
+
+describe("matchesNpc", () => {
+    const npc = { name: "Mira Thorn", title: "Innkeeper", locationName: "Salt Harbor", status: "DEAD" } as NpcResponse;
+
+    it("finds an NPC by name, title, location or status, needing every word", () => {
+        for (const query of ["mira", "INN", "harbor", "dead", "innkeeper salt", "  "]) {
+            expect(matchesNpc(npc, undefined, query)).toBe(true);
+        }
+        expect(matchesNpc(npc, undefined, "mira castle")).toBe(false);
+        expect(matchesNpc({ ...npc, title: null, locationName: null }, undefined, "salt")).toBe(false);
+    });
+
+    it("also looks at its token", () => {
+        const onMap = token("2", { kind: "NPC", code: "N2", conditions: ["Prone"] });
+        expect(matchesNpc(npc, onMap, "n2")).toBe(true);
+        expect(matchesNpc(npc, onMap, "mira prone")).toBe(true);
+        expect(matchesNpc(npc, undefined, "n2")).toBe(false);
     });
 });
 
