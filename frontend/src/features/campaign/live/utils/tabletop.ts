@@ -1,5 +1,6 @@
 import type { MapTokenResponse, TokenMove } from "../../maps/tokens/token";
 import type { MapGrid } from "../../maps/types/map";
+import { NPC_STATUS_LABELS, type NpcResponse } from "../../npcs/types/npc";
 import type { LiveMessageResponse } from "../types/live";
 import { snapCentre, type MapSize } from "./grid";
 
@@ -192,6 +193,13 @@ export function matchesSearch(token: MapTokenResponse, query: string): boolean {
         token.health === "BLOODIED" ? "bloodied" : null, token.health === "DOWN" ? "down" : null, token.hidden ? "hidden" : null
     ];
     return words.some(word => word != null && word.toLowerCase().includes(wanted));
+}
+
+/** The panel's search for NPCs, on the map or not: every word in the name, title, location, status or its token. */
+export function matchesNpc(npc: NpcResponse, token: MapTokenResponse | undefined, query: string): boolean {
+    const texts = [npc.name, npc.title, npc.locationName, NPC_STATUS_LABELS[npc.status]];
+    return query.trim().split(/\s+/).every(word =>
+        texts.some(text => text != null && text.toLowerCase().includes(word.toLowerCase())) || (token != null && matchesSearch(token, word)));
 }
 
 /** A steady colour per person, so a table can tell whose ping is whose. */

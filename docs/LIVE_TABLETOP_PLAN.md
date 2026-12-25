@@ -35,6 +35,8 @@ Legend: ⬜ planned · 🔨 in progress · ✅ done
 - Collapses to a thin strip (`«`). The Players, NPCs and Enemies groups each collapse too. Both are
   remembered per user in `localStorage`.
 - Each row shows the token code (P1, N1, E1), the name, condition icons, and HP for enemies (GM only).
+- The NPCs group lists only those on the map on screen; its search finds every NPC you may see, by name,
+  title, location or status, for the GM to place.
 - Clicking a row centres the map on the token and pulses it. Rows can be dragged onto the map to place them.
 - GM-only rows actions: place, hide or reveal, lock, remove from map, edit HP and conditions.
 

@@ -13,7 +13,7 @@ import CreatureSizeSelect from "../../../components/CreatureSizeSelect";
 import type { CreatureSize } from "../../../types/creatureSize";
 import { tokenPicture } from "../../../pictures/pictureApi";
 import { stored, useStoredFlag } from "../../utils/storage";
-import { aliveCount, enemiesLike, enemyEntries, groupHp, matchesSearch, sortEnemies, type EnemySort } from "../../utils/tabletop";
+import { aliveCount, enemiesLike, enemyEntries, groupHp, matchesNpc, matchesSearch, sortEnemies, type EnemySort } from "../../utils/tabletop";
 import TokenEditor from "./TokenEditor";
 
 /** Saves a picture for a token, or takes it away with null; an enemy's also for the others given. */
@@ -63,7 +63,7 @@ interface GroupProps {
     id: string;
     title: string;
     icon: ReactNode;
-    count: number;
+    count: number | string;
     tone: string;
     children: ReactNode;
 }
@@ -424,6 +424,22 @@ function Row({ campaignId, kind, name, detail, token, alike = [], member, sheet,
     );
 }
 
+function FindField({ value, onChange, placeholder, label }: { value: string; onChange: (value: string) => void; placeholder: string; label: string }) {
+    return (
+        <label className="flex min-w-0 flex-1 items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 dark:border-zinc-700 dark:bg-zinc-900">
+            <Search size={12} className="shrink-0 text-zinc-400" aria-hidden />
+            <input
+                value={value}
+                onChange={event => onChange(event.target.value)}
+                onKeyDown={event => event.key === "Escape" && onChange("")}
+                placeholder={placeholder}
+                aria-label={label}
+                className="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-zinc-900 outline-none dark:text-zinc-100"
+            />
+        </label>
+    );
+}
+
 function Empty({ children }: { children: ReactNode }) {
     return <li className="px-2 py-1 text-xs text-zinc-500">{children}</li>;
 }
@@ -514,7 +530,7 @@ function AddEnemyForm({ onAdd }: { onAdd: Props["onAddEnemies"] }) {
 /**
  * The left side of the tabletop: the party, NPCs and enemies, with their token codes on the
  * map on screen. Clicking a row finds its token; the GM drags rows onto the map (or presses
- * Place) and edits the selected token here. Characters show what their sheets say, for the GM all
+ * Place) and edits the selected token here. NPCs are those on the map; the search finds the others. Characters show what their sheets say, for the GM all
  * of them and for a player their own, also without a token. Collapses to a thin strip.
  */
 export default function TablePanel(props: Props) {
@@ -525,6 +541,7 @@ export default function TablePanel(props: Props) {
     const [restLabel, setRestLabel] = useState<string | null>(null);
     const rest = isGm ? rests.find(({ label }) => label === restLabel) : undefined;
     const [search, setSearch] = useState("");
+    const [npcSearch, setNpcSearch] = useState("");
     const [sort, setSort] = useState<EnemySort>(() => stored<EnemySort>(SORT_KEY, "number", ENEMY_SORTS.map(([value]) => value)));
 
     if (collapsed) {
@@ -554,6 +571,15 @@ export default function TablePanel(props: Props) {
     // Players also see NPC tokens of NPCs they don't have in their list (a GM-only NPC revealed on the map).
     const npcIds = new Set(npcs.map(npc => npc.id));
     const extraNpcTokens = onMap.filter(t => t.kind === "NPC" && t.npcId != null && !npcIds.has(t.npcId));
+    const activeNpcs = npcs.filter(npc => byNpc.has(npc.id));
+    const npcCount = npcs.length + extraNpcTokens.length;
+    const activeCount = activeNpcs.length + extraNpcTokens.length;
+    const findingNpc = npcSearch.trim() !== "";
+    // Those on the map come first.
+    const shownNpcs = findingNpc
+        ? [...activeNpcs, ...npcs.filter(npc => !byNpc.has(npc.id))].filter(npc => matchesNpc(npc, byNpc.get(npc.id), npcSearch))
+        : activeNpcs;
+    const shownExtras = findingNpc ? extraNpcTokens.filter(token => matchesSearch(token, npcSearch)) : extraNpcTokens;
     const canPlace = isGm && tokens != null;
     const npcDetail = (npc: NpcResponse) => [npc.title, npc.locationName].filter(Boolean).join(" · ") || null;
     const shared = { campaignId, isGm, onPick, onPlace, onUpdate, onPicture, onRemove, onHover };
@@ -633,9 +659,17 @@ export default function TablePanel(props: Props) {
                     })}
                 </Group>
 
-                <Group id="npcs" title="NPCs" icon={<Shield size={14} />} count={npcs.length + extraNpcTokens.length} tone="text-amber-500">
-                    {npcs.length + extraNpcTokens.length === 0 && <Empty>{isGm ? "No NPCs yet." : "No NPCs have been shared yet."}</Empty>}
-                    {npcs.map(npc => {
+                <Group id="npcs" title="NPCs" icon={<Shield size={14} />} count={activeCount === npcCount ? npcCount : `${activeCount} of ${npcCount} on the map`} tone="text-amber-500">
+                    {npcCount === 0 && <Empty>{isGm ? "No NPCs yet." : "No NPCs have been shared yet."}</Empty>}
+                    {npcCount > 0 && (
+                        <li className="flex px-2 pb-1">
+                            <FindField value={npcSearch} onChange={setNpcSearch} placeholder="Find any NPC (name, place)" label="Find an NPC" />
+                        </li>
+                    )}
+                    {npcCount > 0 && shownNpcs.length + shownExtras.length === 0 && (
+                        <Empty>{findingNpc ? "No NPC matches." : canPlace ? "None on this map. Search to find and place one." : "None on the map. Search to find one."}</Empty>
+                    )}
+                    {shownNpcs.map(npc => {
                         const token = byNpc.get(npc.id);
                         return (
                             <Row
@@ -654,7 +688,7 @@ export default function TablePanel(props: Props) {
                             />
                         );
                     })}
-                    {extraNpcTokens.map(token => (
+                    {shownExtras.map(token => (
                         <Row key={`t${token.id}`} {...shared} kind="NPC" name={token.name} token={token} isOwn={false} selected={selected.has(token.id)} />
                     ))}
                 </Group>
@@ -667,17 +701,7 @@ export default function TablePanel(props: Props) {
                     ) : null}
                     {enemies.length > 1 && (
                         <li className="flex items-center gap-1 px-2 pb-1">
-                            <label className="flex min-w-0 flex-1 items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 dark:border-zinc-700 dark:bg-zinc-900">
-                                <Search size={12} className="shrink-0 text-zinc-400" aria-hidden />
-                                <input
-                                    value={search}
-                                    onChange={event => setSearch(event.target.value)}
-                                    onKeyDown={event => event.key === "Escape" && setSearch("")}
-                                    placeholder="Find (name, E12, bloodied)"
-                                    aria-label="Find an enemy"
-                                    className="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-zinc-900 outline-none dark:text-zinc-100"
-                                />
-                            </label>
+                            <FindField value={search} onChange={setSearch} placeholder="Find (name, E12, bloodied)" label="Find an enemy" />
                             <select
                                 value={sort}
                                 onChange={event => {
