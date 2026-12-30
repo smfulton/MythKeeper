@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import migration from "../../../../../../../backend/src/main/resources/db/migration/V25__fifth_edition_play.sql?raw";
 import type { SheetDefinition, SheetValues } from "../types/sheet";
-import { classAndLevel, features, fitImport, fromDndBeyondPdf, importedValues } from "./dndBeyondPdf";
+import { classAndLevel, features, fitImport, fromDndBeyondPdf, hitDiceTotal, importedValues, mainCasting } from "./dndBeyondPdf";
 import { decodePdfText, hexBytes, type PdfField, readPdfFields } from "./pdfFields";
 
 const fifthEdition = JSON.parse(migration.split("$json$")[1]) as SheetDefinition;
@@ -135,6 +135,71 @@ describe("a D&D Beyond character sheet PDF", () => {
 
     it("is no sheet without ability scores", () => {
         expect(fromDndBeyondPdf([{ page: 1, name: "Name", value: "Form" }])).toBeNull();
+    });
+});
+
+describe("a multiclass character", () => {
+    /** The made-up character with some boxes changed or added, imported. */
+    const importWith = (changes: Record<string, string>) => {
+        const changed = fields.filter(field => !(field.name in changes));
+        const groups = fromDndBeyondPdf([...changed, ...Object.entries(changes).map(([name, value]) => ({ page: 5, name, value }))])!.groups;
+        return {
+            groups,
+            values: Object.assign({}, ...groups.map(group => group.values)) as SheetValues,
+            summary: (id: string) => groups.find(group => group.id === id)?.summary
+        };
+    };
+
+    it("takes the ability with the highest save DC, with its own DC and attack", () => {
+        const { values, summary } = importWith({
+            "CLASS  LEVEL": "Rogue 4 / Cleric 3", INT: "12", WIS: "16",
+            spellCastingClass0: "Rogue / Cleric", spellCastingAbility0: "INT / WIS", spellSaveDC0: "12 / 15", spellAtkBonus0: "+4 / +7"
+        });
+        // Level 7: DC 8 + 3 + 3 and attack 3 + 3, each one short of what's shown.
+        expect(values).toMatchObject({ spell_ability: "wis", spell_dc_bonus: 1, spell_attack_bonus: 1 });
+        expect(summary("spellcasting")).toBe("Wis · DC 15 · Attack +7 · Slots 2");
+    });
+
+    it("takes two classes casting with the same ability as one", () => {
+        const { values, summary } = importWith({
+            "CLASS  LEVEL": "Bard 2 / Sorcerer 5", CHA: "18",
+            spellCastingClass0: "Bard / Sorcerer", spellCastingAbility0: "CHA / CHA", spellSaveDC0: "15 / 15", spellAtkBonus0: "+7 / +7"
+        });
+        expect(values.spell_ability).toBe("cha");
+        expect(values.spell_dc_bonus).toBeUndefined();
+        expect(values.spell_attack_bonus).toBeUndefined();
+        expect(summary("spellcasting")).toBe("Cha · DC 15 · Attack +7 · Slots 2");
+    });
+
+    it("goes by class level when the DCs and attacks are equal", () => {
+        const equal = { classes: "Wizard / Druid", abilities: "INT / WIS", dcs: "14 / 14", attacks: "+6 / +6" };
+        expect(mainCasting(equal, "Wizard 2 / Druid 6")).toMatchObject({ ability: "wis", dc: 14, attack: 6 });
+        expect(mainCasting(equal, "Wizard 6 / Druid 2")).toMatchObject({ ability: "int" });
+    });
+
+    it("keeps values with their class when one is missing", () => {
+        expect(mainCasting({ classes: "Wizard / Druid", abilities: "INT / WIS", dcs: "-- / 13", attacks: "+6 / +5" }, null))
+            .toMatchObject({ ability: "wis", dc: 13, attack: 5 });
+        expect(mainCasting({ classes: null, abilities: null, dcs: "13", attacks: "+5" }, "Fighter 1")).toBeNull();
+    });
+
+    it("adds the hit dice up, with the most common die", () => {
+        const { values, summary } = importWith({ Total: "1d10 + 6d8" });
+        expect(values).toMatchObject({ hit_dice: { current: 7 }, hit_die: "d8" });
+        expect(summary("combat")).toContain("Hit dice 7d8");
+        expect(hitDiceTotal("2d8 + 5d8")).toEqual({ count: 7, die: "d8" });
+        expect(hitDiceTotal("2d8 + 3d10 + 2D8")).toEqual({ count: 7, die: "d8" });
+        expect(hitDiceTotal("5d10")).toEqual({ count: 5, die: "d10" });
+        expect(hitDiceTotal(null)).toBeNull();
+    });
+
+    it("takes a warlock's pact slots beside the others", () => {
+        const { groups, values, summary } = importWith({ spellHeader2: "=== 3rd LEVEL ===", spellSlotHeader2: "2 Pact OO" });
+        expect(values).toMatchObject({ slots_1: { current: 2, max: 2 }, pact_slots: { current: 2, max: 2 }, pact_level: 3 });
+        expect(values.slots_3).toBeUndefined();
+        expect(summary("spellcasting")).toBe("Wis · DC 12 · Attack +4 · Slots 2 · Pact slots 2 (level 3)");
+        const fitted = fitImport({ name: null, size: null, groups }, fifthEdition).find(group => group.id === "spellcasting")!;
+        expect(fitted.values).toMatchObject({ pact_slots: { current: 2, max: 2 }, pact_level: 3 });
     });
 });
 
