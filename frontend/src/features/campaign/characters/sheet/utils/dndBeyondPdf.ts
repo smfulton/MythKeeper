@@ -111,6 +111,61 @@ export function classAndLevel(value: string | null): { className: string | null;
     };
 }
 
+/** "1d10 + 8d8" → 9 dice, of the most common size: the sheet holds a single die. */
+export function hitDiceTotal(value: string | null): { count: number; die: string } | null {
+    const counts = new Map<string, number>();
+    for (const [, count, size] of (value ?? "").matchAll(/(\d+)\s*(d\d+)/gi)) {
+        const die = size.toLowerCase();
+        counts.set(die, (counts.get(die) ?? 0) + Number(count));
+    }
+    if (counts.size === 0) {
+        return null;
+    }
+    // The sort is stable: of dice equally common, the first listed.
+    const [[die]] = [...counts].sort(([, a], [, b]) => b - a);
+    return { count: [...counts.values()].reduce((sum, count) => sum + count, 0), die };
+}
+
+interface Casting {
+    ability: Ability;
+    dc: number | null;
+    attack: number | null;
+}
+
+/**
+ * The spellcasting to put on the sheet, which holds one ability. A multiclass character's boxes list a value per
+ * class ("INT / WIS", "13 / 15", "+5 / +7"): the one with the highest save DC is taken, then the highest attack,
+ * then the class with the most levels. The DC and attack are always that same class's.
+ */
+export function mainCasting(boxes: Record<"classes" | "abilities" | "dcs" | "attacks", string | null>, classLevel: string | null): Casting | null {
+    const parts = (value: string | null) => (value ?? "").split("/").map(part => part.trim());
+    const classes = parts(boxes.classes);
+    const abilities = parts(boxes.abilities);
+    const dcs = parts(boxes.dcs);
+    const attacks = parts(boxes.attacks);
+    // A value given once counts for every class.
+    const at = (values: string[], i: number): string | undefined => (values.length === 1 ? values[0] : values[i]);
+    const levels = new Map(parts(classLevel).map(part => {
+        const { className, level } = classAndLevel(part);
+        return [className?.toLowerCase(), level ?? 0];
+    }));
+
+    const found: (Casting & { level: number })[] = [];
+    for (let i = 0; i < Math.max(abilities.length, dcs.length, attacks.length); i++) {
+        const ability = ABILITIES.find(ability => ability === at(abilities, i)?.toLowerCase());
+        if (ability) {
+            found.push({
+                ability,
+                dc: number(at(dcs, i)),
+                attack: number(at(attacks, i)),
+                level: levels.get(at(classes, i)?.toLowerCase()) ?? 0
+            });
+        }
+    }
+    found.sort((a, b) => (b.dc ?? 0) - (a.dc ?? 0) || (b.attack ?? 0) - (a.attack ?? 0) || b.level - a.level);
+    return found[0] ?? null;
+}
+
 /** "=== WEAPONS ===\nSimple Weapons\n\n=== LANGUAGES ===\nCommon" → its parts by heading. */
 function headedParts(value: string | null): Map<string, string> {
     const parts = new Map<string, string>();
@@ -266,11 +321,11 @@ export function fromDndBeyondPdf(fields: PdfField[]): SheetImport | null {
     const maxHp = number(boxes.get("maxhp"));
     const speedText = get("speed");
     const speeds = speedText?.split(/,\s*|\n/).map(part => part.trim()).filter(Boolean) ?? [];
-    const hitDice = get("total")?.match(/(\d+)\s*(d\d+)/i);
+    const hitDice = hitDiceTotal(get("total"));
     const inspired = get("inspiration");
     add("combat", "Armor class, hit points and speed",
         [ac !== null ? `AC ${ac}` : null, maxHp !== null ? `HP ${maxHp}` : null, initiative !== null ? `Initiative ${signed(initiative)}` : null,
-         speeds[0] ?? null, hitDice ? `Hit dice ${hitDice[1]}${hitDice[2]}` : null].filter(Boolean).join(" · "),
+         speeds[0] ?? null, hitDice ? `Hit dice ${hitDice.count}${hitDice.die}` : null].filter(Boolean).join(" · "),
         {
             // The armor it shows is whatever makes the total: the sheet adds Dexterity to it, uncapped.
             armor: ac !== null ? ac - mod("dex") : null,
@@ -278,8 +333,8 @@ export function fromDndBeyondPdf(fields: PdfField[]): SheetImport | null {
             speed: number(speeds[0]),
             other_speeds: short(speeds.slice(1).join(", ") || null),
             hp: maxHp !== null ? { current: maxHp, max: maxHp } : null,
-            hit_dice: hitDice ? { current: Number(hitDice[1]) } : null,
-            hit_die: hitDice ? hitDice[2].toLowerCase() : null,
+            hit_dice: hitDice ? { current: hitDice.count } : null,
+            hit_die: hitDice ? hitDice.die : null,
             temp_hp: number(get("temphp") ?? undefined),
             inspiration: inspired && inspired !== "Off" ? true : null
         });
@@ -325,10 +380,10 @@ export function fromDndBeyondPdf(fields: PdfField[]): SheetImport | null {
     add("attacks", "Attacks", `${plural(attacks.length, "attack")}: ${attacks.map(row => row.name).join(", ")}`,
         { attacks: attacks.length ? attacks : null });
 
-    // Spells, in rows numbered down the spell pages under a heading per level ("=== 1st LEVEL ===", "4 Slots OOOO").
-    const casting = get("spellcastingability0")?.toLowerCase();
-    const castingAbility = ABILITIES.find(ability => ability === casting) ?? null;
+    // Spells, in rows numbered down the spell pages under a heading per level ("=== 1st LEVEL ===", "4 Slots OOOO", or
+    // "2 Pact OO" for a warlock's).
     const slots: Record<string, ResourceValue> = {};
+    let pact: { count: number; level: number } | null = null;
     const spells: SheetRow[] = [];
     let spellLevel = 0;
     const rows = new Map<string, Record<string, string>>();
@@ -343,6 +398,10 @@ export function fromDndBeyondPdf(fields: PdfField[]): SheetImport | null {
             const count = field.value.match(/(\d+)\s*Slots?/i);
             if (count && spellLevel > 0) {
                 slots[`slots_${spellLevel}`] = { current: Number(count[1]), max: Number(count[1]) };
+            }
+            const pactCount = field.value.match(/(\d+)\s*Pact/i);
+            if (pactCount && spellLevel > 0) {
+                pact = { count: Number(pactCount[1]), level: spellLevel };
             }
             continue;
         }
@@ -382,17 +441,27 @@ export function fromDndBeyondPdf(fields: PdfField[]): SheetImport | null {
                 .filter(Boolean).join(" · ") || null
         }));
     }
-    const dc = number(get("spellsavedc0") ?? undefined);
-    const attack = number(get("spellatkbonus0") ?? undefined);
+    const casting = mainCasting({
+        classes: get("spellcastingclass0"),
+        abilities: get("spellcastingability0"),
+        dcs: get("spellsavedc0"),
+        attacks: get("spellatkbonus0")
+    }, get("classlevel"));
+    const castingAbility = casting?.ability ?? null;
+    const dc = casting?.dc ?? null;
+    const attack = casting?.attack ?? null;
     const castingMod = castingAbility ? mod(castingAbility) : null;
     add("spellcasting", "Spellcasting and spell slots",
         [castingAbility ? `${titleCase(castingAbility)}` : null, dc !== null ? `DC ${dc}` : null, attack !== null ? `Attack ${signed(attack)}` : null,
-         Object.keys(slots).length ? `Slots ${Object.values(slots).map(slot => slot.max).join("/")}` : null].filter(Boolean).join(" · "),
+         Object.keys(slots).length ? `Slots ${Object.values(slots).map(slot => slot.max).join("/")}` : null,
+         pact ? `Pact slots ${pact.count} (level ${pact.level})` : null].filter(Boolean).join(" · "),
         {
             spell_ability: castingAbility,
             spell_dc_bonus: dc !== null && castingMod !== null && dc !== 8 + prof + castingMod ? dc - 8 - prof - castingMod : null,
             spell_attack_bonus: attack !== null && castingMod !== null && attack !== prof + castingMod ? attack - prof - castingMod : null,
-            ...slots
+            ...slots,
+            pact_slots: pact ? { current: pact.count, max: pact.count } : null,
+            pact_level: pact ? pact.level : null
         });
     add("spells", "Spells",
         `${plural(spells.length, "spell")}${spells.some(row => row.level === 0) ? `, ${spells.filter(row => row.level === 0).length} of them cantrips` : ""}`,
