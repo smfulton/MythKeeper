@@ -77,6 +77,8 @@ interface EnemyGroupProps {
     onSelect: () => void;
     onChange: (request: UpdateTokenGroupRequest) => void;
     onUngroup: () => void;
+    /** Takes all its tokens off the map. */
+    onRemove: () => void;
     onHover: (tokenIds: string[]) => void;
     children: ReactNode;
 }
@@ -102,7 +104,7 @@ const iconButton = "rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zin
  * The GM's group of enemies as one row: how many are still up, their HP added up, and an eye and a lock
  * for all of them. Clicking it selects them all on the map. Opens to list them; open or closed is remembered.
  */
-function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup, onHover, children }: EnemyGroupProps) {
+function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup, onRemove, onHover, children }: EnemyGroupProps) {
     const [open, setOpen] = useStoredFlag(`mk.live.enemyGroup.${id}`, false);
     const [renaming, setRenaming] = useState<string | null>(null);
     const [settings, setSettings] = useState(false);
@@ -172,45 +174,56 @@ function EnemyGroup({ id, name, tokens, selected, onSelect, onChange, onUngroup,
                         </div>
                     )}
                 </div>
-                <button
-                    type="button"
-                    onClick={event => { event.stopPropagation(); onChange({ hidden: !allHidden }); }}
-                    aria-pressed={allHidden}
-                    aria-label={allHidden ? `Show the group ${name} to players` : `Hide the group ${name} from players`}
-                    title={allHidden ? "Hidden from players: show them all" : "Hide them all from players"}
-                    className={iconButton}
-                >
-                    {allHidden ? <EyeOff size={14} /> : <Eye size={14} />}
-                </button>
-                <button
-                    type="button"
-                    onClick={event => { event.stopPropagation(); onChange({ locked: !allLocked }); }}
-                    aria-pressed={allLocked}
-                    aria-label={allLocked ? `Unlock the group ${name}` : `Lock the group ${name}`}
-                    title={allLocked ? "Locked: unlock them all" : "Lock them all"}
-                    className={iconButton}
-                >
-                    {allLocked ? <Lock size={14} /> : <LockOpen size={14} />}
-                </button>
-                <button
-                    type="button"
-                    onClick={event => { event.stopPropagation(); setSettings(value => !value); }}
-                    aria-expanded={settings}
-                    aria-label={`Change the group ${name}`}
-                    title="Name, colour, what players see"
-                    className={iconButton}
-                >
-                    <Pencil size={14} />
-                </button>
-                <button
-                    type="button"
-                    onClick={event => { event.stopPropagation(); onUngroup(); }}
-                    aria-label={`Ungroup ${name}`}
-                    title="Ungroup: the tokens stay ( Ctrl+Shift+G )"
-                    className={iconButton}
-                >
-                    <Ungroup size={14} />
-                </button>
+                <div className="flex shrink-0">
+                    <button
+                        type="button"
+                        onClick={event => { event.stopPropagation(); onChange({ hidden: !allHidden }); }}
+                        aria-pressed={allHidden}
+                        aria-label={allHidden ? `Show the group ${name} to players` : `Hide the group ${name} from players`}
+                        title={allHidden ? "Hidden from players: show them all" : "Hide them all from players"}
+                        className={iconButton}
+                    >
+                        {allHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={event => { event.stopPropagation(); onChange({ locked: !allLocked }); }}
+                        aria-pressed={allLocked}
+                        aria-label={allLocked ? `Unlock the group ${name}` : `Lock the group ${name}`}
+                        title={allLocked ? "Locked: unlock them all" : "Lock them all"}
+                        className={iconButton}
+                    >
+                        {allLocked ? <Lock size={14} /> : <LockOpen size={14} />}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={event => { event.stopPropagation(); setSettings(value => !value); }}
+                        aria-expanded={settings}
+                        aria-label={`Change the group ${name}`}
+                        title="Name, colour, what players see"
+                        className={iconButton}
+                    >
+                        <Pencil size={14} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={event => { event.stopPropagation(); onUngroup(); }}
+                        aria-label={`Ungroup ${name}`}
+                        title="Ungroup: the tokens stay ( Ctrl+Shift+G )"
+                        className={iconButton}
+                    >
+                        <Ungroup size={14} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={event => { event.stopPropagation(); onRemove(); }}
+                        aria-label={`Delete the group ${name} and its tokens`}
+                        title="Delete them all from the map (Ctrl+Z puts them back)"
+                        className={iconButton}
+                    >
+                        <Trash2 size={14} />
+                    </button>
+                </div>
             </div>
             {settings && (
                 <div className="mx-2 mb-1 space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50 p-2 text-xs dark:border-zinc-800 dark:bg-zinc-900">
@@ -746,6 +759,7 @@ export default function TablePanel(props: Props) {
                             onSelect={() => onSelectMany(entry.tokens.map(token => token.id))}
                             onChange={request => onGroupChange(entry.id, request)}
                             onUngroup={() => onUngroup(entry.id)}
+                            onRemove={() => onRemoveMany(entry.tokens.map(token => token.id))}
                             onHover={onHover}
                         >
                             {entry.tokens.map(token => (

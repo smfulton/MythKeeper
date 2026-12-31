@@ -1459,6 +1459,7 @@ export default function LiveSessionPage() {
                             tokens={selectedTokens}
                             onApply={handleBulk}
                             onGroup={selectedEnemies.length > 1 ? () => void handleGroup(selectedEnemies.map(token => token.id)) : undefined}
+                            onRemove={() => void handleRemove(selectedTokens.map(token => token.id))}
                             onClear={() => setSelected(new Set())}
                         />
                     )}
