@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Group as GroupIcon, Heart, Shield, Swords, X } from "lucide-react";
+import { Group as GroupIcon, Heart, Shield, Swords, Trash2, X } from "lucide-react";
 
 import { COMMON_CONDITIONS, TOKEN_COLORS, type BulkTokenRequest, type MapTokenResponse } from "../../../maps/tokens/token";
 
@@ -10,6 +10,8 @@ interface Props {
     onApply: (request: BulkTokenRequest) => Promise<string>;
     /** Shown when two or more enemies are selected. */
     onGroup?: () => void;
+    /** Takes them all off the map. */
+    onRemove: () => void;
     onClear: () => void;
 }
 
@@ -18,9 +20,9 @@ const button = "flex items-center gap-1 rounded border border-zinc-300 px-1.5 py
 
 /**
  * The GM's bar for a selection of tokens: damage or heal them all (half to those marked as saved),
- * add or take off a condition, group the enemies. Ctrl+Z undoes a change.
+ * add or take off a condition, group the enemies, delete them all. Ctrl+Z undoes a change.
  */
-export default function SelectionBar({ tokens, onApply, onGroup, onClear }: Props) {
+export default function SelectionBar({ tokens, onApply, onGroup, onRemove, onClear }: Props) {
     const [amount, setAmount] = useState("");
     const [saves, setSaves] = useState(false);
     const [saved, setSaved] = useState<Set<string>>(new Set());
@@ -113,6 +115,15 @@ export default function SelectionBar({ tokens, onApply, onGroup, onClear }: Prop
                         <GroupIcon size={12} /> Group
                     </button>
                 )}
+                <button
+                    type="button"
+                    onClick={onRemove}
+                    disabled={busy}
+                    className={`${button} text-red-700 dark:text-red-400`}
+                    title="Delete the selected tokens from the map (Delete); Ctrl+Z puts them back"
+                >
+                    <Trash2 size={12} /> Delete
+                </button>
                 <button type="button" onClick={onClear} aria-label="Clear the selection (Esc)" title="Clear the selection (Esc)" className="ml-auto rounded p-0.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
                     <X size={14} />
                 </button>

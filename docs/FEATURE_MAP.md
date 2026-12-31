@@ -143,6 +143,8 @@ apart as they are wide, instead of rows of five to the right.
   HP added up. Open, it lists its tokens as before. Whether it is open is kept in the browser.
 - The eye and the lock on a group's row hide or lock **every token in it**. Clicking the row selects all of them on the map, so
   they can be dragged together. The name can be changed.
+- The bin on a group's row takes **every token in it** off the map, as does **Delete** in the bar for selected tokens (or the
+  Delete key). Ctrl+Z puts them back, in their group.
 - "Alive" is a token that isn't down (0 HP or less). A token without HP counts as alive.
 - Removing a token leaves its group, and undoing the removal puts it back in. A group with no tokens left isn't shown; it is
   deleted with Ungroup or when the map is cleared.
