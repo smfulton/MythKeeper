@@ -184,6 +184,26 @@ function headedParts(value: string | null): Map<string, string> {
 const titleCase = (value: string) => value.toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase());
 
 /**
+ * One text that was cut into several boxes. The cut may fall inside a line, where a space joins it, or between two
+ * lines, whose break is lost with it.
+ */
+function joinBoxes(parts: string[]): string {
+    return parts.map(part => part.replace(/\r\n?/g, "\n")).reduce((all, part) => {
+        if (!all || !part || /\n\s*$/.test(all) || /^[^\S\n]*\n/.test(part)) {
+            return all + part;
+        }
+        // A heading, an entry or a "|" line always starts a line of its own.
+        const startsLine = /^\s*(?:=+[^\S\n]*[^=\s]|\*\s|\|)/.test(part);
+        // An entry's line ends with its page: "* Lucky • PHB-2024 200". Digits after it are the rest of the number.
+        const entryDone = /(?:^|\n)\*\s[^\n]*•[^\n]*\d\s*$/.test(all) && !/^\s*\d/.test(part);
+        if (startsLine || entryDone) {
+            return `${all}\n${part}`;
+        }
+        return /\s$/.test(all) || /^\s/.test(part) ? all + part : `${all} ${part}`;
+    }, "");
+}
+
+/**
  * The features and traits: their text is spread over several boxes and divided by headings ("=== WIZARD FEATURES
  * ===") into entries ("* Arcane Recovery • PHB-2024 166"), each with its description and, on lines of its own
  * starting "|", its uses ("| 1 / Long Rest • Special") or choices ("| Diviner").
@@ -261,11 +281,7 @@ export function fromDndBeyondPdf(fields: PdfField[]): SheetImport | null {
     };
     const mod = (ability: Ability) => modifier(scores[ability] ?? 10);
 
-    // Features: one text cut into several boxes, where a word may be cut at the edge of one.
-    const featureText = [...Array(12).keys()].map(i => boxes.get(`featurestraits${i + 1}`) ?? "")
-        .reduce((all, part) => (all && part && !/\s$/.test(all) && !/^\s/.test(part) ? `${all} ${part}` : all + part), "")
-        .replace(/\r\n?/g, "\n");
-    const featureRows = features(featureText);
+    const featureRows = features(joinBoxes([...Array(12).keys()].map(i => boxes.get(`featurestraits${i + 1}`) ?? "")));
     // D&D Beyond lists the subclass as the choice made for the class's "Subclass" feature.
     const subclassRow = featureRows.find(row => /\bSubclass$/i.test(String(row.name)) && row.notes && !String(row.notes).includes("\n"));
     const subclass = subclassRow ? short(String(subclassRow.notes)) : null;

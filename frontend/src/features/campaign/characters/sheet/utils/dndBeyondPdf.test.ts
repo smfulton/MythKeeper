@@ -203,6 +203,43 @@ describe("a multiclass character", () => {
     });
 });
 
+describe("features cut between two boxes", () => {
+    const importFeatures = (...parts: string[]) => {
+        const others = fields.filter(field => !field.name.startsWith("FeaturesTraits"));
+        const cut = parts.map((value, i) => ({ page: 2, name: `FeaturesTraits${i + 1}`, value }));
+        return Object.assign({}, ...fromDndBeyondPdf([...others, ...cut])!.groups.map(group => group.values)) as SheetValues;
+    };
+
+    it("starts a new entry at the top of a box, leaving the subclass whole", () => {
+        const values = importFeatures(
+            "=== DRUID FEATURES ===\n\n* Druid Subclass • PHB-2024 80 \n\n   | Circle of the Moon",
+            "* Wild Companion • PHB-2024 80 \nSummon a familiar."
+        );
+        expect(values.subclass).toBe("Circle of the Moon");
+        expect(values.features).toEqual([
+            { name: "Druid Subclass", source: "Druid", notes: "Circle of the Moon" },
+            { name: "Wild Companion", source: "Druid", notes: "Summon a familiar." }
+        ]);
+    });
+
+    it("keeps a description, uses or a heading that open a box", () => {
+        expect(importFeatures(
+            "=== DRUID FEATURES ===\n* Hardy • PHB-2024 81",
+            "You are hard to tire.",
+            "| 2 / Long Rest • Special",
+            "=== FEATS ===\n* Alert • PHB-2024 200"
+        ).features).toEqual([
+            { name: "Hardy", source: "Druid", max: 2, left: 2, recovers: "Long rest", notes: "You are hard to tire." },
+            { name: "Alert", source: "Feat" }
+        ]);
+    });
+
+    it("joins a sentence, a name or a heading cut in the middle", () => {
+        expect(importFeatures("=== FEATS", "===\n* Keen", "Mind • PHB-2024 2", "04\nYou remember", "everything.").features)
+            .toEqual([{ name: "Keen Mind", source: "Feat", notes: "You remember everything." }]);
+    });
+});
+
 describe("features", () => {
     it("keeps text before the first entry out", () => {
         expect(features("stray\n* Rage • PHB\n| 3 / Long Rest")).toEqual([{ name: "Rage", max: 3, left: 3, recovers: "Long rest" }]);
